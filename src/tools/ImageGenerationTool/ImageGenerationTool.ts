@@ -8,29 +8,82 @@ import { buildTool, type ToolDef } from "../../Tool.js";
 import { lazySchema } from "../../utils/lazySchema.js";
 import { logError } from "../../utils/log.js";
 import {
+  buildImageRequestBody,
+  imageErrorMessage,
+  isImageEdit,
+} from "./imageRequest.js";
+import {
   getImageGenerationPrompt,
   IMAGE_GENERATION_TOOL_NAME,
 } from "./prompt.js";
 
 const inputSchema = lazySchema(() =>
   z.strictObject({
-    prompt: z.string().min(1).describe("The image generation prompt to use"),
-    // Optional generation controls forwarded to the backend image tool.
+    prompt: z
+      .string()
+      .min(1)
+      .describe("What to generate, or the edit to apply to the source images"),
+    images: z
+      .array(z.string().min(1))
+      .max(10)
+      .optional()
+      .describe(
+        "Source images to edit or draw from: local file paths, http(s) URLs, or data: URIs. Any image makes this an edit (MyTabulon logins only)."
+      ),
+    source_document_ids: z
+      .array(z.string().min(1))
+      .max(10)
+      .optional()
+      .describe("MyTabulon Files document IDs to edit or draw from"),
+    // Optional controls forwarded to the backend image tool.
     aspect_ratio: z
       .string()
       .optional()
-      .describe('Aspect ratio for the image (e.g. "16:9", "1:1", "4:3")'),
+      .describe(
+        'Aspect ratio: "auto", "21:9", "2:1", "16:9", "3:2", "7:5", "4:3", "5:4", "1:1", "4:5", "3:4", "5:7", "2:3", "9:16", "1:2", or "9:21". Leave unset for edits so the first source sets it.'
+      ),
+    resolution: z
+      .string()
+      .optional()
+      .describe('Output resolution: "512", "1K", "1.5K", "2K", or "4K"'),
     size: z
       .string()
       .optional()
-      .describe('Image size/resolution (e.g. "1K", "2K", "4K")'),
+      .describe('Older name for resolution (e.g. "1K", "2K", "4K")'),
     output_count: z
       .number()
       .int()
       .positive()
-      .max(4)
+      .max(8)
       .optional()
-      .describe("Number of images to generate (1-4)"),
+      .describe("Number of images to make (1-8, capped by the plan)"),
+    model: z
+      .enum(["auto", "mini", "pro"])
+      .optional()
+      .describe('"mini" for fast everyday work, "pro" for premium or text-heavy work'),
+    output_format: z
+      .enum(["png", "jpg", "webp"])
+      .optional()
+      .describe("Output file format. Defaults to png."),
+    output_quality: z
+      .number()
+      .int()
+      .min(0)
+      .max(100)
+      .optional()
+      .describe("Quality for jpg and webp output, 0-100"),
+    grounding: z
+      .boolean()
+      .optional()
+      .describe("Research the prompt on the web before making the image"),
+    safety_tolerance: z
+      .number()
+      .int()
+      .min(0)
+      .max(2)
+      .optional()
+      .describe("Moderation strictness: 0 is strictest, 2 is the default"),
+    title: z.string().optional().describe("Short name for the saved file"),
   })
 );
 type InputSchema = ReturnType<typeof inputSchema>;
@@ -44,9 +97,16 @@ const outputSchema = lazySchema(() =>
       .array(
         z.object({
           url: z.string().describe("The URL of the generated image"),
+          document_id: z
+            .string()
+            .nullable()
+            .optional()
+            .describe("The saved file's ID, usable as a source for another edit"),
         })
       )
       .describe("The generated image URLs"),
+    edited: z.boolean().optional().describe("True when source images were edited"),
+    error: z.string().optional().describe("Why no images were returned"),
     credits: z.unknown().optional().describe("Credit/usage info from the backend"),
     modelUsed: z.string().nullable().optional(),
     durationSeconds: z
@@ -84,11 +144,11 @@ function resolveImageEndpoint(baseUrl: string): {
 
 export const ImageGenerationTool = buildTool({
   name: IMAGE_GENERATION_TOOL_NAME,
-  searchHint: "generate images with the connected Maximo backend",
+  searchHint: "generate or edit images with the connected Maximo backend",
   maxResultSizeChars: 100_000,
   shouldDefer: true,
   async description(input) {
-    return `Maximo wants to generate an image for: ${input.prompt}`;
+    return `Maximo wants to ${isImageEdit(input) ? "edit an image" : "generate an image"} for: ${input.prompt}`;
   },
   userFacingName() {
     return "Image Generation";
@@ -136,11 +196,13 @@ export const ImageGenerationTool = buildTool({
   async prompt() {
     return getImageGenerationPrompt();
   },
-  renderToolUseMessage({ prompt }, { verbose }) {
+  renderToolUseMessage(input, { verbose }) {
+    const { prompt } = input;
     if (!prompt) {
       return null;
     }
-    return `${verbose ? "Generating image for: " : ""}"${prompt}"`;
+    const action = isImageEdit(input as Input) ? "Editing image: " : "Generating image for: ";
+    return `${verbose ? action : ""}"${prompt}"`;
   },
   renderToolUseProgressMessage() {
     return null;
@@ -164,20 +226,25 @@ export const ImageGenerationTool = buildTool({
   },
   async call(input, context, _canUseTool, _parentMessage, onProgress) {
     const startTime = performance.now();
-    const { prompt, ...rest } = input;
+    const { prompt } = input;
+    const edited = isImageEdit(input);
 
     const baseUrl = getMaximoAIBaseUrl();
     const apiKey = getMaximoApiKey();
     const endpoint = resolveImageEndpoint(baseUrl);
 
+    const failed = (error?: string) => ({
+      data: {
+        prompt,
+        images: [],
+        edited,
+        ...(error ? { error } : {}),
+        durationSeconds: (performance.now() - startTime) / 1000,
+      },
+    });
+
     if (!apiKey || !endpoint) {
-      return {
-        data: {
-          prompt,
-          images: [],
-          durationSeconds: (performance.now() - startTime) / 1000,
-        },
-      };
+      return failed();
     }
 
     if (onProgress) {
@@ -187,7 +254,12 @@ export const ImageGenerationTool = buildTool({
       });
     }
 
-    const requestBody: Record<string, unknown> = { prompt, ...rest };
+    let requestBody: Record<string, unknown>;
+    try {
+      requestBody = await buildImageRequestBody(input, baseUrl.includes("api.mytabulon.com"));
+    } catch (error) {
+      return failed((error as Error).message);
+    }
 
     try {
       const response = await fetch(endpoint.url, {
@@ -205,39 +277,31 @@ export const ImageGenerationTool = buildTool({
       if (!response.ok) {
         logError(
           new Error(
-            `Image generation request failed (${response.status}): ${rawText}`
+            `Image generation request failed (${response.status}): ${rawText.slice(0, 2000)}`
           )
         );
-        return {
-          data: {
-            prompt,
-            images: [],
-            durationSeconds: (performance.now() - startTime) / 1000,
-          },
-        };
+        return failed(imageErrorMessage(response.status, rawText));
       }
 
       let parsed: any;
       try {
         parsed = JSON.parse(rawText);
       } catch {
-        return {
-          data: {
-            prompt,
-            images: [],
-            durationSeconds: (performance.now() - startTime) / 1000,
-          },
-        };
+        return failed();
       }
 
-      const images: { url: string }[] = Array.isArray(parsed?.images)
+      type ImageResult = { url: string; document_id?: string | null };
+      const images: ImageResult[] = Array.isArray(parsed?.images)
         ? parsed.images
             .map((image: unknown) =>
               image && typeof image === "object" && typeof (image as { url?: unknown }).url === "string"
-                ? { url: (image as { url: string }).url }
+                ? {
+                    url: (image as { url: string }).url,
+                    document_id: (image as { document_id?: string | null }).document_id ?? null,
+                  }
                 : null
             )
-            .filter((image: { url: string } | null): image is { url: string } => Boolean(image))
+            .filter((image: ImageResult | null): image is ImageResult => Boolean(image))
         : [];
 
       if (onProgress) {
@@ -255,6 +319,7 @@ export const ImageGenerationTool = buildTool({
         data: {
           prompt,
           images,
+          edited,
           credits: parsed?.credits ?? null,
           modelUsed: parsed?.modelUsed ?? null,
           durationSeconds: (performance.now() - startTime) / 1000,
@@ -265,28 +330,28 @@ export const ImageGenerationTool = buildTool({
         throw error;
       }
       logError(error as Error);
-      return {
-        data: {
-          prompt,
-          images: [],
-          durationSeconds: (performance.now() - startTime) / 1000,
-        },
-      };
+      return failed();
     }
   },
   mapToolResultToToolResultBlockParam(output, toolUseID) {
-    const { prompt, images } = output;
+    const { prompt, images, edited, error } = output;
 
     const lines: string[] = [];
-    lines.push(`Generated image${images.length === 1 ? "" : "s"} for prompt: "${prompt}"`);
+    lines.push(`${edited ? "Edited" : "Generated"} image${images.length === 1 ? "" : "s"} for prompt: "${prompt}"`);
     if (!images || images.length === 0) {
-      lines.push("No images were returned — generation failed. Do NOT invent a URL (never use https://example.com, https://via.placeholder.com, https://placehold.co, https://picsum.photos, or https://ai-image-output...). Tell the user it failed, why it might have (check login: Maximo AI / MyTabulon required), and ask to try again.");
+      const reason = error
+        ? `Reason: ${error} Tell the user this reason.`
+        : "Tell the user it failed, why it might have (check login: Maximo AI / MyTabulon required), and ask to try again.";
+      lines.push(`No images were returned — ${edited ? "the edit" : "generation"} failed. Do NOT invent a URL (never use https://example.com, https://via.placeholder.com, https://placehold.co, https://picsum.photos, or https://ai-image-output...). ${reason}`);
       lines.push("FORBIDDEN PLACEHOLDERS: https://example.com, https://via.placeholder.com, https://placehold.co, https://picsum.photos — using any of these is a failure.");
     } else {
       for (let i = 0; i < images.length; i++) {
         const url = images[i]?.url;
         if (url) {
           lines.push(`Image ${i + 1} URL: ${url}`);
+          if (images[i]?.document_id) {
+            lines.push(`Image ${i + 1} document ID (for further edits): ${images[i].document_id}`);
+          }
         }
       }
       lines.push(

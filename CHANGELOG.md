@@ -4,6 +4,18 @@ All notable changes to Maximo Syntax CLI will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 0.1.52
+
+### Added
+
+- **ImageGeneration edits images**: pass `images` (local file paths, http(s) URLs, or data URIs, up to 10) or `source_document_ids` on a MyTabulon login. Results include each file's document ID so an edit can continue from the last one.
+- **Full image controls**: `resolution`, `model`, `output_format`, `output_quality`, `grounding`, `safety_tolerance`, `title`, and up to 8 outputs. The wider set of aspect ratios includes `auto`, which follows the first source image.
+
+### Fixed
+
+- **Image failures now say why**: the tool reports the backend's reason, such as a plan limit, so Maximo can tell the user instead of suggesting a login problem.
+- **Edits on Maximo AI logins fail clearly**: that backend only generates, so an edit is refused rather than quietly producing an unrelated image.
+
 ## 0.1.48
 
 - Preserve verbatim human requests and the tool calls referenced by approvals across automatic, manual, partial, and session-memory compaction and resumed sessions. Exclude synthetic messages, summaries, teammate messages, and tool results from human authorization evidence.
