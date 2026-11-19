@@ -1,0 +1,2211 @@
+{
+  "label": "0.2.0",
+  "cli": "/Users/johnsondaniel/Documents/maximo-syntax-cli/bench/.builds/cli-0.2.0.mjs",
+  "date": "2026-11-18T23:51:33.387Z",
+  "node": "v23.10.0",
+  "scenarios": {
+    "fixed-overhead": {
+      "title": "Fixed overhead (\"say hi\")",
+      "okRate": 1,
+      "requests": 1,
+      "input": 7542,
+      "cached": 0,
+      "output": 3,
+      "costUSD": 0.0015114,
+      "firstPrompt": 7542,
+      "firstTools": 5059,
+      "firstSystem": 2166,
+      "toolCount": 12,
+      "maxPrompt": 7542,
+      "toolResultTokens": 0,
+      "toolResultTokensSeen": 0,
+      "wallMsMedian": 507,
+      "perRequest": [
+        {
+          "step": 0,
+          "prompt": 7542,
+          "cached": 0,
+          "out": 3,
+          "tools": 12,
+          "toolsTok": 5059
+        }
+      ],
+      "trials": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "resultText": "Hi.",
+          "wallMs": 501,
+          "mockMs": 11,
+          "requests": 1,
+          "input": 7542,
+          "cached": 0,
+          "output": 3,
+          "costUSD": 0.0015114,
+          "firstPrompt": 7542,
+          "firstTools": 5059,
+          "firstSystem": 2166,
+          "toolCount": 12,
+          "maxPrompt": 7542,
+          "toolResultTokens": 0,
+          "toolResultTokensSeen": 0,
+          "perRequest": [
+            {
+              "step": 0,
+              "prompt": 7542,
+              "cached": 0,
+              "out": 3,
+              "tools": 12,
+              "toolsTok": 5059
+            }
+          ]
+        },
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "resultText": "Hi.",
+          "wallMs": 512,
+          "mockMs": 5,
+          "requests": 1,
+          "input": 7542,
+          "cached": 0,
+          "output": 3,
+          "costUSD": 0.0015114,
+          "firstPrompt": 7542,
+          "firstTools": 5059,
+          "firstSystem": 2167,
+          "toolCount": 12,
+          "maxPrompt": 7542,
+          "toolResultTokens": 0,
+          "toolResultTokensSeen": 0,
+          "perRequest": [
+            {
+              "step": 0,
+              "prompt": 7542,
+              "cached": 0,
+              "out": 3,
+              "tools": 12,
+              "toolsTok": 5059
+            }
+          ]
+        },
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "resultText": "Hi.",
+          "wallMs": 507,
+          "mockMs": 5,
+          "requests": 1,
+          "input": 7541,
+          "cached": 0,
+          "output": 3,
+          "costUSD": 0.0015112,
+          "firstPrompt": 7541,
+          "firstTools": 5059,
+          "firstSystem": 2166,
+          "toolCount": 12,
+          "maxPrompt": 7541,
+          "toolResultTokens": 0,
+          "toolResultTokensSeen": 0,
+          "perRequest": [
+            {
+              "step": 0,
+              "prompt": 7541,
+              "cached": 0,
+              "out": 3,
+              "tools": 12,
+              "toolsTok": 5059
+            }
+          ]
+        }
+      ]
+    },
+    "refactor": {
+      "title": "Multi-file refactor + tests",
+      "okRate": 1,
+      "requests": 2,
+      "input": 15417,
+      "cached": 7552,
+      "output": 138,
+      "costUSD": 0.0019375599999999998,
+      "firstPrompt": 7571,
+      "firstTools": 5059,
+      "firstSystem": 2160,
+      "toolCount": 12,
+      "maxPrompt": 7846,
+      "toolResultTokens": 129,
+      "toolResultTokensSeen": 129,
+      "wallMsMedian": 801,
+      "perRequest": [
+        {
+          "step": 0,
+          "prompt": 7571,
+          "cached": 0,
+          "out": 104,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 1,
+          "prompt": 7846,
+          "cached": 7552,
+          "out": 34,
+          "tools": 12,
+          "toolsTok": 5059
+        }
+      ],
+      "trials": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "resultText": "Renamed fetchUserData → loadUserProfile in 7 files (definition, imports, call sites, re-export). npm test: 3/3 passing.",
+          "wallMs": 833,
+          "mockMs": 8,
+          "requests": 2,
+          "input": 15417,
+          "cached": 7552,
+          "output": 138,
+          "costUSD": 0.0019375599999999998,
+          "firstPrompt": 7571,
+          "firstTools": 5059,
+          "firstSystem": 2160,
+          "toolCount": 12,
+          "maxPrompt": 7846,
+          "toolResultTokens": 129,
+          "toolResultTokensSeen": 129,
+          "perRequest": [
+            {
+              "step": 0,
+              "prompt": 7571,
+              "cached": 0,
+              "out": 104,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 1,
+              "prompt": 7846,
+              "cached": 7552,
+              "out": 34,
+              "tools": 12,
+              "toolsTok": 5059
+            }
+          ]
+        },
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "resultText": "Renamed fetchUserData → loadUserProfile in 7 files (definition, imports, call sites, re-export). npm test: 3/3 passing.",
+          "wallMs": 790,
+          "mockMs": 9,
+          "requests": 2,
+          "input": 15415,
+          "cached": 7552,
+          "output": 138,
+          "costUSD": 0.00193716,
+          "firstPrompt": 7571,
+          "firstTools": 5059,
+          "firstSystem": 2161,
+          "toolCount": 12,
+          "maxPrompt": 7844,
+          "toolResultTokens": 129,
+          "toolResultTokensSeen": 129,
+          "perRequest": [
+            {
+              "step": 0,
+              "prompt": 7571,
+              "cached": 0,
+              "out": 104,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 1,
+              "prompt": 7844,
+              "cached": 7552,
+              "out": 34,
+              "tools": 12,
+              "toolsTok": 5059
+            }
+          ]
+        },
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "resultText": "Renamed fetchUserData → loadUserProfile in 7 files (definition, imports, call sites, re-export). npm test: 3/3 passing.",
+          "wallMs": 801,
+          "mockMs": 9,
+          "requests": 2,
+          "input": 15423,
+          "cached": 7552,
+          "output": 138,
+          "costUSD": 0.00193876,
+          "firstPrompt": 7573,
+          "firstTools": 5059,
+          "firstSystem": 2164,
+          "toolCount": 12,
+          "maxPrompt": 7850,
+          "toolResultTokens": 129,
+          "toolResultTokensSeen": 129,
+          "perRequest": [
+            {
+              "step": 0,
+              "prompt": 7573,
+              "cached": 0,
+              "out": 104,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 1,
+              "prompt": 7850,
+              "cached": 7552,
+              "out": 34,
+              "tools": 12,
+              "toolsTok": 5059
+            }
+          ]
+        }
+      ]
+    },
+    "log-triage": {
+      "title": "Log triage (4,000-line log)",
+      "okRate": 1,
+      "requests": 2,
+      "input": 15582,
+      "cached": 7552,
+      "output": 178,
+      "costUSD": 0.0020105599999999998,
+      "firstPrompt": 7575,
+      "firstTools": 5059,
+      "firstSystem": 2171,
+      "toolCount": 12,
+      "maxPrompt": 8007,
+      "toolResultTokens": 259,
+      "toolResultTokensSeen": 259,
+      "wallMsMedian": 542,
+      "perRequest": [
+        {
+          "step": 0,
+          "prompt": 7575,
+          "cached": 0,
+          "out": 127,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 1,
+          "prompt": 8007,
+          "cached": 7552,
+          "out": 51,
+          "tools": 12,
+          "toolsTok": 5059
+        }
+      ],
+      "trials": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "resultText": "Root cause: the DB connection pool ran out (20/20 busy, 5s timeout) on POST /api/checkout. First failing request: req_270x (the pool error), after which every 500 carries PoolTimeoutError.",
+          "wallMs": 542,
+          "mockMs": 9,
+          "requests": 2,
+          "input": 15582,
+          "cached": 7552,
+          "output": 178,
+          "costUSD": 0.0020105599999999998,
+          "firstPrompt": 7575,
+          "firstTools": 5059,
+          "firstSystem": 2171,
+          "toolCount": 12,
+          "maxPrompt": 8007,
+          "toolResultTokens": 259,
+          "toolResultTokensSeen": 259,
+          "perRequest": [
+            {
+              "step": 0,
+              "prompt": 7575,
+              "cached": 0,
+              "out": 127,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 1,
+              "prompt": 8007,
+              "cached": 7552,
+              "out": 51,
+              "tools": 12,
+              "toolsTok": 5059
+            }
+          ]
+        },
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "resultText": "Root cause: the DB connection pool ran out (20/20 busy, 5s timeout) on POST /api/checkout. First failing request: req_270x (the pool error), after which every 500 carries PoolTimeoutError.",
+          "wallMs": 548,
+          "mockMs": 7,
+          "requests": 2,
+          "input": 15574,
+          "cached": 7552,
+          "output": 178,
+          "costUSD": 0.00200896,
+          "firstPrompt": 7572,
+          "firstTools": 5059,
+          "firstSystem": 2168,
+          "toolCount": 12,
+          "maxPrompt": 8002,
+          "toolResultTokens": 259,
+          "toolResultTokensSeen": 259,
+          "perRequest": [
+            {
+              "step": 0,
+              "prompt": 7572,
+              "cached": 0,
+              "out": 127,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 1,
+              "prompt": 8002,
+              "cached": 7552,
+              "out": 51,
+              "tools": 12,
+              "toolsTok": 5059
+            }
+          ]
+        },
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "resultText": "Root cause: the DB connection pool ran out (20/20 busy, 5s timeout) on POST /api/checkout. First failing request: req_270x (the pool error), after which every 500 carries PoolTimeoutError.",
+          "wallMs": 538,
+          "mockMs": 8,
+          "requests": 2,
+          "input": 15574,
+          "cached": 7552,
+          "output": 178,
+          "costUSD": 0.00200896,
+          "firstPrompt": 7571,
+          "firstTools": 5059,
+          "firstSystem": 2167,
+          "toolCount": 12,
+          "maxPrompt": 8003,
+          "toolResultTokens": 259,
+          "toolResultTokensSeen": 259,
+          "perRequest": [
+            {
+              "step": 0,
+              "prompt": 7571,
+              "cached": 0,
+              "out": 127,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 1,
+              "prompt": 8003,
+              "cached": 7552,
+              "out": 51,
+              "tools": 12,
+              "toolsTok": 5059
+            }
+          ]
+        }
+      ]
+    },
+    "kydanet-agent": {
+      "title": "Kydanet Agent turn (78 MCP tools)",
+      "okRate": 1,
+      "requests": 3,
+      "input": 25870,
+      "cached": 13568,
+      "output": 91,
+      "costUSD": 0.00295844,
+      "firstPrompt": 8358,
+      "firstTools": 5059,
+      "firstSystem": 2169,
+      "toolCount": 12,
+      "maxPrompt": 8947,
+      "toolResultTokens": 349,
+      "toolResultTokensSeen": 349,
+      "wallMsMedian": 565,
+      "perRequest": [
+        {
+          "step": 0,
+          "prompt": 8358,
+          "cached": 0,
+          "out": 26,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 1,
+          "prompt": 8565,
+          "cached": 5056,
+          "out": 15,
+          "tools": 13,
+          "toolsTok": 5168
+        },
+        {
+          "step": 2,
+          "prompt": 8947,
+          "cached": 8512,
+          "out": 50,
+          "tools": 13,
+          "toolsTok": 5168
+        }
+      ],
+      "trials": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "resultText": "Three things need you today: the red staging build (@ada), the checkout page showing the old price on mobile (@sam), and release notes for 0.2.0 (@empress). The investor call moved to Thursday 3pm.",
+          "wallMs": 565,
+          "mockMs": 13,
+          "requests": 3,
+          "input": 25870,
+          "cached": 13568,
+          "output": 91,
+          "costUSD": 0.00295844,
+          "firstPrompt": 8358,
+          "firstTools": 5059,
+          "firstSystem": 2169,
+          "toolCount": 12,
+          "maxPrompt": 8947,
+          "toolResultTokens": 349,
+          "toolResultTokensSeen": 349,
+          "perRequest": [
+            {
+              "step": 0,
+              "prompt": 8358,
+              "cached": 0,
+              "out": 26,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 1,
+              "prompt": 8565,
+              "cached": 5056,
+              "out": 15,
+              "tools": 13,
+              "toolsTok": 5168
+            },
+            {
+              "step": 2,
+              "prompt": 8947,
+              "cached": 8512,
+              "out": 50,
+              "tools": 13,
+              "toolsTok": 5168
+            }
+          ]
+        },
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "resultText": "Three things need you today: the red staging build (@ada), the checkout page showing the old price on mobile (@sam), and release notes for 0.2.0 (@empress). The investor call moved to Thursday 3pm.",
+          "wallMs": 558,
+          "mockMs": 12,
+          "requests": 3,
+          "input": 25871,
+          "cached": 13568,
+          "output": 91,
+          "costUSD": 0.0029586400000000002,
+          "firstPrompt": 8359,
+          "firstTools": 5059,
+          "firstSystem": 2170,
+          "toolCount": 12,
+          "maxPrompt": 8946,
+          "toolResultTokens": 349,
+          "toolResultTokensSeen": 349,
+          "perRequest": [
+            {
+              "step": 0,
+              "prompt": 8359,
+              "cached": 0,
+              "out": 26,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 1,
+              "prompt": 8566,
+              "cached": 5056,
+              "out": 15,
+              "tools": 13,
+              "toolsTok": 5168
+            },
+            {
+              "step": 2,
+              "prompt": 8946,
+              "cached": 8512,
+              "out": 50,
+              "tools": 13,
+              "toolsTok": 5168
+            }
+          ]
+        },
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "resultText": "Three things need you today: the red staging build (@ada), the checkout page showing the old price on mobile (@sam), and release notes for 0.2.0 (@empress). The investor call moved to Thursday 3pm.",
+          "wallMs": 573,
+          "mockMs": 14,
+          "requests": 3,
+          "input": 25876,
+          "cached": 13568,
+          "output": 91,
+          "costUSD": 0.0029596400000000004,
+          "firstPrompt": 8362,
+          "firstTools": 5059,
+          "firstSystem": 2171,
+          "toolCount": 12,
+          "maxPrompt": 8947,
+          "toolResultTokens": 349,
+          "toolResultTokensSeen": 349,
+          "perRequest": [
+            {
+              "step": 0,
+              "prompt": 8362,
+              "cached": 0,
+              "out": 26,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 1,
+              "prompt": 8567,
+              "cached": 5056,
+              "out": 15,
+              "tools": 13,
+              "toolsTok": 5168
+            },
+            {
+              "step": 2,
+              "prompt": 8947,
+              "cached": 8512,
+              "out": 50,
+              "tools": 13,
+              "toolsTok": 5168
+            }
+          ]
+        }
+      ]
+    },
+    "browser-flow": {
+      "title": "Browser flow (8 actions, 4 snapshots)",
+      "okRate": 1,
+      "requests": 11,
+      "input": 121060,
+      "cached": 97728,
+      "output": 248,
+      "costUSD": 0.007846239999999999,
+      "firstPrompt": 8375,
+      "firstTools": 5059,
+      "firstSystem": 2166,
+      "toolCount": 12,
+      "maxPrompt": 12201,
+      "toolResultTokens": 2631,
+      "toolResultTokensSeen": 9747,
+      "wallMsMedian": 633,
+      "perRequest": [
+        {
+          "step": 0,
+          "prompt": 8375,
+          "cached": 0,
+          "out": 52,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 1,
+          "prompt": 8992,
+          "cached": 5056,
+          "out": 25,
+          "tools": 16,
+          "toolsTok": 5525
+        },
+        {
+          "step": 2,
+          "prompt": 9072,
+          "cached": 8960,
+          "out": 14,
+          "tools": 16,
+          "toolsTok": 5525
+        },
+        {
+          "step": 3,
+          "prompt": 11531,
+          "cached": 9024,
+          "out": 27,
+          "tools": 16,
+          "toolsTok": 5525
+        },
+        {
+          "step": 4,
+          "prompt": 11612,
+          "cached": 11520,
+          "out": 14,
+          "tools": 16,
+          "toolsTok": 5525
+        },
+        {
+          "step": 5,
+          "prompt": 11699,
+          "cached": 9088,
+          "out": 24,
+          "tools": 16,
+          "toolsTok": 5525
+        },
+        {
+          "step": 6,
+          "prompt": 11777,
+          "cached": 11648,
+          "out": 19,
+          "tools": 16,
+          "toolsTok": 5525
+        },
+        {
+          "step": 7,
+          "prompt": 11850,
+          "cached": 11776,
+          "out": 14,
+          "tools": 16,
+          "toolsTok": 5525
+        },
+        {
+          "step": 8,
+          "prompt": 11939,
+          "cached": 9280,
+          "out": 19,
+          "tools": 16,
+          "toolsTok": 5525
+        },
+        {
+          "step": 9,
+          "prompt": 12012,
+          "cached": 11904,
+          "out": 14,
+          "tools": 16,
+          "toolsTok": 5525
+        },
+        {
+          "step": 10,
+          "prompt": 12201,
+          "cached": 9472,
+          "out": 26,
+          "tools": 16,
+          "toolsTok": 5525
+        }
+      ],
+      "trials": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "resultText": "Filled the email, applied SAVE10, and the total is $90.00 (10% off $100.00).",
+          "wallMs": 643,
+          "mockMs": 56,
+          "requests": 11,
+          "input": 121060,
+          "cached": 97728,
+          "output": 248,
+          "costUSD": 0.007846239999999999,
+          "firstPrompt": 8375,
+          "firstTools": 5059,
+          "firstSystem": 2166,
+          "toolCount": 12,
+          "maxPrompt": 12201,
+          "toolResultTokens": 2631,
+          "toolResultTokensSeen": 9747,
+          "perRequest": [
+            {
+              "step": 0,
+              "prompt": 8375,
+              "cached": 0,
+              "out": 52,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 1,
+              "prompt": 8992,
+              "cached": 5056,
+              "out": 25,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 2,
+              "prompt": 9072,
+              "cached": 8960,
+              "out": 14,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 3,
+              "prompt": 11531,
+              "cached": 9024,
+              "out": 27,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 4,
+              "prompt": 11612,
+              "cached": 11520,
+              "out": 14,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 5,
+              "prompt": 11699,
+              "cached": 9088,
+              "out": 24,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 6,
+              "prompt": 11777,
+              "cached": 11648,
+              "out": 19,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 7,
+              "prompt": 11850,
+              "cached": 11776,
+              "out": 14,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 8,
+              "prompt": 11939,
+              "cached": 9280,
+              "out": 19,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 9,
+              "prompt": 12012,
+              "cached": 11904,
+              "out": 14,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 10,
+              "prompt": 12201,
+              "cached": 9472,
+              "out": 26,
+              "tools": 16,
+              "toolsTok": 5525
+            }
+          ]
+        },
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "resultText": "Filled the email, applied SAVE10, and the total is $90.00 (10% off $100.00).",
+          "wallMs": 633,
+          "mockMs": 54,
+          "requests": 11,
+          "input": 121021,
+          "cached": 97664,
+          "output": 248,
+          "costUSD": 0.00784932,
+          "firstPrompt": 8372,
+          "firstTools": 5059,
+          "firstSystem": 2165,
+          "toolCount": 12,
+          "maxPrompt": 12196,
+          "toolResultTokens": 2631,
+          "toolResultTokensSeen": 9747,
+          "perRequest": [
+            {
+              "step": 0,
+              "prompt": 8372,
+              "cached": 0,
+              "out": 52,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 1,
+              "prompt": 8989,
+              "cached": 5056,
+              "out": 25,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 2,
+              "prompt": 9069,
+              "cached": 8960,
+              "out": 14,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 3,
+              "prompt": 11528,
+              "cached": 9024,
+              "out": 27,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 4,
+              "prompt": 11609,
+              "cached": 11520,
+              "out": 14,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 5,
+              "prompt": 11696,
+              "cached": 9088,
+              "out": 24,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 6,
+              "prompt": 11774,
+              "cached": 11648,
+              "out": 19,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 7,
+              "prompt": 11847,
+              "cached": 11712,
+              "out": 14,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 8,
+              "prompt": 11934,
+              "cached": 9280,
+              "out": 19,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 9,
+              "prompt": 12007,
+              "cached": 11904,
+              "out": 14,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 10,
+              "prompt": 12196,
+              "cached": 9472,
+              "out": 26,
+              "tools": 16,
+              "toolsTok": 5525
+            }
+          ]
+        },
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "resultText": "Filled the email, applied SAVE10, and the total is $90.00 (10% off $100.00).",
+          "wallMs": 625,
+          "mockMs": 55,
+          "requests": 11,
+          "input": 121066,
+          "cached": 97728,
+          "output": 248,
+          "costUSD": 0.00784744,
+          "firstPrompt": 8371,
+          "firstTools": 5059,
+          "firstSystem": 2164,
+          "toolCount": 12,
+          "maxPrompt": 12209,
+          "toolResultTokens": 2631,
+          "toolResultTokensSeen": 9747,
+          "perRequest": [
+            {
+              "step": 0,
+              "prompt": 8371,
+              "cached": 0,
+              "out": 52,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 1,
+              "prompt": 8988,
+              "cached": 5056,
+              "out": 25,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 2,
+              "prompt": 9068,
+              "cached": 8960,
+              "out": 14,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 3,
+              "prompt": 11527,
+              "cached": 9024,
+              "out": 27,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 4,
+              "prompt": 11610,
+              "cached": 11520,
+              "out": 14,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 5,
+              "prompt": 11699,
+              "cached": 9088,
+              "out": 24,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 6,
+              "prompt": 11779,
+              "cached": 11648,
+              "out": 19,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 7,
+              "prompt": 11854,
+              "cached": 11776,
+              "out": 14,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 8,
+              "prompt": 11943,
+              "cached": 9280,
+              "out": 19,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 9,
+              "prompt": 12018,
+              "cached": 11904,
+              "out": 14,
+              "tools": 16,
+              "toolsTok": 5525
+            },
+            {
+              "step": 10,
+              "prompt": 12209,
+              "cached": 9472,
+              "out": 26,
+              "tools": 16,
+              "toolsTok": 5525
+            }
+          ]
+        }
+      ]
+    },
+    "browser-local": {
+      "title": "Browser task in real Chrome (8 actions)",
+      "okRate": 1,
+      "requests": 6,
+      "input": 55437,
+      "cached": 44032,
+      "output": 167,
+      "costUSD": 0.00376896,
+      "firstPrompt": 7637,
+      "firstTools": 5059,
+      "firstSystem": 2161,
+      "toolCount": 12,
+      "maxPrompt": 10486,
+      "toolResultTokens": 440,
+      "toolResultTokensSeen": 2636,
+      "wallMsMedian": 4087,
+      "perRequest": [
+        {
+          "step": 0,
+          "prompt": 7637,
+          "cached": 0,
+          "out": 19,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 1,
+          "prompt": 9929,
+          "cached": 7616,
+          "out": 72,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 2,
+          "prompt": 10380,
+          "cached": 9920,
+          "out": 15,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 3,
+          "prompt": 10486,
+          "cached": 10368,
+          "out": 25,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 4,
+          "prompt": 8449,
+          "cached": 7680,
+          "out": 15,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 5,
+          "prompt": 8556,
+          "cached": 8448,
+          "out": 21,
+          "tools": 12,
+          "toolsTok": 5059
+        }
+      ],
+      "trials": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "resultText": "Sent the contact form (ticket T-4471). Widget 2 costs $12.00.",
+          "wallMs": 4161,
+          "mockMs": 51,
+          "requests": 6,
+          "input": 55437,
+          "cached": 44032,
+          "output": 167,
+          "costUSD": 0.00376896,
+          "firstPrompt": 7637,
+          "firstTools": 5059,
+          "firstSystem": 2161,
+          "toolCount": 12,
+          "maxPrompt": 10486,
+          "toolResultTokens": 440,
+          "toolResultTokensSeen": 2636,
+          "perRequest": [
+            {
+              "step": 0,
+              "prompt": 7637,
+              "cached": 0,
+              "out": 19,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 1,
+              "prompt": 9929,
+              "cached": 7616,
+              "out": 72,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 2,
+              "prompt": 10380,
+              "cached": 9920,
+              "out": 15,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 3,
+              "prompt": 10486,
+              "cached": 10368,
+              "out": 25,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 4,
+              "prompt": 8449,
+              "cached": 7680,
+              "out": 15,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 5,
+              "prompt": 8556,
+              "cached": 8448,
+              "out": 21,
+              "tools": 12,
+              "toolsTok": 5059
+            }
+          ]
+        },
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "resultText": "Sent the contact form (ticket T-4471). Widget 2 costs $12.00.",
+          "wallMs": 4087,
+          "mockMs": 49,
+          "requests": 6,
+          "input": 55453,
+          "cached": 44032,
+          "output": 167,
+          "costUSD": 0.00377216,
+          "firstPrompt": 7640,
+          "firstTools": 5059,
+          "firstSystem": 2164,
+          "toolCount": 12,
+          "maxPrompt": 10487,
+          "toolResultTokens": 440,
+          "toolResultTokensSeen": 2636,
+          "perRequest": [
+            {
+              "step": 0,
+              "prompt": 7640,
+              "cached": 0,
+              "out": 19,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 1,
+              "prompt": 9934,
+              "cached": 7616,
+              "out": 72,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 2,
+              "prompt": 10381,
+              "cached": 9920,
+              "out": 15,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 3,
+              "prompt": 10487,
+              "cached": 10368,
+              "out": 25,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 4,
+              "prompt": 8450,
+              "cached": 7680,
+              "out": 15,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 5,
+              "prompt": 8561,
+              "cached": 8448,
+              "out": 21,
+              "tools": 12,
+              "toolsTok": 5059
+            }
+          ]
+        },
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "resultText": "Sent the contact form (ticket T-4471). Widget 2 costs $12.00.",
+          "wallMs": 4047,
+          "mockMs": 42,
+          "requests": 6,
+          "input": 55455,
+          "cached": 44032,
+          "output": 167,
+          "costUSD": 0.00377256,
+          "firstPrompt": 7641,
+          "firstTools": 5059,
+          "firstSystem": 2164,
+          "toolCount": 12,
+          "maxPrompt": 10486,
+          "toolResultTokens": 440,
+          "toolResultTokensSeen": 2636,
+          "perRequest": [
+            {
+              "step": 0,
+              "prompt": 7641,
+              "cached": 0,
+              "out": 19,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 1,
+              "prompt": 9935,
+              "cached": 7616,
+              "out": 72,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 2,
+              "prompt": 10382,
+              "cached": 9920,
+              "out": 15,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 3,
+              "prompt": 10486,
+              "cached": 10368,
+              "out": 25,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 4,
+              "prompt": 8451,
+              "cached": 7680,
+              "out": 15,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 5,
+              "prompt": 8560,
+              "cached": 8448,
+              "out": 21,
+              "tools": 12,
+              "toolsTok": 5059
+            }
+          ]
+        }
+      ]
+    },
+    "learning": {
+      "title": "Same task, second session (lessons)",
+      "okRate": 1,
+      "requests": 2,
+      "input": 15294,
+      "cached": 14528,
+      "output": 36,
+      "costUSD": 0.00062504,
+      "firstPrompt": 7608,
+      "firstTools": 5059,
+      "firstSystem": 2222,
+      "toolCount": 12,
+      "maxPrompt": 7686,
+      "toolResultTokens": 10,
+      "toolResultTokensSeen": 10,
+      "wallMsMedian": 592,
+      "perRequest": [
+        {
+          "step": 0,
+          "prompt": 7608,
+          "cached": 6976,
+          "out": 23,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 1,
+          "prompt": 7686,
+          "cached": 7552,
+          "out": 13,
+          "tools": 12,
+          "toolsTok": 5059
+        }
+      ],
+      "trials": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "resultText": "Type check passes: 0 errors in 14 files.",
+          "wallMs": 592,
+          "mockMs": 8,
+          "requests": 2,
+          "input": 15294,
+          "cached": 14528,
+          "output": 36,
+          "costUSD": 0.00062504,
+          "firstPrompt": 7608,
+          "firstTools": 5059,
+          "firstSystem": 2222,
+          "toolCount": 12,
+          "maxPrompt": 7686,
+          "toolResultTokens": 10,
+          "toolResultTokensSeen": 10,
+          "perRequest": [
+            {
+              "step": 0,
+              "prompt": 7608,
+              "cached": 6976,
+              "out": 23,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 1,
+              "prompt": 7686,
+              "cached": 7552,
+              "out": 13,
+              "tools": 12,
+              "toolsTok": 5059
+            }
+          ],
+          "firstSessionRequests": 5
+        },
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "resultText": "Type check passes: 0 errors in 14 files.",
+          "wallMs": 592,
+          "mockMs": 8,
+          "requests": 2,
+          "input": 15286,
+          "cached": 14528,
+          "output": 36,
+          "costUSD": 0.00062344,
+          "firstPrompt": 7605,
+          "firstTools": 5059,
+          "firstSystem": 2218,
+          "toolCount": 12,
+          "maxPrompt": 7681,
+          "toolResultTokens": 10,
+          "toolResultTokensSeen": 10,
+          "perRequest": [
+            {
+              "step": 0,
+              "prompt": 7605,
+              "cached": 6976,
+              "out": 23,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 1,
+              "prompt": 7681,
+              "cached": 7552,
+              "out": 13,
+              "tools": 12,
+              "toolsTok": 5059
+            }
+          ],
+          "firstSessionRequests": 5
+        },
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "resultText": "Type check passes: 0 errors in 14 files.",
+          "wallMs": 581,
+          "mockMs": 7,
+          "requests": 2,
+          "input": 15294,
+          "cached": 14528,
+          "output": 36,
+          "costUSD": 0.00062504,
+          "firstPrompt": 7610,
+          "firstTools": 5059,
+          "firstSystem": 2222,
+          "toolCount": 12,
+          "maxPrompt": 7684,
+          "toolResultTokens": 10,
+          "toolResultTokensSeen": 10,
+          "perRequest": [
+            {
+              "step": 0,
+              "prompt": 7610,
+              "cached": 6976,
+              "out": 23,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 1,
+              "prompt": 7684,
+              "cached": 7552,
+              "out": 13,
+              "tools": 12,
+              "toolsTok": 5059
+            }
+          ],
+          "firstSessionRequests": 5
+        }
+      ]
+    },
+    "long-session": {
+      "title": "Long session (26 tool calls)",
+      "okRate": 1,
+      "requests": 20,
+      "input": 552090,
+      "cached": 506560,
+      "output": 421,
+      "costUSD": 0.0247238,
+      "firstPrompt": 7571,
+      "firstTools": 5059,
+      "firstSystem": 2163,
+      "toolCount": 12,
+      "maxPrompt": 44969,
+      "toolResultTokens": 36182,
+      "toolResultTokensSeen": 36177,
+      "wallMsMedian": 1435,
+      "perRequest": [
+        {
+          "step": 0,
+          "prompt": 7571,
+          "cached": 0,
+          "out": 14,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 1,
+          "prompt": 10169,
+          "cached": 7552,
+          "out": 14,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 2,
+          "prompt": 12713,
+          "cached": 10112,
+          "out": 13,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 3,
+          "prompt": 15200,
+          "cached": 12672,
+          "out": 35,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 4,
+          "prompt": 15685,
+          "cached": 15168,
+          "out": 14,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 5,
+          "prompt": 18254,
+          "cached": 15680,
+          "out": 15,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 6,
+          "prompt": 20938,
+          "cached": 18240,
+          "out": 15,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 7,
+          "prompt": 23622,
+          "cached": 20928,
+          "out": 35,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 8,
+          "prompt": 24109,
+          "cached": 23616,
+          "out": 13,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 9,
+          "prompt": 26594,
+          "cached": 24064,
+          "out": 13,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 10,
+          "prompt": 29178,
+          "cached": 26560,
+          "out": 14,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 11,
+          "prompt": 31720,
+          "cached": 29120,
+          "out": 35,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 12,
+          "prompt": 32205,
+          "cached": 31680,
+          "out": 13,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 13,
+          "prompt": 34690,
+          "cached": 32192,
+          "out": 13,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 14,
+          "prompt": 37177,
+          "cached": 34688,
+          "out": 15,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 15,
+          "prompt": 39749,
+          "cached": 37120,
+          "out": 35,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 16,
+          "prompt": 40234,
+          "cached": 39744,
+          "out": 26,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 17,
+          "prompt": 43574,
+          "cached": 40192,
+          "out": 21,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 18,
+          "prompt": 43739,
+          "cached": 43520,
+          "out": 21,
+          "tools": 12,
+          "toolsTok": 5059
+        },
+        {
+          "step": 19,
+          "prompt": 44969,
+          "cached": 43712,
+          "out": 47,
+          "tools": 12,
+          "toolsTok": 5059
+        }
+      ],
+      "trials": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "resultText": "Five riskiest: PAYMENTS-…, AUTH-…, CACHING-…, SECURITY-…, DEPLOYS-… (stale reads up to 59s), each mitigated by the listed breaker/limiter.",
+          "wallMs": 1435,
+          "mockMs": 223,
+          "requests": 20,
+          "input": 552090,
+          "cached": 506560,
+          "output": 421,
+          "costUSD": 0.0247238,
+          "firstPrompt": 7571,
+          "firstTools": 5059,
+          "firstSystem": 2163,
+          "toolCount": 12,
+          "maxPrompt": 44969,
+          "toolResultTokens": 36182,
+          "toolResultTokensSeen": 36177,
+          "perRequest": [
+            {
+              "step": 0,
+              "prompt": 7571,
+              "cached": 0,
+              "out": 14,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 1,
+              "prompt": 10169,
+              "cached": 7552,
+              "out": 14,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 2,
+              "prompt": 12713,
+              "cached": 10112,
+              "out": 13,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 3,
+              "prompt": 15200,
+              "cached": 12672,
+              "out": 35,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 4,
+              "prompt": 15685,
+              "cached": 15168,
+              "out": 14,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 5,
+              "prompt": 18254,
+              "cached": 15680,
+              "out": 15,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 6,
+              "prompt": 20938,
+              "cached": 18240,
+              "out": 15,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 7,
+              "prompt": 23622,
+              "cached": 20928,
+              "out": 35,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 8,
+              "prompt": 24109,
+              "cached": 23616,
+              "out": 13,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 9,
+              "prompt": 26594,
+              "cached": 24064,
+              "out": 13,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 10,
+              "prompt": 29178,
+              "cached": 26560,
+              "out": 14,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 11,
+              "prompt": 31720,
+              "cached": 29120,
+              "out": 35,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 12,
+              "prompt": 32205,
+              "cached": 31680,
+              "out": 13,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 13,
+              "prompt": 34690,
+              "cached": 32192,
+              "out": 13,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 14,
+              "prompt": 37177,
+              "cached": 34688,
+              "out": 15,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 15,
+              "prompt": 39749,
+              "cached": 37120,
+              "out": 35,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 16,
+              "prompt": 40234,
+              "cached": 39744,
+              "out": 26,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 17,
+              "prompt": 43574,
+              "cached": 40192,
+              "out": 21,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 18,
+              "prompt": 43739,
+              "cached": 43520,
+              "out": 21,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 19,
+              "prompt": 44969,
+              "cached": 43712,
+              "out": 47,
+              "tools": 12,
+              "toolsTok": 5059
+            }
+          ]
+        },
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "resultText": "Five riskiest: PAYMENTS-…, AUTH-…, CACHING-…, SECURITY-…, DEPLOYS-… (stale reads up to 59s), each mitigated by the listed breaker/limiter.",
+          "wallMs": 1418,
+          "mockMs": 223,
+          "requests": 20,
+          "input": 551780,
+          "cached": 506176,
+          "output": 421,
+          "costUSD": 0.024727080000000002,
+          "firstPrompt": 7569,
+          "firstTools": 5059,
+          "firstSystem": 2161,
+          "toolCount": 12,
+          "maxPrompt": 44941,
+          "toolResultTokens": 36184,
+          "toolResultTokensSeen": 36179,
+          "perRequest": [
+            {
+              "step": 0,
+              "prompt": 7569,
+              "cached": 0,
+              "out": 14,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 1,
+              "prompt": 10167,
+              "cached": 7552,
+              "out": 14,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 2,
+              "prompt": 12709,
+              "cached": 10112,
+              "out": 13,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 3,
+              "prompt": 15194,
+              "cached": 12672,
+              "out": 35,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 4,
+              "prompt": 15679,
+              "cached": 15168,
+              "out": 14,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 5,
+              "prompt": 18248,
+              "cached": 15616,
+              "out": 15,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 6,
+              "prompt": 20932,
+              "cached": 18240,
+              "out": 15,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 7,
+              "prompt": 23614,
+              "cached": 20928,
+              "out": 35,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 8,
+              "prompt": 24096,
+              "cached": 23552,
+              "out": 13,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 9,
+              "prompt": 26581,
+              "cached": 24064,
+              "out": 13,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 10,
+              "prompt": 29163,
+              "cached": 26560,
+              "out": 14,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 11,
+              "prompt": 31703,
+              "cached": 29120,
+              "out": 35,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 12,
+              "prompt": 32185,
+              "cached": 31680,
+              "out": 13,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 13,
+              "prompt": 34668,
+              "cached": 32128,
+              "out": 13,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 14,
+              "prompt": 37151,
+              "cached": 34624,
+              "out": 15,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 15,
+              "prompt": 39721,
+              "cached": 37120,
+              "out": 35,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 16,
+              "prompt": 40204,
+              "cached": 39680,
+              "out": 26,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 17,
+              "prompt": 43544,
+              "cached": 40192,
+              "out": 21,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 18,
+              "prompt": 43711,
+              "cached": 43520,
+              "out": 21,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 19,
+              "prompt": 44941,
+              "cached": 43648,
+              "out": 47,
+              "tools": 12,
+              "toolsTok": 5059
+            }
+          ]
+        },
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "resultText": "Five riskiest: PAYMENTS-…, AUTH-…, CACHING-…, SECURITY-…, DEPLOYS-… (stale reads up to 59s), each mitigated by the listed breaker/limiter.",
+          "wallMs": 1539,
+          "mockMs": 224,
+          "requests": 20,
+          "input": 552066,
+          "cached": 506560,
+          "output": 421,
+          "costUSD": 0.024719,
+          "firstPrompt": 7569,
+          "firstTools": 5059,
+          "firstSystem": 2162,
+          "toolCount": 12,
+          "maxPrompt": 44972,
+          "toolResultTokens": 36189,
+          "toolResultTokensSeen": 36184,
+          "perRequest": [
+            {
+              "step": 0,
+              "prompt": 7569,
+              "cached": 0,
+              "out": 14,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 1,
+              "prompt": 10167,
+              "cached": 7552,
+              "out": 14,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 2,
+              "prompt": 12709,
+              "cached": 10112,
+              "out": 13,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 3,
+              "prompt": 15194,
+              "cached": 12672,
+              "out": 35,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 4,
+              "prompt": 15681,
+              "cached": 15168,
+              "out": 14,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 5,
+              "prompt": 18252,
+              "cached": 15680,
+              "out": 15,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 6,
+              "prompt": 20936,
+              "cached": 18240,
+              "out": 15,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 7,
+              "prompt": 23620,
+              "cached": 20928,
+              "out": 35,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 8,
+              "prompt": 24107,
+              "cached": 23616,
+              "out": 13,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 9,
+              "prompt": 26592,
+              "cached": 24064,
+              "out": 13,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 10,
+              "prompt": 29174,
+              "cached": 26560,
+              "out": 14,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 11,
+              "prompt": 31716,
+              "cached": 29120,
+              "out": 35,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 12,
+              "prompt": 32202,
+              "cached": 31680,
+              "out": 13,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 13,
+              "prompt": 34689,
+              "cached": 32192,
+              "out": 13,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 14,
+              "prompt": 37176,
+              "cached": 34688,
+              "out": 15,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 15,
+              "prompt": 39750,
+              "cached": 37120,
+              "out": 35,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 16,
+              "prompt": 40239,
+              "cached": 39744,
+              "out": 26,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 17,
+              "prompt": 43579,
+              "cached": 40192,
+              "out": 21,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 18,
+              "prompt": 43742,
+              "cached": 43520,
+              "out": 21,
+              "tools": 12,
+              "toolsTok": 5059
+            },
+            {
+              "step": 19,
+              "prompt": 44972,
+              "cached": 43712,
+              "out": 47,
+              "tools": 12,
+              "toolsTok": 5059
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

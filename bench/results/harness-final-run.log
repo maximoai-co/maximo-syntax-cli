@@ -1,0 +1,25 @@
+0.2.0 fixed-overhead #1: ok 1 req, 7542 in (0 cached), 501 ms
+0.2.0 fixed-overhead #2: ok 1 req, 7542 in (0 cached), 512 ms
+0.2.0 fixed-overhead #3: ok 1 req, 7541 in (0 cached), 507 ms
+0.2.0 refactor #1: ok 2 req, 15417 in (7552 cached), 833 ms
+0.2.0 refactor #2: ok 2 req, 15415 in (7552 cached), 790 ms
+0.2.0 refactor #3: ok 2 req, 15423 in (7552 cached), 801 ms
+0.2.0 log-triage #1: ok 2 req, 15582 in (7552 cached), 542 ms
+0.2.0 log-triage #2: ok 2 req, 15574 in (7552 cached), 548 ms
+0.2.0 log-triage #3: ok 2 req, 15574 in (7552 cached), 538 ms
+0.2.0 kydanet-agent #1: ok 3 req, 25870 in (13568 cached), 565 ms
+0.2.0 kydanet-agent #2: ok 3 req, 25871 in (13568 cached), 558 ms
+0.2.0 kydanet-agent #3: ok 3 req, 25876 in (13568 cached), 573 ms
+0.2.0 browser-flow #1: ok 11 req, 121060 in (97728 cached), 643 ms
+0.2.0 browser-flow #2: ok 11 req, 121021 in (97664 cached), 633 ms
+0.2.0 browser-flow #3: ok 11 req, 121066 in (97728 cached), 625 ms
+0.2.0 browser-local #1: ok 6 req, 55437 in (44032 cached), 4161 ms
+0.2.0 browser-local #2: ok 6 req, 55453 in (44032 cached), 4087 ms
+0.2.0 browser-local #3: ok 6 req, 55455 in (44032 cached), 4047 ms
+0.2.0 learning #1: ok 2 req, 15294 in (14528 cached), 592 ms
+0.2.0 learning #2: ok 2 req, 15286 in (14528 cached), 592 ms
+0.2.0 learning #3: ok 2 req, 15294 in (14528 cached), 581 ms
+0.2.0 long-session #1: ok 20 req, 552090 in (506560 cached), 1435 ms
+0.2.0 long-session #2: ok 20 req, 551780 in (506176 cached), 1418 ms
+0.2.0 long-session #3: ok 20 req, 552066 in (506560 cached), 1539 ms
+wrote /Users/johnsondaniel/Documents/maximo-syntax-cli/bench/results/harness-0.2.0.json

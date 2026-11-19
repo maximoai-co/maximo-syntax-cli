@@ -1,0 +1,21 @@
+=== set D 2026-11-18T23:31:34Z: 0.2.0 final (stderr shown, Browser batching tip, efficiency rule restored, Code error cleanup) at default effort and at effort low; 0.1.52 baseline is set C
+0.2.0 refactor run 1: ok 7 req 146364 in (120320 cached) 4488 out $0.0133 48050 ms
+0.2.0-low refactor run 1: ok 5 req 94676 in (72704 cached) 2158 out $0.0087 24710 ms
+0.2.0 log-triage run 1: ok 11 req 391966 in (305664 cached) 5872 out $0.0323 59087 ms
+0.2.0-low log-triage run 1: ok 9 req 268458 in (173056 cached) 5536 out $0.0298 48158 ms
+0.2.0 browser-local run 1: ok 7 req 148016 in (115456 cached) 2868 out $0.0128 46281 ms
+0.2.0-low browser-local run 1: ok 6 req 123456 in (90368 cached) 1896 out $0.0112 39006 ms
+0.2.0 learning run 1 session 1: ok 5 req 94068 in (71424 cached) 2048 out $0.0087 43715 ms
+0.2.0 learning run 1 session 2: ok 5 req 88866 in (86784 cached) 1420 out $0.0044 34676 ms
+0.2.0-low learning run 1 session 1: ok 7 req 148430 in (122368 cached) 2944 out $0.0118 53266 ms
+0.2.0-low learning run 1 session 2: ok 5 req 94628 in (89344 cached) 1796 out $0.0055 34611 ms
+0.2.0 refactor run 2: ok 5 req 98990 in (74496 cached) 3690 out $0.0108 44862 ms
+0.2.0-low refactor run 2: ok 4 req 75252 in (54784 cached) 2356 out $0.0081 29515 ms
+0.2.0 log-triage run 2: ok 18 req 608182 in (461056 cached) 19026 out $0.0623 175702 ms
+0.2.0-low log-triage run 2: ok 9 req 212688 in (177664 cached) 4630 out $0.0170 60579 ms
+0.2.0 browser-local run 2: ok 6 req 123172 in (96256 cached) 1748 out $0.0100 43964 ms
+0.2.0-low browser-local run 2: ok 6 req 121658 in (95744 cached) 1210 out $0.0093 45229 ms
+0.2.0 learning run 2 session 1: ok 9 req 174768 in (148992 cached) 3476 out $0.0131 51286 ms
+0.2.0 learning run 2 session 2: ok 5 req 91168 in (83712 cached) 1822 out $0.0058 29236 ms
+0.2.0-low learning run 2 session 1: ok 5 req 90770 in (73984 cached) 1672 out $0.0072 29230 ms
+0.2.0-low learning run 2 session 2: ok 4 req 71748 in (66304 cached) 1192 out $0.0043 24900 ms

@@ -4,6 +4,7 @@ import { findToolByName, type ToolUseContext } from '../../Tool.js'
 import type { AssistantMessage, Message } from '../../types/message.js'
 import { all } from '../../utils/generators.js'
 import { type MessageUpdateLazy, runToolUse } from './toolExecution.js'
+import { safeParseToolInput } from './lenientToolInput.js'
 
 function getMaxToolUseConcurrency(): number {
   return (
@@ -94,7 +95,7 @@ function partitionToolCalls(
 ): Batch[] {
   return toolUseMessages.reduce((acc: Batch[], toolUse) => {
     const tool = findToolByName(toolUseContext.options.tools, toolUse.name)
-    const parsedInput = tool?.inputSchema.safeParse(toolUse.input)
+    const parsedInput = tool ? safeParseToolInput(tool.inputSchema, toolUse.input) : undefined
     const isConcurrencySafe = parsedInput?.success
       ? (() => {
           try {

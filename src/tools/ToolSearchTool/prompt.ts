@@ -3,6 +3,7 @@ import { isReplBridgeActive } from '../../bootstrap/state.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../../services/analytics/growthbook.js'
 import type { Tool } from '../../Tool.js'
 import { AGENT_TOOL_NAME } from '../AgentTool/constants.js'
+import { isLeanPromptEnabled } from '../../utils/leanPrompt.js'
 
 // Dead code elimination: Brief tool name only needed when KAIROS or KAIROS_BRIEF is on
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -117,5 +118,9 @@ export function formatDeferredToolLine(tool: Tool): string {
 }
 
 export function getPrompt(): string {
+  // Lean (0.2.0): same contract, a third of the words.
+  if (isLeanPromptEnabled()) {
+    return `Loads deferred tools so you can call them. ${getToolLocationHint()} Until loaded they have no schema and cannot be called; this returns their schemas in a <functions> block, after which they work like any other tool. Query: "select:Read,Edit" for exact names, keywords ("notebook jupyter") for up to max_results matches, or "+slack send" to require a word in the name.`
+  }
   return PROMPT_HEAD + getToolLocationHint() + PROMPT_TAIL
 }

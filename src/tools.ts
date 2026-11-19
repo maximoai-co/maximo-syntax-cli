@@ -12,6 +12,10 @@ import { WebFetchTool } from "./tools/WebFetchTool/WebFetchTool.js";
 import { TaskStopTool } from "./tools/TaskStopTool/TaskStopTool.js";
 import { BriefTool } from "./tools/BriefTool/BriefTool.js";
 import { AutomationTool } from "./tools/AutomationTool/AutomationTool.js";
+import { CodeTool, isCodeModeEnabled } from "./tools/CodeTool/CodeTool.js";
+import { LearnTool } from "./tools/LearnTool/LearnTool.js";
+import { BrowserTool } from "./tools/BrowserTool/BrowserTool.js";
+import { isLessonsEnabled } from "./services/lessons/lessons.js";
 // Dead code elimination: conditional import for ant-only tools
 /* eslint-disable custom-rules/no-process-env-top-level, @typescript-eslint/no-require-imports */
 const REPLTool =
@@ -197,6 +201,8 @@ export function getAllBaseTools(): Tools {
     AgentTool,
     TaskOutputTool,
     BashTool,
+    // Maximo Syntax 0.2.0 Code Mode: programmatic tool calling.
+    ...(isCodeModeEnabled() ? [CodeTool] : []),
     // Ant-native builds have bfs/ugrep embedded in the bun binary (same ARGV0
     // trick as ripgrep). When available, find/grep in Maximo's shell are aliased
     // to these fast tools, so the dedicated Glob/Grep tools are unnecessary.
@@ -207,12 +213,16 @@ export function getAllBaseTools(): Tools {
     FileWriteTool,
     NotebookEditTool,
     WebFetchTool,
+    // Maximo Syntax 0.2.0: token-lean Chrome driver (off inside Kydanet Agents).
+    BrowserTool,
     TodoWriteTool,
     WebSearchTool,
     ImageGenerationTool,
     TaskStopTool,
     AskUserQuestionTool,
     AutomationTool,
+    // Maximo Syntax 0.2.0: lessons the agent records for future sessions.
+    ...(isLessonsEnabled() ? [LearnTool] : []),
     SkillTool,
     EnterPlanModeTool,
     ...(process.env.USER_TYPE === "ant" ? [ConfigTool] : []),

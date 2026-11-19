@@ -75,7 +75,14 @@ export function getAttributionHeader(fingerprint: string): string {
     return "";
   }
 
-  const version = `${MACRO.VERSION}.${fingerprint}`;
+  // The fingerprint changes with every first message. It sits at the very top
+  // of the system prompt, so on other providers it made every session's
+  // prompt different from its second line and no session could reuse another
+  // one's cached prefix (~24K tokens). Only Anthropic's own API reads it.
+  const version =
+    getAPIProvider() === "firstParty"
+      ? `${MACRO.VERSION}.${fingerprint}`
+      : MACRO.VERSION;
   const entrypoint = process.env.MAXIMO_SYNTAX_ENTRYPOINT ?? "unknown";
 
   // cch=00000 placeholder is overwritten by Bun's HTTP stack with attestation token

@@ -1188,8 +1188,31 @@ export function configureOpenCodeProvider(
 /**
  * Pre-fetch models in the background (call at app startup)
  */
+let prefetchInFlight: Promise<unknown> | null = null;
+
 export function prefetchMaximoModels(): void {
   if (isMaximoAIProviderInternal()) {
-    void fetchMaximoModels();
+    prefetchInFlight = fetchMaximoModels().finally(() => {
+      prefetchInFlight = null;
+    });
   }
+}
+
+/**
+ * Maximo Syntax 0.2.0: let the first request wait (briefly) for the startup
+ * catalog fetch. Without the catalog the CLI cannot tell that a model takes an
+ * effort level, so a chosen effort (--effort xhigh, /effort max) was dropped
+ * from requests sent before the fetch landed.
+ */
+export async function awaitMaximoModelsPrefetch(timeoutMs = 1500): Promise<void> {
+  const pending = prefetchInFlight;
+  if (!pending) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    pending.catch(() => {}),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, timeoutMs);
+    }),
+  ]);
+  if (timer) clearTimeout(timer);
 }

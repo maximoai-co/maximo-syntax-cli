@@ -28,6 +28,7 @@ import {
   getTimeBasedMCConfig,
   type TimeBasedMCConfig,
 } from './timeBasedMCConfig.js'
+import { applyLeanContext } from './leanContext.js'
 
 // Inline from utils/toolResultStorage.ts — importing that file pulls in
 // sessionStorage → utils/messages → services/api/errors, completing a
@@ -250,6 +251,16 @@ function isMainThreadSource(querySource: QuerySource | undefined): boolean {
   return !querySource || querySource.startsWith('repl_main_thread')
 }
 
+/** Agent loops (main thread, print/SDK, sub-agents) get Lean Context. */
+function isLeanContextSource(querySource: QuerySource | undefined): boolean {
+  if (!querySource) return false
+  return (
+    querySource.startsWith('repl_main_thread') ||
+    querySource === 'sdk' ||
+    querySource.startsWith('agent:')
+  )
+}
+
 export async function microcompactMessages(
   messages: Message[],
   toolUseContext?: ToolUseContext,
@@ -283,6 +294,18 @@ export async function microcompactMessages(
     ) {
       return await cachedMicrocompactPath(messages, querySource)
     }
+  }
+
+  // Maximo Syntax 0.2.0: Lean Context masks stale tool output (superseded
+  // snapshots and reads, old bulky observations) in cache-friendly batches,
+  // for every provider. Forked helpers (compaction, memory extraction,
+  // summaries) see history unchanged.
+  if (isLeanContextSource(querySource)) {
+    const lean = applyLeanContext(messages, toolUseContext)
+    if (lean.newlyMasked > 0 && feature('PROMPT_CACHE_BREAK_DETECTION') && querySource) {
+      notifyCacheDeletion(querySource)
+    }
+    return { messages: lean.messages }
   }
 
   // Legacy microcompact path removed — tengu_cache_plum_violet is always true.

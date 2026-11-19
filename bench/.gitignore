@@ -1,0 +1,8 @@
+.builds/
+node_modules/
+results/raw/
+results/.chrome-shot/
+# Kydanet's Agent tool list: private, kept out of the public repo.
+fixtures/kydanet-mcp-tools.json
+# The guard's spend log: local, and it reloads prior spend against --cap.
+live/spend.jsonl

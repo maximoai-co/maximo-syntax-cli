@@ -1,4 +1,5 @@
 import { FILE_READ_TOOL_NAME } from '../FileReadTool/prompt.js'
+import { isLeanPromptEnabled } from '../../utils/leanPrompt.js'
 
 export const FILE_WRITE_TOOL_NAME = 'Write'
 export const DESCRIPTION = 'Write a file to the local filesystem.'
@@ -8,6 +9,9 @@ function getPreReadInstruction(): string {
 }
 
 export function getWriteToolDescription(): string {
+  if (isLeanPromptEnabled()) {
+    return `Writes a file, replacing any existing one. ${FILE_READ_TOOL_NAME} an existing file first (the write fails otherwise). For changes to an existing file use Edit, which sends only the diff; use Write for new files and full rewrites. No documentation or README files unless asked.`
+  }
   return `Writes a file to the local filesystem.
 
 Usage:

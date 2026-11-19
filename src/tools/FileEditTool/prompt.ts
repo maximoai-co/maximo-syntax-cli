@@ -1,11 +1,17 @@
 import { isCompactLinePrefixEnabled } from '../../utils/file.js'
 import { FILE_READ_TOOL_NAME } from '../FileReadTool/prompt.js'
+import { isLeanPromptEnabled } from '../../utils/leanPrompt.js'
 
 function getPreReadInstruction(): string {
   return `\n- You must use your \`${FILE_READ_TOOL_NAME}\` tool at least once in the conversation before editing. This tool will error if you attempt an edit without reading the file. `
 }
 
 export function getEditToolDescription(): string {
+  // Lean (0.2.0): the same rules without the ones the system prompt states.
+  if (isLeanPromptEnabled()) {
+    const prefixFormat = isCompactLinePrefixEnabled() ? 'line number + tab' : 'spaces + line number + arrow'
+    return `Exact string replacement in a file. ${FILE_READ_TOOL_NAME} the file first in this conversation (the edit fails otherwise). Copy text exactly, indentation included, without ${FILE_READ_TOOL_NAME}'s line prefix (${prefixFormat}). old_string must be unique in the file: add surrounding lines, or set replace_all to change every match (e.g. a rename).`
+  }
   return getDefaultEditDescription()
 }
 

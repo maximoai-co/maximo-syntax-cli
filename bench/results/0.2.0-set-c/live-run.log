@@ -1,0 +1,47 @@
+=== set C 2026-11-18T22:52:26Z: 0.1.52 vs 0.2.0 final (optional params kept optional, placeholder-tolerant input, Browser always loaded, multilingual lessons) vs the same build at Atlas effort low
+0.1.52 refactor run 1: ok 6 req 221426 in (175360 cached) 8072 out $0.0225 47071 ms
+0.2.0 refactor run 1: ok 6 req 120568 in (76544 cached) 3348 out $0.0144 31629 ms
+0.2.0-low refactor run 1: ok 7 req 147154 in (120064 cached) 3714 out $0.0127 48164 ms
+0.1.52 log-triage run 1: ok 10 req 542928 in (422144 cached) 13106 out $0.0499 75571 ms
+0.2.0 log-triage run 1: ok 10 req 319406 in (190464 cached) 9898 out $0.0414 68577 ms
+0.2.0-low log-triage run 1: ok 11 req 345058 in (262912 cached) 6312 out $0.0306 59292 ms
+0.1.52 browser-local run 1: ok 7 req 334860 in (208128 cached) 1818 out $0.0334 43511 ms
+0.2.0 browser-local run 1: ok 10 req 211214 in (185344 cached) 1608 out $0.0123 50865 ms
+0.2.0-low browser-local run 1: FAIL 17 req 102658 in (77568 cached) 1226 out $0.0546 354777 ms (answer: API Error: 502 OpenAI-compatible API error 502: {"error":{"message":"proxy: fetch failed"}})
+0.1.52 learning run 1 session 1: ok 12 req 158932 in (125440 cached) 2614 out $0.0472 98428 ms
+0.1.52 learning run 1 session 2: ok 5 req 161396 in (155904 cached) 3720 out $0.0095 26140 ms
+0.2.0 learning run 1 session 1: ok 8 req 148180 in (127744 cached) 3788 out $0.0117 45782 ms
+0.2.0 learning run 1 session 2: ok 5 req 97068 in (92156 cached) 3646 out $0.0074 23279 ms
+0.2.0-low learning run 1 session 1: ok 5 req 88180 in (68864 cached) 1232 out $0.0072 20256 ms
+0.2.0-low learning run 1 session 2: ok 6 req 109576 in (105728 cached) 2008 out $0.0059 22227 ms
+0.1.52 refactor run 2: ok 6 req 223016 in (169216 cached) 7862 out $0.0237 33493 ms
+0.2.0 refactor run 2: ok 5 req 110150 in (74240 cached) 5930 out $0.0153 26892 ms
+0.2.0-low refactor run 2: ok 9 req 179024 in (155648 cached) 4218 out $0.0136 37512 ms
+0.1.52 log-triage run 2: ok 8 req 386512 in (318208 cached) 9276 out $0.0325 45466 ms
+0.2.0 log-triage run 2: ok 27 req 1046756 in (838912 cached) 28902 out $0.0956 167658 ms
+0.2.0-low log-triage run 2: ok 7 req 161228 in (132352 cached) 3556 out $0.0133 38481 ms
+0.1.52 browser-local run 2: ok 7 req 354370 in (199424 cached) 1932 out $0.0389 51184 ms
+0.2.0 browser-local run 2: ok 7 req 144362 in (117760 cached) 1424 out $0.0103 32022 ms
+0.2.0-low browser-local run 2: ok 7 req 142644 in (116480 cached) 1760 out $0.0105 33588 ms
+0.1.52 learning run 2 session 1: ok 5 req 165090 in (127744 cached) 2536 out $0.0138 29754 ms
+0.1.52 learning run 2 session 2: ok 4 req 127324 in (120576 cached) 2628 out $0.0076 18565 ms
+0.2.0 learning run 2 session 1: ok 9 req 166608 in (143616 cached) 3306 out $0.0122 51022 ms
+0.2.0 learning run 2 session 2: ok 6 req 117080 in (107514 cached) 2206 out $0.0073 32576 ms
+0.2.0-low learning run 2 session 1: ok 6 req 105926 in (86528 cached) 1552 out $0.0080 36171 ms
+0.2.0-low learning run 2 session 2: ok 5 req 87970 in (83200 cached) 1396 out $0.0048 27704 ms
+0.1.52 refactor run 3: ok 7 req 252370 in (207616 cached) 8262 out $0.0234 40007 ms
+0.2.0 refactor run 3: ok 6 req 113406 in (92672 cached) 2426 out $0.0094 22567 ms
+0.2.0-low refactor run 3: ok 6 req 115262 in (94208 cached) 2406 out $0.0094 27991 ms
+0.1.52 log-triage run 3: ok 5 req 209450 in (159744 cached) 4712 out $0.0194 28264 ms
+0.2.0 log-triage run 3: ok 15 req 461914 in (382720 cached) 7880 out $0.0352 80920 ms
+0.2.0-low log-triage run 3: ok 7 req 197110 in (139264 cached) 4920 out $0.0207 45049 ms
+0.1.52 browser-local run 3: ok 7 req 334236 in (238336 cached) 1870 out $0.0282 45055 ms
+0.2.0 browser-local run 3: ok 9 req 201098 in (156928 cached) 2688 out $0.0162 47065 ms
+0.2.0-low browser-local run 3: ok 10 req 211018 in (185344 cached) 1426 out $0.0121 52464 ms
+0.1.52 learning run 3 session 1: ok 7 req 229218 in (193536 cached) 3952 out $0.0169 35847 ms
+0.1.52 learning run 3 session 2: ok 12 req 410056 in (392704 cached) 5880 out $0.0211 53878 ms
+0.2.0 learning run 3 session 1: ok 7 req 145122 in (116736 cached) 4686 out $0.0139 38231 ms
+0.2.0 learning run 3 session 2: ok 6 req 112250 in (104190 cached) 2720 out $0.0075 30303 ms
+0.2.0-low learning run 3 session 1: ok 6 req 109240 in (70912 cached) 2554 out $0.0123 23261 ms
+0.2.0-low learning run 3 session 2: ok 5 req 94312 in (90108 cached) 1498 out $0.0050 20707 ms
+live suite done; guard total $2.9212

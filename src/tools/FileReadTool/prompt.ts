@@ -1,5 +1,6 @@
 import { isPDFSupported } from "../../utils/pdfUtils.js";
 import { BASH_TOOL_NAME } from "../BashTool/toolName.js";
+import { isLeanPromptEnabled } from "../../utils/leanPrompt.js";
 
 // Use a string constant for tool names to avoid circular dependencies
 export const FILE_READ_TOOL_NAME = "Read";
@@ -29,6 +30,11 @@ export function renderPromptTemplate(
   maxSizeInstruction: string,
   offsetInstruction: string
 ): string {
+  if (isLeanPromptEnabled()) {
+    return `Reads a file (absolute path). Up to ${MAX_LINES_TO_READ} lines from the start by default; pass offset and limit for part of a long file${maxSizeInstruction}. Output is cat -n style, lines from 1. Reads images (shown to you), notebooks (cells with outputs)${
+      isPDFSupported() ? ' and PDFs (over 10 pages: pass pages, e.g. "1-5", at most 20 per call)' : ""
+    }. Not directories: use ls in ${BASH_TOOL_NAME}. A missing file returns an error; an empty one returns a warning.`;
+  }
   return `Reads a file from the local filesystem. You can access any file directly by using this tool.
 Assume this tool is able to read all files on the machine. If the User provides a path to a file assume that path is valid. It is okay to read a file that does not exist; an error will be returned.
 

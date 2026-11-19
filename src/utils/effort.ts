@@ -1,5 +1,6 @@
 // biome-ignore-all assist/source/organizeImports: ANT-ONLY import markers must not be reordered
 import { isUltrathinkEnabled } from "./thinking.js";
+import { atlasDefaultEffort } from "./atlasEffort.js";
 import { getInitialSettings } from "./settings/settings.js";
 import { isProSubscriber, isMaxSubscriber, isTeamSubscriber } from "./auth.js";
 import { getFeatureValue_CACHED_MAY_BE_STALE } from "src/services/analytics/growthbook.js";
@@ -324,6 +325,11 @@ export function getDefaultEffortForModel(
 ): EffortValue | undefined {
   const providerConfig = getCachedMaximoModelEffortConfig(model);
   if (providerConfig) {
+    // Atlas defaults to the CLI's own choice (low), ahead of the catalog's.
+    const atlas = atlasDefaultEffort(model);
+    if (atlas && providerConfig.supportedEfforts.includes(atlas)) {
+      return atlas;
+    }
     const configuredDefault = providerConfig.defaultEffort;
     if (configuredDefault && isEffortLevel(configuredDefault)) {
       return configuredDefault;

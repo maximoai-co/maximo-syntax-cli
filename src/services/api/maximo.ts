@@ -68,6 +68,7 @@ import {
   getSonnet1mExpTreatmentEnabled,
 } from "../../utils/context.js";
 import { resolveAppliedEffort } from "../../utils/effort.js";
+import { awaitMaximoModelsPrefetch } from "./maximoModels.js";
 import { isEnvTruthy } from "../../utils/envUtils.js";
 import { errorMessage } from "../../utils/errors.js";
 import { computeFingerprintFromMessages } from "../../utils/fingerprint.js";
@@ -1456,6 +1457,7 @@ async function* queryModel(
     }
   }
 
+  await awaitMaximoModelsPrefetch();
   const effort = resolveAppliedEffort(options.model, options.effortValue);
 
   if (feature("PROMPT_CACHE_BREAK_DETECTION")) {

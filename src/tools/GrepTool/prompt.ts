@@ -1,9 +1,13 @@
 import { AGENT_TOOL_NAME } from '../AgentTool/constants.js'
 import { BASH_TOOL_NAME } from '../BashTool/toolName.js'
+import { isLeanPromptEnabled } from '../../utils/leanPrompt.js'
 
 export const GREP_TOOL_NAME = 'Grep'
 
 export function getDescription(): string {
+  if (isLeanPromptEnabled()) {
+    return `Search file contents with ripgrep. Use this, not grep or rg in ${BASH_TOOL_NAME}. Regex syntax is ripgrep's: escape literal braces (\`interface\\{\\}\`). Patterns match within one line unless multiline: true.`
+  }
   return `A powerful search tool built on ripgrep
 
   Usage:

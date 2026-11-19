@@ -1,0 +1,9 @@
+{
+  "name": "maximo-syntax-bench",
+  "private": true,
+  "type": "module",
+  "description": "Reproducible harness benchmarks for Maximo Syntax CLI (mock model + live budget-capped suite)",
+  "dependencies": {
+    "gpt-tokenizer": "^3.0.1"
+  }
+}

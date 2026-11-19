@@ -20,6 +20,9 @@ import { isAgentSwarmsEnabled } from '../../utils/agentSwarmsEnabled.js';
 import { getCwd, runWithCwdOverride } from '../../utils/cwd.js';
 import { logForDebugging } from '../../utils/debug.js';
 import { isEnvTruthy } from '../../utils/envUtils.js';
+import { isLeanPromptEnabled } from '../../utils/leanPrompt.js';
+// Lean (0.2.0): one-line parameter descriptions; MAXIMO_SYNTAX_LEAN_PROMPT=0 restores the long ones.
+const lean = (short: string, full: string) => (isLeanPromptEnabled() ? short : full);
 import { AbortError, errorMessage, toError } from '../../utils/errors.js';
 import type { CacheSafeParams } from '../../utils/forkedAgent.js';
 import { lazySchema } from '../../utils/lazySchema.js';
@@ -89,12 +92,12 @@ function getAutoBackgroundMs(): number {
 
 // Base input schema without multi-agent parameters
 const baseInputSchema = lazySchema(() => z.object({
-  description: z.string().describe('A short (3-5 word) title for the task. Required. Shown in the UI as the subagent name.'),
-  prompt: z.string().describe('The full task for the agent to perform. Required. The subagent starts with zero conversation context, so include everything it needs.'),
-  subagent_type: z.string().optional().describe('The type of specialized agent to use for this task. Built-in types include general-purpose, Explore, and Plan when enabled. If omitted, the general-purpose agent is used (or a fork, when forking is enabled).'),
-  model: z.string().optional().describe('Optional model slug for this subagent. Pass an exact slug from the live logged-in account catalog in this tool\'s description, or "inherit". If omitted, uses the agent definition\'s model or inherits the parent. Do not invent slugs and do not use Claude family aliases such as sonnet, opus, or haiku unless that exact slug is in the catalog.'),
-  effort: z.string().optional().describe('Optional reasoning effort for this subagent. Pass a level from the chosen model\'s row in this tool\'s live catalog. If omitted, inherits the parent effort or the agent definition\'s effort. Do not invent effort names.'),
-  run_in_background: z.boolean().optional().describe('Set to true to run this agent in the background. You will be notified when it completes.')
+  description: z.string().describe(lean('3-5 word title, shown in the UI', 'A short (3-5 word) title for the task. Required. Shown in the UI as the subagent name.')),
+  prompt: z.string().describe(lean('The full task; the agent starts with no context', 'The full task for the agent to perform. Required. The subagent starts with zero conversation context, so include everything it needs.')),
+  subagent_type: z.string().optional().describe(lean('Agent type (default general-purpose)', 'The type of specialized agent to use for this task. Built-in types include general-purpose, Explore, and Plan when enabled. If omitted, the general-purpose agent is used (or a fork, when forking is enabled).')),
+  model: z.string().optional().describe(lean('Exact catalog slug or "inherit"; omit to inherit', 'Optional model slug for this subagent. Pass an exact slug from the live logged-in account catalog in this tool\'s description, or "inherit". If omitted, uses the agent definition\'s model or inherits the parent. Do not invent slugs and do not use Claude family aliases such as sonnet, opus, or haiku unless that exact slug is in the catalog.')),
+  effort: z.string().optional().describe(lean('A level from the model\'s catalog row; omit to inherit', 'Optional reasoning effort for this subagent. Pass a level from the chosen model\'s row in this tool\'s live catalog. If omitted, inherits the parent effort or the agent definition\'s effort. Do not invent effort names.')),
+  run_in_background: z.boolean().optional().describe(lean('Run in the background; you are notified when it ends', 'Set to true to run this agent in the background. You will be notified when it completes.'))
 }));
 
 // Full schema combining base + multi-agent params + isolation
@@ -106,7 +109,7 @@ const fullInputSchema = lazySchema(() => {
     mode: permissionModeSchema().optional().describe('Permission mode for spawned teammate (e.g., "plan" to require plan approval).')
   });
   return baseInputSchema().merge(multiAgentInputSchema).extend({
-    isolation: ("external" === 'ant' ? z.enum(['none', 'worktree', 'remote']) : z.enum(['none', 'worktree'])).optional().describe("external" === 'ant' ? 'Isolation mode. "none" (default) shares the parent workspace. "worktree" creates a temporary git worktree so the agent works on an isolated copy of the repo. "remote" launches the agent in a remote CCR environment (always runs in background).' : 'Isolation mode. "none" (default) shares the parent workspace. "worktree" creates a temporary git worktree so the agent works on an isolated copy of the repo. Do not pass any other value.'),
+    isolation: ("external" === 'ant' ? z.enum(['none', 'worktree', 'remote']) : z.enum(['none', 'worktree'])).optional().describe("external" === 'ant' ? 'Isolation mode. "none" (default) shares the parent workspace. "worktree" creates a temporary git worktree so the agent works on an isolated copy of the repo. "remote" launches the agent in a remote CCR environment (always runs in background).' : lean('"worktree" gives the agent its own git worktree', 'Isolation mode. "none" (default) shares the parent workspace. "worktree" creates a temporary git worktree so the agent works on an isolated copy of the repo. Do not pass any other value.')),
     cwd: z.string().optional().describe('Absolute path to run the agent in. Overrides the working directory for all filesystem and shell operations within this agent. Mutually exclusive with isolation: "worktree".')
   });
 });

@@ -1,4 +1,4 @@
-export const PRODUCT_URL = "https://maximo.com/claude-code";
+export const PRODUCT_URL = "https://maximoai.co/syntax/";
 
 // Maximo Syntax Remote session URLs
 export const CLAUDE_AI_BASE_URL = "https://maximo.ai";

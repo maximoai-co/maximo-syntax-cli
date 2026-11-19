@@ -1,4 +1,5 @@
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../../services/analytics/growthbook.js'
+import { isLeanPromptEnabled } from '../../utils/leanPrompt.js'
 import { getSubscriptionType } from '../../utils/auth.js'
 import { hasEmbeddedSearchTools } from '../../utils/embeddedTools.js'
 import { isEnvDefinedFalsy, isEnvTruthy } from '../../utils/envUtils.js'
@@ -259,7 +260,17 @@ assistant: "I'm going to use the ${AGENT_TOOL_NAME} tool to launch the greeting-
 ${effectiveAgents.map(agent => formatAgentLine(agent)).join('\n')}`
 
   // Shared core prompt used by both coordinator and non-coordinator modes
-  const shared = `Launch a new agent to handle complex, multi-step tasks autonomously.
+  const shared = isLeanPromptEnabled()
+    ? `Launch an agent (a subprocess with its own tools) for a complex, multi-step task.
+
+${agentListSection}
+
+${
+  forkEnabled
+    ? 'Set subagent_type for a specialized agent, or omit it to fork yourself (a fork inherits your whole conversation).'
+    : 'subagent_type picks the agent (default general-purpose).'
+} Always pass \`description\` (3-5 word title) and \`prompt\` (the full task). \`model\` and \`effort\` are optional (omit to inherit); never invent values. \`isolation\`: "none" (default) or "worktree".`
+    : `Launch a new agent to handle complex, multi-step tasks autonomously.
 
 The ${AGENT_TOOL_NAME} tool launches specialized agents (subprocesses) that autonomously handle complex tasks. Each agent type has specific capabilities and tools available to it.
 
@@ -309,6 +320,44 @@ When NOT to use the ${AGENT_TOOL_NAME} tool:
       ? `
 - Launch multiple agents concurrently whenever possible, to maximize performance; to do that, use a single message with multiple tool uses`
       : ''
+
+  // Maximo Syntax 0.2.0: every rule once, no demo examples (~1K tokens less
+  // per request). MAXIMO_SYNTAX_LEAN_PROMPT=0 restores the long version.
+  if (isLeanPromptEnabled()) {
+    const bg =
+      !isEnvTruthy(process.env.MAXIMO_SYNTAX_DISABLE_BACKGROUND_TASKS) && !isInProcessTeammate() && !forkEnabled
+        ? `
+- run_in_background: true returns at once; you are notified when it finishes (don't sleep, poll or check on it). Use it only for genuinely independent work; stay in the foreground when you need the result to continue.`
+        : ''
+    const teammateNote = isInProcessTeammate()
+      ? `
+- run_in_background, name, team_name and mode are not available here; only synchronous subagents.`
+      : isTeammate()
+        ? `
+- name, team_name and mode are not available here (teammates cannot spawn teammates).`
+        : ''
+    // Lean: no "when not to use" list (the system prompt already says when to
+    // search directly) and no catalog section until the catalog has models.
+    const catalogLoaded = listSubagentDelegationCatalog().some(e => e.slug !== 'inherit')
+    const leanModels = catalogLoaded
+      ? `
+## Models and effort
+Use only these exact \`model\` slugs (or "inherit"), and only the efforts listed on that row; omit both to inherit:
+
+${catalogText}
+`
+      : ''
+    return `${shared}
+
+Usage notes:${concurrencyNote}
+- The agent returns one message that the user does not see; summarise what matters for them.${bg}
+- To continue an agent, use ${SEND_MESSAGE_TOOL_NAME} with its ID or name as \`to\`; it keeps its context. ${forkEnabled ? 'A fresh agent (with subagent_type) starts without context: give it the whole task.' : 'Each new Agent call starts fresh: give it the whole task.'}
+- Say whether you want code written or research only. Use agents whose description says "proactively" without being asked; "in parallel" means one message with several ${AGENT_TOOL_NAME} calls.
+- isolation: "worktree" gives the agent its own git worktree.${teammateNote}${whenToForkSection}
+${leanModels}
+## Writing the prompt
+Brief it like a colleague who hasn't seen this conversation: the goal and why, what you already know or ruled out, file paths and lines, and how long the answer should be. Never write "based on your findings, fix it": do the understanding yourself.`
+  }
 
   // Non-coordinator gets the full prompt with all sections
   return `${shared}

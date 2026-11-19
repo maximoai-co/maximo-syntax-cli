@@ -14,7 +14,8 @@ import { expandPath, toRelativePath } from '../../utils/path.js'
 import { checkReadPermissionForTool } from '../../utils/permissions/filesystem.js'
 import type { PermissionDecision } from '../../utils/permissions/PermissionResult.js'
 import { matchWildcardPattern } from '../../utils/permissions/shellRuleMatching.js'
-import { DESCRIPTION, GLOB_TOOL_NAME } from './prompt.js'
+import { GLOB_TOOL_NAME, getGlobDescription } from './prompt.js'
+import { isLeanPromptEnabled } from '../../utils/leanPrompt.js'
 import {
   getToolUseSummary,
   renderToolResultMessage,
@@ -30,7 +31,9 @@ const inputSchema = lazySchema(() =>
       .string()
       .optional()
       .describe(
-        'The directory to search in. If not specified, the current working directory will be used. IMPORTANT: Omit this field to use the default directory. DO NOT enter "undefined" or "null" - simply omit it for the default behavior. Must be a valid directory path if provided.',
+        isLeanPromptEnabled()
+          ? 'Directory to search; omit for the cwd (never "undefined" or "null")'
+          : 'The directory to search in. If not specified, the current working directory will be used. IMPORTANT: Omit this field to use the default directory. DO NOT enter "undefined" or "null" - simply omit it for the default behavior. Must be a valid directory path if provided.',
       ),
   }),
 )
@@ -59,7 +62,7 @@ export const GlobTool = buildTool({
   searchHint: 'find files by name pattern or wildcard',
   maxResultSizeChars: 100_000,
   async description() {
-    return DESCRIPTION
+    return getGlobDescription()
   },
   userFacingName,
   getToolUseSummary,
@@ -141,7 +144,7 @@ export const GlobTool = buildTool({
     )
   },
   async prompt() {
-    return DESCRIPTION
+    return getGlobDescription()
   },
   renderToolUseMessage,
   renderToolUseErrorMessage,

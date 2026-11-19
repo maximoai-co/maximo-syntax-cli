@@ -988,8 +988,13 @@ export const SandboxManager: ISandboxManager = {
   getLinuxSocksSocketPath: BaseSandboxManager.getLinuxSocksSocketPath,
   waitForNetworkInitialization: BaseSandboxManager.waitForNetworkInitialization,
   getSandboxViolationStore: BaseSandboxManager.getSandboxViolationStore,
-  annotateStderrWithSandboxFailures:
-    BaseSandboxManager.annotateStderrWithSandboxFailures,
+  // The bundled build stubs the sandbox runtime, and every stubbed function
+  // returns null. Passing that through erased the output of every failed
+  // command, so the model saw only "Exit code N" and retried blind. Keep the
+  // original text whenever the runtime hands back nothing.
+  annotateStderrWithSandboxFailures: (command: string, stderr: string): string =>
+    BaseSandboxManager.annotateStderrWithSandboxFailures(command, stderr) ??
+    stderr,
   cleanupAfterCommand: (): void => {
     BaseSandboxManager.cleanupAfterCommand();
     scrubBareGitRepoFiles();

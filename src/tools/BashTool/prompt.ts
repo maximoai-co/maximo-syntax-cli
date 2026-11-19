@@ -3,6 +3,7 @@ import { prependBullets } from "../../constants/prompts.js";
 import { getAttributionTexts } from "../../utils/attribution.js";
 import { hasEmbeddedSearchTools } from "../../utils/embeddedTools.js";
 import { isEnvTruthy } from "../../utils/envUtils.js";
+import { isLeanPromptEnabled } from "../../utils/leanPrompt.js";
 import { shouldIncludeGitInstructions } from "../../utils/gitSettings.js";
 import { getMaximoTempDir } from "../../utils/permissions/filesystem.js";
 import { SandboxManager } from "../../utils/sandbox/sandbox-adapter.js";
@@ -75,94 +76,26 @@ Use the gh command via the Bash tool for other GitHub-related tasks including wo
 - View comments on a Github PR: gh api repos/foo/bar/pulls/123/comments`;
   }
 
-  // For external users, include full inline instructions
+  // For external users: the full git safety protocol, written compactly
+  // (Maximo Syntax 0.2.0 cut this from ~1.3K to ~0.45K tokens per request
+  // without dropping a rule).
   const { commit: commitAttribution, pr: prAttribution } =
     getAttributionTexts();
 
-  return `# Committing changes with git
+  return `# Git commits and pull requests
+Only commit, push or open a PR when the user asks; if unclear, ask. Git safety:
+- Never change git config. Never skip hooks (--no-verify, --no-gpg-sign) unless the user asks.
+- Never run destructive commands (push --force, reset --hard, checkout ., restore ., clean -f, branch -D) unless the user asks. Never force-push main/master; warn if asked.
+- Make NEW commits; don't --amend unless asked. A failed pre-commit hook means no commit was made: fix it, re-stage, commit again.
+- Stage files by name, not \`git add -A\`/\`git add .\`. Don't commit likely secrets (.env, credentials.json); warn if asked to.
+- No interactive flags (git rebase -i, git add -i), no --no-edit on rebase, no empty commits, don't push unless asked.
 
-Only create commits when requested by the user. If unclear, ask first. When the user asks you to create a new git commit, follow these steps carefully:
-
-You can call multiple tools in a single response. When multiple independent pieces of information are requested and all commands are likely to succeed, run multiple tool calls in parallel for optimal performance. The numbered steps below indicate which commands should be batched in parallel.
-
-Git Safety Protocol:
-- NEVER update the git config
-- NEVER run destructive git commands (push --force, reset --hard, checkout ., restore ., clean -f, branch -D) unless the user explicitly requests these actions. Taking unauthorized destructive actions is unhelpful and can result in lost work, so it's best to ONLY run these commands when given direct instructions 
-- NEVER skip hooks (--no-verify, --no-gpg-sign, etc) unless the user explicitly requests it
-- NEVER run force push to main/master, warn the user if they request it
-- CRITICAL: Always create NEW commits rather than amending, unless the user explicitly requests a git amend. When a pre-commit hook fails, the commit did NOT happen — so --amend would modify the PREVIOUS commit, which may result in destroying work or losing previous changes. Instead, after hook failure, fix the issue, re-stage, and create a NEW commit
-- When staging files, prefer adding specific files by name rather than using "git add -A" or "git add .", which can accidentally include sensitive files (.env, credentials) or large binaries
-- NEVER commit changes unless the user explicitly asks you to. It is VERY IMPORTANT to only commit when explicitly asked, otherwise the user will feel that you are being too proactive
-
-1. Run the following bash commands in parallel, each using the ${BASH_TOOL_NAME} tool:
-  - Run a git status command to see all untracked files. IMPORTANT: Never use the -uall flag as it can cause memory issues on large repos.
-  - Run a git diff command to see both staged and unstaged changes that will be committed.
-  - Run a git log command to see recent commit messages, so that you can follow this repository's commit message style.
-2. Analyze all staged changes (both previously staged and newly added) and draft a commit message:
-  - Summarize the nature of the changes (eg. new feature, enhancement to an existing feature, bug fix, refactoring, test, docs, etc.). Ensure the message accurately reflects the changes and their purpose (i.e. "add" means a wholly new feature, "update" means an enhancement to an existing feature, "fix" means a bug fix, etc.).
-  - Do not commit files that likely contain secrets (.env, credentials.json, etc). Warn the user if they specifically request to commit those files
-  - Draft a concise (1-2 sentences) commit message that focuses on the "why" rather than the "what"
-  - Ensure it accurately reflects the changes and their purpose
-3. Run the following commands in parallel:
-   - Add relevant untracked files to the staging area.
-   - Create the commit with a message${
-     commitAttribution ? ` ending with:\n   ${commitAttribution}` : "."
-   }
-   - Run git status after the commit completes to verify success.
-   Note: git status depends on the commit completing, so run it sequentially after the commit.
-4. If the commit fails due to pre-commit hook: fix the issue and create a NEW commit
-
-Important notes:
-- NEVER run additional commands to read or explore code, besides git bash commands
-- NEVER use the ${TodoWriteTool.name} or ${AGENT_TOOL_NAME} tools
-- DO NOT push to the remote repository unless the user explicitly asks you to do so
-- IMPORTANT: Never use git commands with the -i flag (like git rebase -i or git add -i) since they require interactive input which is not supported.
-- IMPORTANT: Do not use --no-edit with git rebase commands, as the --no-edit flag is not a valid option for git rebase.
-- If there are no changes to commit (i.e., no untracked files and no modifications), do not create an empty commit
-- In order to ensure good formatting, ALWAYS pass the commit message via a HEREDOC, a la this example:
-<example>
-git commit -m "$(cat <<'EOF'
-   Commit message here.${commitAttribution ? `\n\n   ${commitAttribution}` : ""}
-   EOF
-   )"
-</example>
-
-# Creating pull requests
-Use the gh command via the Bash tool for ALL GitHub-related tasks including working with issues, pull requests, checks, and releases. If given a Github URL use the gh command to get the information needed.
-
-IMPORTANT: When the user asks you to create a pull request, follow these steps carefully:
-
-1. Run the following bash commands in parallel using the ${BASH_TOOL_NAME} tool, in order to understand the current state of the branch since it diverged from the main branch:
-   - Run a git status command to see all untracked files (never use -uall flag)
-   - Run a git diff command to see both staged and unstaged changes that will be committed
-   - Check if the current branch tracks a remote branch and is up to date with the remote, so you know if you need to push to the remote
-   - Run a git log command and \`git diff [base-branch]...HEAD\` to understand the full commit history for the current branch (from the time it diverged from the base branch)
-2. Analyze all changes that will be included in the pull request, making sure to look at all relevant commits (NOT just the latest commit, but ALL commits that will be included in the pull request!!!), and draft a pull request title and summary:
-   - Keep the PR title short (under 70 characters)
-   - Use the description/body for details, not the title
-3. Run the following commands in parallel:
-   - Create new branch if needed
-   - Push to remote with -u flag if needed
-   - Create PR using gh pr create with the format below. Use a HEREDOC to pass the body to ensure correct formatting.
-<example>
-gh pr create --title "the pr title" --body "$(cat <<'EOF'
-## Summary
-<1-3 bullet points>
-
-## Test plan
-[Bulleted markdown checklist of TODOs for testing the pull request...]${
-    prAttribution ? `\n\n${prAttribution}` : ""
-  }
+To commit: run git status (never -uall), git diff and git log in parallel; write a 1-2 sentence message about why, in the repo's style; stage, then commit with the message in a HEREDOC: git commit -m "$(cat <<'EOF'
+Message here.${commitAttribution ? `\n\n${commitAttribution}` : ""}
 EOF
-)"
-</example>
+)", then run git status to verify.
 
-Important:
-- DO NOT use the ${TodoWriteTool.name} or ${AGENT_TOOL_NAME} tools
-- Return the PR URL when you're done, so the user can see it
-
-# Other common operations
-- View comments on a Github PR: gh api repos/foo/bar/pulls/123/comments`;
+To open a PR (use gh for all GitHub work, including GitHub URLs): check status, diff, the upstream, and git log + \`git diff <base>...HEAD\` to cover ALL commits on the branch; create a branch and push with -u if needed; then gh pr create --title "<under 70 chars>" --body via HEREDOC with "## Summary" (1-3 bullets) and "## Test plan" (checklist)${prAttribution ? `, ending with:\n${prAttribution}` : ""}. Return the PR URL. PR comments: gh api repos/OWNER/REPO/pulls/N/comments.`;
 }
 
 // SandboxManager merges config from multiple sources (settings layers, defaults,
@@ -277,7 +210,35 @@ function getSimpleSandboxSection(): string {
   ].join("\n");
 }
 
+/**
+ * Lean Bash description (Maximo Syntax 0.2.0): every rule of the full text,
+ * without repeating the system prompt's dedicated-tool list or the examples.
+ * Sent on every request, so it is kept short.
+ */
+function getLeanPrompt(): string {
+  const embedded = hasEmbeddedSearchTools();
+  const background = getBackgroundUsageNote() !== null;
+  const lines = [
+    "Runs a shell command and returns its output. The working directory persists between calls; other shell state does not. The shell starts from the user's profile.",
+    "",
+    `- Not for ${embedded ? "" : "find, grep, "}cat, head, tail, sed, awk or echo: use ${embedded ? "" : `${GLOB_TOOL_NAME}, ${GREP_TOOL_NAME}, `}${FILE_READ_TOOL_NAME}, ${FILE_EDIT_TOOL_NAME} and ${FILE_WRITE_TOOL_NAME}, and write text to the user directly.`,
+    "- Quote paths with spaces. Use absolute paths rather than cd (unless the user asks). Before creating files or folders, check the parent exists.",
+    `- timeout is in ms (default ${getDefaultTimeoutMs()}, max ${getMaxTimeoutMs()}).${
+      background ? " run_in_background runs it detached and tells you when it ends: don't poll or add '&'." : ""
+    }`,
+    "- Independent commands: separate calls in one response. Dependent: one call chained with && (; when earlier failures don't matter). Never separate commands with newlines.",
+    "- Don't sleep between commands or retry in a sleep loop: find the cause. To wait on something outside, use a check command (e.g. gh run view); keep any sleep to 1-5 s.",
+    ...(embedded
+      ? ["- With find -regex alternation, put the longest alternative first ('.*\\.\\(tsx\\|ts\\)'), or shorter prefixes hide matches."]
+      : []),
+  ];
+  const sandbox = getSimpleSandboxSection();
+  const git = getCommitAndPRInstructions();
+  return [...lines, ...(sandbox ? [sandbox] : []), ...(git ? ["", git] : [])].join("\n");
+}
+
 export function getSimplePrompt(): string {
+  if (isLeanPromptEnabled()) return getLeanPrompt();
   // Ant-native builds alias find/grep to embedded bfs/ugrep in Maximo's shell,
   // so we don't steer away from them (and Glob/Grep tools are removed).
   const embedded = hasEmbeddedSearchTools();

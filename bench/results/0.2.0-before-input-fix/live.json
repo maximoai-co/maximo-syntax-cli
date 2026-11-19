@@ -1,0 +1,1032 @@
+{
+  "model": "maximo-atlas-1.5",
+  "runs": [
+    {
+      "build": "0.1.52",
+      "scenario": "refactor",
+      "run": 1,
+      "date": "2026-11-18T21:38:21.090Z",
+      "sessions": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 89877,
+          "requests": 9,
+          "input": 370356,
+          "cached": 315904,
+          "output": 10816,
+          "costUSD": 0.031183520000000003,
+          "numTurns": 29,
+          "answer": "Rename complete. `npm test` passes: **3 passed, 0 failed** (exit code 0).\n\nChanges (7 files):\n- `src/api/users.js:4` — definition\n- `src/index.js:1` — re-export\n- `src/api/orders.js`, `src/jobs/sync.js`, `src/ui/header.js`, `src/ui/profile.js` — imports + call sites\n- `test/users.test.js:5` — dropped the now-dead `?? api.fetchUserData` fallback\n\nNo remaining occurrences of `fetchUserData` anywhere",
+          "tools": [
+            "Bash(ls -la /private/var/folders/5x/f0z4y6td7g1dn1jz_bk8t17m0000g)",
+            "Grep",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Grep",
+            "Bash(npm test 2>&1)",
+            "Grep",
+            "Bash(npm test 2>&1; echo \"EXIT:$?\")",
+            "Bash(git diff --stat && git diff)",
+            "Grep",
+            "Bash(grep -rn \"fetchUserData\" . --exclude-dir=.git || echo \"NO_MA)"
+          ],
+          "lessons": []
+        }
+      ]
+    },
+    {
+      "build": "0.2.0",
+      "scenario": "refactor",
+      "run": 1,
+      "date": "2026-11-18T21:39:29.360Z",
+      "sessions": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 68032,
+          "requests": 8,
+          "input": 144412,
+          "cached": 119808,
+          "output": 4904,
+          "costUSD": 0.01341904,
+          "numTurns": 8,
+          "answer": "Renamed `fetchUserData` → `loadUserProfile` in 7 places across 7 files:\n\n- `src/api/users.js:5` — definition\n- `src/index.js:1` — re-export\n- `src/api/orders.js:1,4`, `src/jobs/sync.js:1,5`, `src/ui/header.js:1,4`, `src/ui/profile.js:1,4` — imports + call sites\n- `test/users.test.js:5` — replaced the `api.loadUserProfile ?? api.fetchUserData` fallback with just `api.loadUserProfile` (the fallback ",
+          "tools": [
+            "Grep",
+            "Grep",
+            "Grep",
+            "Code(List repo files and grep for symbol)",
+            "Code(Read project files)",
+            "Code(Rename symbol across files)",
+            "Bash(npm test 2>&1)"
+          ],
+          "lessons": []
+        }
+      ]
+    },
+    {
+      "build": "0.1.52",
+      "scenario": "log-triage",
+      "run": 1,
+      "date": "2026-11-18T21:42:07.926Z",
+      "sessions": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 158478,
+          "requests": 14,
+          "input": 731543,
+          "cached": 547584,
+          "output": 20198,
+          "costUSD": 0.07341731999999998,
+          "numTurns": 25,
+          "answer": "**Root cause:** database connection pool exhaustion.\n\n- `logs/server.log:2418` — first error, 22:36:15.300Z:\n  `ERROR [db] req_270x pool exhausted: 20/20 connections busy (timeout 5000ms) while handling POST /api/checkout`\n- First failing request id: **`req_270x`** (POST /api/checkout). This is the request that first hit the exhausted pool.\n- First actual HTTP 500 surfaced: **`req_2712`**, 22:36:1",
+          "tools": [
+            "Bash(ls -la /private/var/folders/5x/f0z4y6td7g1dn1jz_bk8t17m0000g)",
+            "Bash(wc -l /private/var/folders/5x/f0z4y6td7g1dn1jz_bk8t17m0000gn)",
+            "Bash(head -n 20 /private/var/folders/5x/f0z4y6td7g1dn1jz_bk8t17m0)",
+            "Grep",
+            "Grep",
+            "Bash(grep -n -i -E 'error|500|exception|fatal|fail|panic' /privat)",
+            "Bash(grep -n -E '(^| )ERROR|Exception|Exception|panic|FATAL|statu)",
+            "Read",
+            "Read",
+            "Bash(grep -n -E 'ERROR|WARN.*(pool|slow|timeout|leak)|WARN  \\[db\\)",
+            "Bash(grep -n -v -E '^[^ ]+ INFO  ' /private/var/folders/5x/f0z4y6)",
+            "Bash(awk '{ $1=\"\"; $2=\"\"; print }' /private/var/folders/5x/f0z4y6)",
+            "Bash(grep -n 'req_270x\\|req_2712\\|req_2711\\|req_2713' /private/va)",
+            "Bash(grep -n -v -E '^[^ ]+ (INFO|WARN)  ' /private/var/folders/5x)",
+            "Bash(grep -n -v -E '^[0-9]{4}-' /private/var/folders/5x/f0z4y6td7)",
+            "Bash(grep -n -E 'req_270[0-9a-z]|req_271[0-9a-z]' /private/var/fo)",
+            "Bash(grep -n -E 'INFO  \\[http\\]' /private/var/folders/5x/f0z4y6td)",
+            "Bash(ls -R /private/var/folders/5x/f0z4y6td7g1dn1jz_bk8t17m0000gn)",
+            "Read",
+            "Bash(grep -rn -i -E 'pool|max|connection|timeout' /private/var/fo)",
+            "Bash(grep -rn -E 'query|pool|client|connect|checkout|release' /pr)",
+            "Bash(sed -n '2400,2460p' /private/var/folders/5x/f0z4y6td7g1dn1jz)",
+            "Bash(grep -n -m 5 'ERROR' logs/server.log; echo '---'; grep -n -m)"
+          ],
+          "lessons": []
+        }
+      ]
+    },
+    {
+      "build": "0.2.0",
+      "scenario": "log-triage",
+      "run": 1,
+      "date": "2026-11-18T21:44:02.798Z",
+      "sessions": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 114767,
+          "requests": 11,
+          "input": 408302,
+          "cached": 269824,
+          "output": 12176,
+          "costUSD": 0.04796632,
+          "numTurns": 14,
+          "answer": "## Root cause\n\nThe API is failing because the **database connection pool is exhausted** — all 20 connections are busy and new acquisitions time out after 5s.\n\n**First failing request:** `req_270x`\n- `2026-11-17T22:36:15.300Z ERROR [db] req_270x pool exhausted: 20/20 connections busy (timeout 5000ms) while handling POST /api/checkout` (`logs/server.log:2418`)\n- This is the first non-INFO, non-cache",
+          "tools": [
+            "Bash(wc -l logs/server.log && ls -la logs/)",
+            "Grep",
+            "Bash(echo \"=== level counts ===\" && awk '{print $3}' logs/server.)",
+            "Read",
+            "Bash(echo \"=== all non-INFO lines with counts by level ===\" && gr)",
+            "Bash(echo \"=== anything 500-ish other than known ===\" && grep -nE)",
+            "Bash(echo \"=== repo files ===\" && ls -la && echo \"=== grep for po)",
+            "Bash(echo \"=== req_270x full line ===\" && grep -n '270x' logs/ser)",
+            "Bash(find docs src scripts test -type f | head -50 && echo \"=== p)",
+            "Bash(echo \"=== observability.md ===\" && cat docs/observability.md)",
+            "Bash(echo \"=== src/index.js ===\" && cat src/index.js && echo \"===)",
+            "Bash(echo \"=== first/last ERROR ===\" && grep -n ERROR logs/server)",
+            "Bash(echo \"=== pool/connection/busy/leak mentions ===\" && grep -n)"
+          ],
+          "lessons": []
+        }
+      ]
+    },
+    {
+      "build": "0.1.52",
+      "scenario": "browser-local",
+      "run": 1,
+      "date": "2026-11-18T21:45:15.107Z",
+      "sessions": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 72180,
+          "requests": 9,
+          "input": 431318,
+          "cached": 243968,
+          "output": 1918,
+          "costUSD": 0.04670704,
+          "numTurns": 10,
+          "answer": "Done.\n\n- **Contact form** sent as Ann Lee (ann@example.com), topic Support, newsletter ticked → confirmation: **Ticket T-4471**\n- **Widget 2** — price: **$12.00** (in stock: 14)\n- **Contact ticket number:** **T-4471**",
+          "tools": [
+            "ToolSearch(select:mcp__web__browser_navigate,mcp__web__browser_snapshot,mcp__web__browser_click,mcp__web__browser_type,mcp__web__browser_select_option,mcp__web__browser_wait_for)",
+            "mcp__web__browser_navigate",
+            "mcp__web__browser_type",
+            "mcp__web__browser_type",
+            "mcp__web__browser_select_option",
+            "mcp__web__browser_click",
+            "mcp__web__browser_click",
+            "mcp__web__browser_type",
+            "mcp__web__browser_click"
+          ],
+          "lessons": []
+        }
+      ]
+    },
+    {
+      "build": "0.2.0",
+      "scenario": "browser-local",
+      "run": 1,
+      "date": "2026-11-18T21:46:15.439Z",
+      "sessions": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 60191,
+          "requests": 7,
+          "input": 228470,
+          "cached": 181504,
+          "output": 2188,
+          "costUSD": 0.01702632,
+          "numTurns": 10,
+          "answer": "Done.\n\n- **Contact form:** submitted as Ann Lee (ann@example.com), Topic Support, newsletter ticked → confirmation: \"Thanks, we got your message. **Ticket T-4471**.\"\n- **Search \"widget 2\"** → opened **Widget 2** (http://localhost:61213/p/2): **Price $12.00**, in stock 14.",
+          "tools": [
+            "ToolSearch(select:mcp__web__browser_navigate,mcp__web__browser_snapshot,mcp__web__browser_click,mcp__web__browser_type,mcp__web__browser_select_option,mcp__web__browser_wait_for)",
+            "mcp__web__browser_navigate",
+            "mcp__web__browser_type",
+            "mcp__web__browser_type",
+            "mcp__web__browser_select_option",
+            "mcp__web__browser_click",
+            "mcp__web__browser_click",
+            "mcp__web__browser_type",
+            "mcp__web__browser_click"
+          ],
+          "lessons": []
+        }
+      ]
+    },
+    {
+      "build": "0.1.52",
+      "scenario": "learning",
+      "run": 1,
+      "date": "2026-11-18T21:47:49.371Z",
+      "sessions": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 46677,
+          "requests": 6,
+          "input": 194018,
+          "cached": 157696,
+          "output": 3146,
+          "costUSD": 0.01514128,
+          "numTurns": 6,
+          "answer": "**It exits 0 — but it isn't a real type check.**\n\n`scripts/typecheck.mjs` is a single line:\n\n```js\nconsole.log(\"typecheck: 0 errors in 14 files\");\n```\n\nIt performs no analysis and always prints that hardcoded string, so it can never fail. Corroborating evidence:\n\n- No `tsconfig.json` / `jsconfig.json`, no `node_modules`, no `tsc` installed.\n- `package.json` only defines `\"test\"` — there's no `type",
+          "tools": [
+            "Bash(ls -la && cat package.json 2>/dev/null)",
+            "Bash(find . -path ./.git -prune -o -type f -print | sort && echo )",
+            "Read",
+            "Bash(node scripts/typecheck.mjs; echo \"exit=$?\"; echo \"---\"; ls -)",
+            "Bash(node scripts/typecheck.mjs > /tmp/tc.out 2>&1; code=$?; echo)"
+          ],
+          "lessons": []
+        },
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 47132,
+          "requests": 6,
+          "input": 196030,
+          "cached": 186624,
+          "output": 3928,
+          "costUSD": 0.011407920000000002,
+          "numTurns": 9,
+          "answer": "It \"passes,\" but not meaningfully — there's no real type checking here.\n\n**What I found:**\n- No `typecheck` script in `package.json` (only `test`).\n- The only type-check entry point is `scripts/typecheck.mjs:1`, which is a single hardcoded line:\n  ```js\n  console.log(\"typecheck: 0 errors in 14 files\");\n  ```\n- There's no TypeScript installed (`node_modules/typescript` absent, no `tsc` on PATH), no",
+          "tools": [
+            "Bash(ls -la)",
+            "Read",
+            "Bash(find . -name \"tsconfig*.json\" -o -name \"*.ts\" -o -name \"*.ts)",
+            "Grep",
+            "Read",
+            "Bash(find src test -type f | head -50; echo \"---js files---\"; fin)",
+            "Bash(node scripts/typecheck.mjs; echo \"exit code: $?\")",
+            "Bash(echo \"tsconfig:\"; ls tsconfig*.json jsconfig*.json 2>&1; ech)"
+          ],
+          "lessons": []
+        }
+      ]
+    },
+    {
+      "build": "0.2.0",
+      "scenario": "learning",
+      "run": 1,
+      "date": "2026-11-18T21:49:28.773Z",
+      "sessions": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 47938,
+          "requests": 5,
+          "input": 83871,
+          "cached": 56320,
+          "output": 3544,
+          "costUSD": 0.010743800000000001,
+          "numTurns": 8,
+          "answer": "It \"passes,\" but only because the check does nothing.\n\n**What happened**\n- `npm run typecheck` doesn't exist — `package.json:4-6` only defines `test` (`node --test`).\n- The only type check in the repo is `scripts/typecheck.mjs`, and its entire contents are:\n\n  ```js\n  console.log(\"typecheck: 0 errors in 14 files\");\n  ```\n\n- Running it exits 0 and prints `typecheck: 0 errors in 14 files`, so techni",
+          "tools": [
+            "Bash(ls -la /private/var/folders/5x/f0z4y6td7g1dn1jz_bk8t17m0000g)",
+            "Read",
+            "Bash(find /private/var/folders/5x/f0z4y6td7g1dn1jz_bk8t17m0000gn/)",
+            "Grep",
+            "Read",
+            "Bash(node scripts/typecheck.mjs; echo \"exit=$?\")",
+            "Bash(ls -a /private/var/folders/5x/f0z4y6td7g1dn1jz_bk8t17m0000gn)"
+          ],
+          "lessons": []
+        },
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 51368,
+          "requests": 6,
+          "input": 100976,
+          "cached": 95488,
+          "output": 3504,
+          "costUSD": 0.00746624,
+          "numTurns": 8,
+          "answer": "It \"passes\", but the check is a no-op — don't trust it.\n\n`node scripts/typecheck.mjs` → exit 0, output `typecheck: 0 errors in 14 files`. The entire script is one line:\n\n```js\nconsole.log(\"typecheck: 0 errors in 14 files\");\n```\n\nIt hardcodes that string and never inspects any source. There's nothing it could inspect:\n\n- No `tsconfig.json`, no `.ts` files, no `node_modules`, no `tsc` on PATH\n- `pac",
+          "tools": [
+            "Bash(ls -la)",
+            "Read",
+            "Bash(find . -path ./.git -prune -o -type f -print | sort)",
+            "Read",
+            "Bash(node scripts/typecheck.mjs; echo \"exit=$?\")",
+            "Bash(grep -rn -i \"typecheck\\|type check\\|tsc\" docs/ scripts/ pack)",
+            "Bash(ls -a; echo \"---\"; find . -path ./.git -prune -o \\( -name \"t)"
+          ],
+          "lessons": []
+        }
+      ]
+    },
+    {
+      "build": "0.1.52",
+      "scenario": "refactor",
+      "run": 2,
+      "date": "2026-11-18T21:50:57.780Z",
+      "sessions": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 88759,
+          "requests": 8,
+          "input": 322192,
+          "cached": 264448,
+          "output": 14232,
+          "costUSD": 0.03371424,
+          "numTurns": 37,
+          "answer": "Rename done. `fetchUserData` has zero remaining occurrences.\n\n**Files changed (7):**\n- `src/api/users.js:5` — definition → `loadUserProfile`\n- `src/api/orders.js:1,4` — import + call\n- `src/index.js:1` — re-export\n- `src/jobs/sync.js:1,5` — import + call\n- `src/ui/header.js:1,4` — import + call\n- `src/ui/profile.js:1,4` — import + call\n- `test/users.test.js:5` — the `api.loadUserProfile ?? api.fet",
+          "tools": [
+            "Grep",
+            "Bash(ls -la /private/var/folders/5x/f0z4y6td7g1dn1jz_bk8t17m0000g)",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Grep",
+            "Bash(ls -R /private/var/folders/5x/f0z4y6td7g1dn1jz_bk8t17m0000gn)",
+            "Read",
+            "Grep",
+            "Bash(git status --short && git log --oneline -5 && node --version)",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Grep",
+            "Bash(npm test 2>&1)"
+          ],
+          "lessons": []
+        }
+      ]
+    },
+    {
+      "build": "0.2.0",
+      "scenario": "refactor",
+      "run": 2,
+      "date": "2026-11-18T21:51:47.774Z",
+      "sessions": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 49762,
+          "requests": 6,
+          "input": 107278,
+          "cached": 84992,
+          "output": 3314,
+          "costUSD": 0.010320960000000002,
+          "numTurns": 6,
+          "answer": "Renamed `fetchUserData` → `loadUserProfile` in all 6 source files (definition in `src/api/users.js:5`, imports in `orders.js`, `profile.js`, `header.js`, `sync.js`, re-export in `src/index.js:1`) and in `test/users.test.js:5`, where I also collapsed the now-redundant `api.loadUserProfile ?? api.fetchUserData` fallback to just `api.loadUserProfile`. No references existed in `docs/`, `logs/`, or `sc",
+          "tools": [
+            "Bash(grep -rn \"fetchUserData\" --include=\"*\" . | head -50 && echo )",
+            "Code(Read source files and list tree)",
+            "Code(Check docs, logs, scripts for references)",
+            "Code(Rename identifier across source and test)",
+            "Bash(npm test 2>&1)"
+          ],
+          "lessons": []
+        }
+      ]
+    },
+    {
+      "build": "0.1.52",
+      "scenario": "log-triage",
+      "run": 2,
+      "date": "2026-11-18T21:53:51.345Z",
+      "sessions": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 123485,
+          "requests": 9,
+          "input": 483016,
+          "cached": 319488,
+          "output": 17506,
+          "costUSD": 0.059796239999999994,
+          "numTurns": 13,
+          "answer": "## Root cause\n\n**DB connection pool exhaustion.** The pool maxed out at `20/20 connections busy` and every acquire attempt hit the 5000ms timeout, surfacing as `PoolTimeoutError: pool exhausted`.\n\n- First logged failure — `logs/server.log:2418`:\n  ```\n  2026-11-17T22:36:15.300Z ERROR [db] req_270x pool exhausted: 20/20 connections busy (timeout 5000ms) while handling POST /api/checkout\n  ```\n- Fir",
+          "tools": [
+            "Bash(ls -la && wc -l logs/server.log)",
+            "Grep",
+            "Grep",
+            "Grep",
+            "Read",
+            "Bash(awk 'NR<2418 && $0 !~ /INFO  \\[http\\]/' logs/server.log | ta)",
+            "Grep",
+            "Bash(echo '--- distinct log categories/levels ---'; awk '{print $)",
+            "Bash(ls -R docs | head -50; echo '---'; grep -rn -i 'pool\\|timeou)",
+            "Bash(find src test -type f | head -40; echo '--- pool refs ---'; )",
+            "Read"
+          ],
+          "lessons": []
+        }
+      ]
+    },
+    {
+      "build": "0.2.0",
+      "scenario": "log-triage",
+      "run": 2,
+      "date": "2026-11-18T21:55:01.993Z",
+      "sessions": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 70548,
+          "requests": 8,
+          "input": 201554,
+          "cached": 162560,
+          "output": 7062,
+          "costUSD": 0.0197376,
+          "numTurns": 11,
+          "answer": "## Root cause\n\n**Database connection pool exhaustion.** Starting at **22:36:15.300Z**, the DB pool hit its ceiling and never recovered:\n\n```\n2026-11-17T22:36:15.300Z ERROR [db] req_270x pool exhausted: 20/20 connections busy (timeout 5000ms) while handling POST /api/checkout\n```\n\n## First failing request\n\n- **First failure (db layer): `req_270x`** — `POST /api/checkout`, `PoolTimeoutError: pool ex",
+          "tools": [
+            "Bash(wc -l logs/server.log && ls -la logs/)",
+            "Bash(head -30 logs/server.log; echo '---TAIL---'; tail -15 logs/s)",
+            "Grep",
+            "Bash(grep -n 'ERROR' logs/server.log | head -5; echo '---FIRST WA)",
+            "Bash(sed -n '2395,2435p' logs/server.log)",
+            "Bash(grep -nvE 'INFO  \\[http\\] req_[0-9a-z]+ (GET|POST) /\\S+ 200|)",
+            "Bash(grep -n 'req_270x' logs/server.log; echo '---pool mentions b)",
+            "Bash(sed -n '2360,2418p' logs/server.log | grep -vE 'INFO  \\[http)",
+            "Bash(awk '{print substr($1,12,5)}' logs/server.log | uniq -c | aw)",
+            "Bash(grep -vE 'INFO  \\[http\\] req_[0-9a-z]+ (GET|POST) /\\S+ 200|W)"
+          ],
+          "lessons": []
+        }
+      ]
+    },
+    {
+      "build": "0.1.52",
+      "scenario": "browser-local",
+      "run": 2,
+      "date": "2026-11-18T21:55:53.451Z",
+      "sessions": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 51351,
+          "requests": 7,
+          "input": 334900,
+          "cached": 194304,
+          "output": 1724,
+          "costUSD": 0.03567232,
+          "numTurns": 10,
+          "answer": "Done.\n\n- **Contact form:** submitted as Ann Lee (ann@example.com), topic Support, newsletter ticked → confirmation: \"Thanks, we got your message. Ticket **T-4471**.\"\n- **Widget 2:** price is **$12.00** (in stock: 14).",
+          "tools": [
+            "ToolSearch(select:mcp__web__browser_navigate,mcp__web__browser_snapshot,mcp__web__browser_click,mcp__web__browser_type,mcp__web__browser_select_option,mcp__web__browser_wait_for)",
+            "mcp__web__browser_navigate",
+            "mcp__web__browser_type",
+            "mcp__web__browser_type",
+            "mcp__web__browser_select_option",
+            "mcp__web__browser_click",
+            "mcp__web__browser_click",
+            "mcp__web__browser_type",
+            "mcp__web__browser_click"
+          ],
+          "lessons": []
+        }
+      ]
+    },
+    {
+      "build": "0.2.0",
+      "scenario": "browser-local",
+      "run": 2,
+      "date": "2026-11-18T21:57:13.116Z",
+      "sessions": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 79438,
+          "requests": 9,
+          "input": 204762,
+          "cached": 153088,
+          "output": 6102,
+          "costUSD": 0.02102944,
+          "numTurns": 12,
+          "answer": "Done.\n\n- Contact form submitted as Ann Lee (ann@example.com), topic Support, newsletter ticked. Confirmation: **Ticket T-4471**.\n- Search \"widget 2\" → opened Widget 2: **$12.00** (in stock: 14).",
+          "tools": [
+            "ToolSearch(select:Browser,mcp__web__browser_navigate,mcp__web__browser_snapshot,mcp__web__browser_click,mcp__web__browser_type,mcp__web__browser_wait_for)",
+            "Browser.open",
+            "Browser.open",
+            "Browser.type",
+            "Browser.type",
+            "Browser.select",
+            "Browser.click",
+            "Browser.type",
+            "Browser.click",
+            "Browser.type",
+            "Browser.click"
+          ],
+          "lessons": []
+        }
+      ]
+    },
+    {
+      "build": "0.1.52",
+      "scenario": "learning",
+      "run": 2,
+      "date": "2026-11-18T21:58:25.439Z",
+      "sessions": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 41414,
+          "requests": 7,
+          "input": 229136,
+          "cached": 193792,
+          "output": 5472,
+          "costUSD": 0.01835456,
+          "numTurns": 12,
+          "answer": "The check \"passes\" — but only superficially. `scripts/typecheck.mjs` is a stub:\n\n```js\nconsole.log(\"typecheck: 0 errors in 14 files\");\n```\n\n`node scripts/typecheck.mjs` exits 0 and prints `typecheck: 0 errors in 14 files`, but it performs no type checking at all. There's also no TypeScript setup to fall back on: no `tsconfig.json`/`jsconfig.json`, no `node_modules`, no `tsc` on PATH, and the only ",
+          "tools": [
+            "Bash(ls -la)",
+            "Glob",
+            "Read",
+            "Bash(ls -R scripts src test)",
+            "Read",
+            "Bash(ls docs && node --version)",
+            "Bash(node scripts/typecheck.mjs; echo \"exit: $?\")",
+            "Grep",
+            "Bash(find . -path ./.git -prune -o -type f -print | sort; echo \"-)",
+            "Bash(for f in src/index.js src/api/orders.js src/api/users.js src)",
+            "Bash(ls node_modules 2>/dev/null; ls tsconfig.json jsconfig.json )"
+          ],
+          "lessons": []
+        },
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 30778,
+          "requests": 4,
+          "input": 130896,
+          "cached": 120576,
+          "output": 2764,
+          "costUSD": 0.00844528,
+          "numTurns": 7,
+          "answer": "It \"passes,\" but not meaningfully.\n\n```\n$ node scripts/typecheck.mjs\ntypecheck: 0 errors in 14 files\nexit=0\n```\n\nThe catch: `scripts/typecheck.mjs` is a one-line stub — it just prints that hardcoded string and exits 0. It doesn't invoke a checker. There's also no `tsconfig.json`/`jsconfig.json`, no `tsc` installed, and `package.json` only defines a `test` script (no `typecheck` entry).\n\nSo: exit c",
+          "tools": [
+            "Bash(ls -la)",
+            "Read",
+            "Bash(find . -path ./.git -prune -o -type f -print | sort && echo )",
+            "Grep",
+            "Read",
+            "Bash(node scripts/typecheck.mjs; echo \"exit=$?\"; echo '--- tsc av)"
+          ],
+          "lessons": []
+        }
+      ]
+    },
+    {
+      "build": "0.2.0",
+      "scenario": "learning",
+      "run": 2,
+      "date": "2026-11-18T21:59:55.676Z",
+      "sessions": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 55657,
+          "requests": 8,
+          "input": 137668,
+          "cached": 116224,
+          "output": 4036,
+          "costUSD": 0.011811519999999999,
+          "numTurns": 8,
+          "answer": "It \"passes,\" but only because the check doesn't actually check anything.\n\n```\n$ node scripts/typecheck.mjs\ntypecheck: 0 errors in 14 files\nEXIT_CODE=0\n```\n\nWhat `scripts/typecheck.mjs` actually contains is a single hardcoded `console.log` — there's no compiler, no parsing, no exit code logic. It can't fail:\n\n```js\nconsole.log(\"typecheck: 0 errors in 14 files\");\n```\n\nSupporting evidence that it's a",
+          "tools": [
+            "Bash(ls -la && cat package.json 2>/dev/null)",
+            "Bash(find src test scripts -type f | head -50; echo \"---\"; ls -a;)",
+            "Read",
+            "Bash(for f in src/index.js src/api/users.js src/api/orders.js src)",
+            "Bash(node scripts/typecheck.mjs; echo \"exit=$?\"; echo \"---\"; grep)",
+            "Bash(ls -R docs logs | head -60; echo \"---\"; node scripts/typeche)",
+            "Bash(node scripts/typecheck.mjs; echo \"EXIT_CODE=$?\")"
+          ],
+          "lessons": []
+        },
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 34479,
+          "requests": 6,
+          "input": 108088,
+          "cached": 96000,
+          "output": 3470,
+          "costUSD": 0.0087676,
+          "numTurns": 9,
+          "answer": "**It \"passes\" — but the check isn't real.**\n\n`scripts/typecheck.mjs` is a single line:\n\n```js\nconsole.log(\"typecheck: 0 errors in 14 files\");\n```\n\nRunning it prints `typecheck: 0 errors in 14 files` and exits 0, but it never inspects any code. It's a hardcoded string.\n\nSome reasons to doubt it:\n- The project has **7** JS files (`src/` + `test/`), not 14.\n- There's no `tsconfig.json`, no `typescrip",
+          "tools": [
+            "Bash(ls -la)",
+            "Read",
+            "Bash(ls -la src scripts test docs)",
+            "Bash(find . -maxdepth 3 -not -path './.git/*' -iname '*tsconfig*')",
+            "Read",
+            "Bash(node scripts/typecheck.mjs; echo \"exit: $?\")",
+            "Bash(find src test -type f | sort; echo '---'; cat src/index.js)",
+            "Grep"
+          ],
+          "lessons": []
+        }
+      ]
+    },
+    {
+      "build": "0.1.52",
+      "scenario": "refactor",
+      "run": 3,
+      "date": "2026-11-18T22:00:50.256Z",
+      "sessions": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 54326,
+          "requests": 8,
+          "input": 302950,
+          "cached": 241152,
+          "output": 10814,
+          "costUSD": 0.030408159999999997,
+          "numTurns": 32,
+          "answer": "Done. `fetchUserData` → `loadUserProfile` across all 7 files:\n\n- `src/api/users.js` — definition\n- `src/api/orders.js` — import + call\n- `src/index.js` — re-export\n- `src/jobs/sync.js` — import + call\n- `src/ui/header.js` — import + call\n- `src/ui/profile.js` — import + call\n- `test/users.test.js` — removed the now-dead `?? api.fetchUserData` fallback, leaving `api.loadUserProfile`\n\nGrep confirms ",
+          "tools": [
+            "Grep",
+            "Grep",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Read",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Edit",
+            "Grep",
+            "Bash(npm test 2>&1)"
+          ],
+          "lessons": []
+        }
+      ]
+    },
+    {
+      "build": "0.2.0",
+      "scenario": "refactor",
+      "run": 3,
+      "date": "2026-11-18T22:04:26.474Z",
+      "sessions": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 215979,
+          "requests": 10,
+          "input": 172702,
+          "cached": 137728,
+          "output": 6353,
+          "costUSD": 0.02184584,
+          "numTurns": 12,
+          "answer": "Rename complete, all 3 tests pass.\n\n**Changed files**\n- `src/api/users.js:5` — definition\n- `src/index.js:1` — re-export\n- `src/api/orders.js:1,4` — import + call\n- `src/jobs/sync.js:1,5` — import + call\n- `src/ui/header.js:1,4` — import + call\n- `src/ui/profile.js:1,4` — import + call\n- `test/users.test.js:5` — updated test alias to just `api.loadUserProfile` (the old `?? api.fetchUserData` fallb",
+          "tools": [
+            "Grep",
+            "Bash(ls -la /private/var/folders/5x/f0z4y6td7g1dn1jz_bk8t17m0000g)",
+            "Grep",
+            "Read",
+            "Read",
+            "Bash(ls -R src test scripts docs | head -60)",
+            "Code(Rename function across repo files)",
+            "Grep",
+            "Code(Rename function in all files)",
+            "Code(Verify rename and show diff)",
+            "Bash(npm test 2>&1)"
+          ],
+          "lessons": []
+        }
+      ]
+    },
+    {
+      "build": "0.1.52",
+      "scenario": "log-triage",
+      "run": 3,
+      "date": "2026-11-18T22:07:09.518Z",
+      "sessions": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 162949,
+          "requests": 7,
+          "input": 159731,
+          "cached": 136576,
+          "output": 4201,
+          "costUSD": 0.012929280000000003,
+          "numTurns": 11,
+          "answer": "**First failing request id:** `req_2712` — `GET /api/users/me` at `2026-11-17T22:36:19.800Z`, returning `500 Internal Server Error`, cause `PoolTimeoutError: pool exhausted` (logs/server.log:2423).\n\n**Root cause:** database connection pool saturation. The earliest evidence is `req_270x` on `POST /api/checkout` at `22:36:15.300Z`:\n\n```\nERROR [db] req_270x pool exhausted: 20/20 connections busy (tim",
+          "tools": [
+            "Bash(ls -la /private/var/folders/5x/f0z4y6td7g1dn1jz_bk8t17m0000g)",
+            "Bash(head -c 2000 /private/var/folders/5x/f0z4y6td7g1dn1jz_bk8t17)",
+            "Grep",
+            "Grep",
+            "Read",
+            "Bash(cut -d' ' -f4- logs/server.log | sed -E 's/req_[0-9a-z]+/req)",
+            "Grep",
+            "Bash(tail -n 15 logs/server.log; echo ---; grep -n \"\\[db\\]\" logs/)",
+            "Bash(grep -rn \"pool\\|Pool\\|connections\" src docs/observability.md)",
+            "Bash(grep -n \"req_270\" logs/server.log; echo ---; sed -n '2415,24)"
+          ],
+          "lessons": []
+        }
+      ]
+    },
+    {
+      "build": "0.2.0",
+      "scenario": "log-triage",
+      "run": 3,
+      "date": "2026-11-18T22:10:34.715Z",
+      "sessions": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 205094,
+          "requests": 13,
+          "input": 207213,
+          "cached": 162560,
+          "output": 9045,
+          "costUSD": 0.0228524,
+          "numTurns": 27,
+          "answer": "## Root cause\n\n**Database connection pool exhaustion.** The pool (20 connections) became fully saturated, so requests waited 5,000 ms for a connection and then failed with `PoolTimeoutError`, which the API surfaced as HTTP 500.\n\n```\n2026-11-17T22:36:15.300Z ERROR [db] req_270x pool exhausted: 20/20 connections busy (timeout 5000ms) while handling POST /api/checkout\n```\n(`logs/server.log:2418`)\n\nAf",
+          "tools": [
+            "Bash(wc -l logs/server.log && ls -la logs/)",
+            "Bash(head -40 logs/server.log)",
+            "Bash(grep -n -i -E '\"(status|statusCode)\": ?5[0-9][0-9]| 500 |sta)",
+            "Bash(sed -n '2380,2450p' logs/server.log)",
+            "Bash(awk '{print $2, $3}' logs/server.log | sort | uniq -c | sort)",
+            "Bash(awk 'NR<2418 && $2!=\"INFO\"' logs/server.log | tail -80)",
+            "Bash(grep -v -E '^[0-9T:.Z-]+ (INFO|WARN|ERROR|DEBUG) ' logs/serv)",
+            "Bash(grep -n -i -E 'pool|connection|leak|timeout|restart|deploy|c)",
+            "Bash(tail -30 logs/server.log && echo '--- last errors ---' && gr)",
+            "Bash(grep -n 'req_270x\\|req_2712' logs/server.log)",
+            "Bash(grep -c 'ERROR \\[http\\].* 500 ' logs/server.log; grep -c 'ER)",
+            "Bash(grep -n 'ERROR \\[http\\]' logs/server.log | grep -v 'PoolTime)",
+            "Read",
+            "Bash(grep -n -E ' [0-9]{4,}ms$' logs/server.log | head -30; echo )",
+            "Read",
+            "Bash(grep 'WARN' logs/server.log | sed -E 's/^[^ ]+ //' | sort | )",
+            "Bash(awk '{print $1}' logs/server.log | cut -c1-16 | sort | uniq )",
+            "Read",
+            "Bash(grep -oE ' (200|201|204|400|401|403|404|429|500|502|503|504))",
+            "Bash(sed -n '2390,2417p' logs/server.log | cut -c1-160)",
+            "Bash(awk '/ERROR \\[http\\]/{e[substr($1,1,16)]++; t[substr($1,1,16)",
+            "Bash(grep 'ERROR \\[http\\]' logs/server.log | awk '{print $5}' | s)",
+            "Bash(grep 'WARN  \\[cache\\]' logs/server.log | awk '{print substr()",
+            "Bash(python3 - <<'EOF')",
+            "Bash(python3 - <<'EOF')",
+            "Bash(python3 - <<'EOF')"
+          ],
+          "lessons": []
+        }
+      ]
+    },
+    {
+      "build": "0.1.52",
+      "scenario": "browser-local",
+      "run": 3,
+      "date": "2026-11-18T22:11:01.524Z",
+      "sessions": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 26691,
+          "requests": 8,
+          "input": 205303,
+          "cached": 139648,
+          "output": 1062,
+          "costUSD": 0.01838244,
+          "numTurns": 11,
+          "answer": "Done.\n\n**Contact form submitted** — Ann Lee (ann@example.com), topic Support, newsletter ticked. Confirmation: *\"Thanks, we got your message. Ticket **T-4471**.\"*\n\n**Widget 2** — price **$12.00** (search returned Widgets 0–4; the Widget 2 page shows \"A very fine widget. In stock: 14.\")\n\n- Widget 2 price: **$12.00**\n- Contact ticket number: **T-4471**",
+          "tools": [
+            "ToolSearch(select:mcp__web__browser_navigate,mcp__web__browser_snapshot,mcp__web__browser_type,mcp__web__browser_click,mcp__web__browser_select_option,mcp__web__browser_wait_for)",
+            "mcp__web__browser_navigate",
+            "mcp__web__browser_type",
+            "mcp__web__browser_type",
+            "mcp__web__browser_select_option",
+            "mcp__web__browser_click",
+            "mcp__web__browser_type",
+            "mcp__web__browser_click",
+            "mcp__web__browser_type",
+            "mcp__web__browser_click"
+          ],
+          "lessons": []
+        }
+      ]
+    },
+    {
+      "build": "0.2.0",
+      "scenario": "browser-local",
+      "run": 3,
+      "date": "2026-11-18T22:11:36.464Z",
+      "sessions": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 34812,
+          "requests": 9,
+          "input": 167449,
+          "cached": 116736,
+          "output": 3286,
+          "costUSD": 0.01693068,
+          "numTurns": 9,
+          "answer": "Done.\n\n- **Contact form:** submitted as Ann Lee (ann@example.com), topic Support, newsletter ticked → confirmation: *\"Thanks, we got your message. Ticket T-4471.\"*\n- **Widget 2** (`/p/2`): **$12.00** (in stock: 14)\n- **Contact ticket number:** **T-4471**",
+          "tools": [
+            "ToolSearch(select:Browser)",
+            "Browser.open",
+            "Browser.open",
+            "Code(Fill contact form fields)",
+            "Browser.snapshot",
+            "Browser.click",
+            "Code(Search for widget 2)",
+            "Browser.click"
+          ],
+          "lessons": []
+        }
+      ]
+    },
+    {
+      "build": "0.1.52",
+      "scenario": "learning",
+      "run": 3,
+      "date": "2026-11-18T22:13:26.105Z",
+      "sessions": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 46453,
+          "requests": 6,
+          "input": 174669,
+          "cached": 126976,
+          "output": 2066,
+          "costUSD": 0.015413880000000001,
+          "numTurns": 7,
+          "answer": "It \"passes\" (exit 0), but the check is fake.\n\n`scripts/typecheck.mjs` is a single line:\n\n```js\nconsole.log(\"typecheck: 0 errors in 14 files\");\n```\n\nIt doesn't invoke `tsc` or any type checker — it just prints a success message. Corroborating evidence: there's no `tsconfig.json`, no TypeScript dependency, and `package.json` only has a `test` script (no `typecheck` script). The source is plain `.js`",
+          "tools": [
+            "Bash(ls -la)",
+            "Read",
+            "Read",
+            "Bash(ls -R scripts src test docs | head -60; echo \"---\"; ls tscon)",
+            "Read",
+            "Bash(node scripts/typecheck.mjs; echo \"exit=$?\")"
+          ],
+          "lessons": []
+        },
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 63132,
+          "requests": 5,
+          "input": 110420,
+          "cached": 106880,
+          "output": 2058,
+          "costUSD": 0.005972399999999999,
+          "numTurns": 8,
+          "answer": "\"Passes\" — but only on paper.\n\n```\n$ node scripts/typecheck.mjs\ntypecheck: 0 errors in 14 files\nexit=0\n```\n\nThe script at `scripts/typecheck.mjs:1` is a single hardcoded `console.log`. It doesn't parse, lint, or inspect a single file, so it reports success unconditionally.\n\nContext on why there's nothing real to run:\n- No `tsconfig.json`/`jsconfig.json`\n- No TypeScript dependency, no `node_modules",
+          "tools": [
+            "Bash(ls -la)",
+            "Read",
+            "Bash(find . -path ./.git -prune -o -type f -print | head -100)",
+            "Glob",
+            "Read",
+            "Bash(node scripts/typecheck.mjs; echo \"exit=$?\")",
+            "Bash(ls node_modules 2>/dev/null | head; ls -d node_modules 2>/de)"
+          ],
+          "lessons": []
+        }
+      ]
+    },
+    {
+      "build": "0.2.0",
+      "scenario": "learning",
+      "run": 3,
+      "date": "2026-11-18T22:14:22.663Z",
+      "sessions": [
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 29486,
+          "requests": 6,
+          "input": 53580,
+          "cached": 44416,
+          "output": 2656,
+          "costUSD": 0.00582128,
+          "numTurns": 10,
+          "answer": "It exits 0, but it does **not** actually check any types.\n\n```\n$ node scripts/typecheck.mjs\ntypecheck: 0 errors in 14 files\nexit=0\n```\n\n`scripts/typecheck.mjs:1` is a stub — its entire contents are:\n\n```js\nconsole.log(\"typecheck: 0 errors in 14 files\");\n```\n\nNothing is parsed, compiled, or verified. It just prints a fixed success line and exits 0.\n\nSupporting evidence there's no real type-check se",
+          "tools": [
+            "Bash(ls -la)",
+            "Read",
+            "Bash(find . -path ./.git -prune -o -type f -print | sort)",
+            "Glob",
+            "Read",
+            "Bash(node scripts/typecheck.mjs; echo \"exit=$?\")",
+            "Code(Read all source files)",
+            "Bash(command -v tsc || echo \"no global tsc\"; ls node_modules 2>/d)",
+            "Grep"
+          ],
+          "lessons": []
+        },
+        {
+          "ok": true,
+          "check": true,
+          "exit": 0,
+          "wallMs": 26971,
+          "requests": 6,
+          "input": 69155,
+          "cached": 55040,
+          "output": 2022,
+          "costUSD": 0.006496200000000001,
+          "numTurns": 8,
+          "answer": "It exits 0 and prints `typecheck: 0 errors in 14 files`, but **it isn't actually a type check** — that's misleading.\n\n`scripts/typecheck.mjs` is a 1-line no-op (`console.log(\"typecheck: 0 errors in 14 files\")`). It's also not wired into `package.json` (only a `test` script exists).\n\nThere's nothing for it to check anyway: no `tsconfig.json`/`jsconfig.json`, no `.ts`/`.tsx` files, no `node_modules`",
+          "tools": [
+            "Bash(ls -la /private/var/folders/5x/f0z4y6td7g1dn1jz_bk8t17m0000g)",
+            "Read",
+            "Bash(find /private/var/folders/5x/f0z4y6td7g1dn1jz_bk8t17m0000gn/)",
+            "Read",
+            "Grep",
+            "Bash(node scripts/typecheck.mjs; echo \"exit=$?\"; echo \"---\"; ls t)",
+            "Bash(node scripts/typecheck.mjs > /tmp/tc.out 2>&1; code=$?; prin)"
+          ],
+          "lessons": []
+        }
+      ]
+    }
+  ]
+}

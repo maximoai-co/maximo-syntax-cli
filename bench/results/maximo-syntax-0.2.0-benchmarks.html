@@ -1,0 +1,211 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Maximo Syntax CLI 0.2.0 benchmarks</title>
+<style>
+:root{--bg:#0b1020;--panel:#10172b;--line:#1e2846;--t1:#eef1f8;--t2:#aab2c6;--t3:#717b95;--old:#d95926;--neu:#3987e5;--good:#4cc38a;--bad:#e5735a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1600px;background:var(--bg);color:var(--t1);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{position:relative;padding:56px 64px 48px;background:radial-gradient(1200px 520px at 18% -8%,rgba(57,135,229,.20),transparent 62%),radial-gradient(900px 420px at 100% 0%,rgba(217,89,38,.10),transparent 60%)}
+header{display:flex;align-items:center;justify-content:space-between}
+header .logo svg{height:30px;width:auto;display:block}
+header .meta{color:var(--t3);font-size:15px;letter-spacing:.02em}
+h1{font-size:58px;font-weight:700;letter-spacing:-.025em;margin-top:44px;line-height:1.05}
+h1 span{color:var(--neu)}
+.lede{font-size:21px;color:var(--t2);margin-top:14px;max-width:1340px;line-height:1.45}
+.legend{display:flex;gap:22px;margin-top:22px;font-size:15px;color:var(--t2)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:16px;margin-top:34px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px 22px 20px}
+.big{font-size:48px;font-weight:700;letter-spacing:-.03em;color:var(--t1)}
+.ttitle{font-size:17px;font-weight:600;margin-top:4px}
+.tline{font-size:14px;color:var(--t3);margin-top:6px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px 28px 22px}
+.panel.wide{grid-column:1/-1;margin-top:18px}
+h2{font-size:20px;font-weight:650;letter-spacing:-.01em;margin-bottom:18px}
+.h2sub{font-size:14px;font-weight:400;color:var(--t3);margin-left:10px}
+.prow{display:grid;grid-template-columns:250px 1fr 92px;align-items:center;gap:18px;padding:9px 0;border-top:1px solid rgba(30,40,70,.6)}
+.prow:first-of-type{border-top:0}
+.srow{display:grid;grid-template-columns:250px 1fr;align-items:center;gap:18px;padding:9px 0}
+.pname{font-size:16px;font-weight:600}
+.psub{font-size:13px;color:var(--t3);margin-top:2px}
+.pbars{display:flex;flex-direction:column;gap:4px}
+.bar{position:relative;height:14px;display:flex;align-items:center}
+.bar.single{height:18px}
+.bar span{display:block;height:100%;border-radius:0 4px 4px 0}
+.bar em{font-style:normal;font-size:13px;color:var(--t2);margin-left:10px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pdelta{font-size:19px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;color:var(--t2)}
+.pdelta small{display:block;font-size:12px;font-weight:400;color:var(--t3)}
+.good{color:var(--good)!important}.bad{color:var(--bad)!important}
+.note{font-size:13px;color:var(--t3);margin-top:12px;line-height:1.5}
+table.live{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+table.live th{font-size:13px;font-weight:500;color:var(--t3);text-align:left;padding:0 10px 10px}
+table.live td{padding:12px 10px;border-top:1px solid rgba(30,40,70,.7);color:var(--t2)}
+td.lname{color:var(--t1);font-weight:600;font-size:16px}
+td.lname small{display:block;font-weight:400;font-size:13px;color:var(--t3);margin-top:2px}
+td .o{color:var(--old)}td .n{color:var(--neu);font-weight:600}td .arrow{color:var(--t3);margin:0 6px}td b{margin-left:10px;font-size:14px}
+footer{margin-top:26px;font-size:12.5px;line-height:1.6;color:var(--t3)}
+footer b{color:var(--t2);font-weight:600}
+</style></head><body><div class="wrap">
+<header><div class="logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 501.6 100" role="img"><title>Maximo AI</title><defs></defs><g transform="translate(-72.01 -75.1) scale(0.269179)"><g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="44" d="M289.5 628L289.5 372C289.5 330 322 301 368 301C410 301 440 330 462 365C478 390 495 403 512 403C529 403 546 390 562 365C584 330 614 301 656 301C702 301 734.5 330 734.5 372L734.5 628"/><path stroke-width="33" d="M344 632L344 440C344 418 362 401 384 401C402 401 414 410 424 424L490 550C496 561.5 503 572 512 572C521 572 528 561.5 534 550L600 424C610 410 622 401 640 401C662 401 680 418 680 440L680 632"/><path stroke-width="35" d="M384 462L460 601C470 620 488 633 512 633C536 633 554 620 564 601L640 462"/></g></g><g transform="translate(167.63 75)"><g transform="translate(-4.93 0)"><path fill="#FFFFFF" d="M4.93 0L4.93 -50L21 -50L30.71 -5.79L31.93 -5.79L41.71 -50L57.71 -50L57.71 0L49.43 0L49.43 -43.79L48.21 -43.79L38.5 0L24.21 0L14.5 -43.79L13.29 -43.79L13.29 0ZM77.99 1Q74.27 1 71.27 -0.32Q68.27 -1.64 66.52 -4.14Q64.77 -6.64 64.77 -10.29Q64.77 -13.86 66.52 -16.29Q68.27 -18.71 71.34 -19.96Q74.41 -21.21 78.34 -21.21L88.56 -21.21L88.56 -23.36Q88.56 -26.14 86.84 -27.89Q85.13 -29.64 81.49 -29.64Q77.91 -29.64 76.09 -27.96Q74.27 -26.29 73.7 -23.64L66.13 -26.14Q66.99 -28.93 68.88 -31.21Q70.77 -33.5 73.91 -34.89Q77.06 -36.29 81.63 -36.29Q88.56 -36.29 92.52 -32.82Q96.49 -29.36 96.49 -22.79L96.49 -8.93Q96.49 -6.79 98.49 -6.79L101.49 -6.79L101.49 0L95.7 0Q93.13 0 91.49 -1.29Q89.84 -2.57 89.84 -4.79L89.84 -4.93L88.63 -4.93Q88.2 -3.93 87.13 -2.5Q86.06 -1.07 83.88 -0.04Q81.7 1 77.99 1ZM79.34 -5.71Q83.41 -5.71 85.99 -8.04Q88.56 -10.36 88.56 -14.29L88.56 -15L78.84 -15Q76.2 -15 74.56 -13.86Q72.91 -12.71 72.91 -10.5Q72.91 -8.36 74.63 -7.04Q76.34 -5.71 79.34 -5.71ZM104.36 0L117.51 -17.79L104.58 -35.29L114.15 -35.29L122.79 -23.07L124.01 -23.07L132.65 -35.29L142.15 -35.29L129.22 -17.79L142.36 0L132.72 0L124.01 -12.43L122.79 -12.43L114.08 0ZM148.89 0L148.89 -35.29L157.1 -35.29L157.1 0ZM152.96 -39.79Q150.75 -39.79 149.14 -41.25Q147.53 -42.71 147.53 -45.14Q147.53 -47.57 149.14 -49.04Q150.75 -50.5 152.96 -50.5Q155.32 -50.5 156.85 -49.04Q158.39 -47.57 158.39 -45.14Q158.39 -42.71 156.85 -41.25Q155.32 -39.79 152.96 -39.79ZM166.66 0L166.66 -35.29L174.73 -35.29L174.73 -31.36L175.94 -31.36Q176.87 -33.14 179.05 -34.54Q181.23 -35.93 184.87 -35.93Q188.73 -35.93 191.09 -34.36Q193.44 -32.79 194.66 -30.36L195.8 -30.36Q197.01 -32.79 199.3 -34.36Q201.59 -35.93 205.8 -35.93Q209.09 -35.93 211.76 -34.5Q214.44 -33.07 216.05 -30.29Q217.66 -27.5 217.66 -23.36L217.66 0L209.44 0L209.44 -22.79Q209.44 -25.86 207.8 -27.46Q206.16 -29.07 203.23 -29.07Q200.01 -29.07 198.12 -26.96Q196.23 -24.86 196.23 -20.93L196.23 0L188.09 0L188.09 -22.79Q188.09 -25.86 186.44 -27.46Q184.8 -29.07 181.87 -29.07Q178.59 -29.07 176.73 -26.96Q174.87 -24.86 174.87 -20.93L174.87 0ZM243.61 1Q238.33 1 234.15 -1.18Q229.97 -3.36 227.58 -7.39Q225.19 -11.43 225.19 -17.07L225.19 -18.21Q225.19 -23.86 227.58 -27.93Q229.97 -32 234.15 -34.14Q238.33 -36.29 243.61 -36.29Q248.9 -36.29 253.04 -34.14Q257.19 -32 259.58 -27.93Q261.97 -23.86 261.97 -18.21L261.97 -17.07Q261.97 -11.43 259.58 -7.39Q257.19 -3.36 253.04 -1.18Q248.9 1 243.61 1ZM243.61 -6.29Q248.11 -6.29 250.97 -9.18Q253.83 -12.07 253.83 -17.29L253.83 -18Q253.83 -23.21 250.97 -26.11Q248.11 -29 243.61 -29Q239.11 -29 236.26 -26.11Q233.4 -23.21 233.4 -18L233.4 -17.29Q233.4 -12.07 236.26 -9.18Q239.11 -6.29 243.61 -6.29ZM282.41 0L296.12 -50L311.05 -50L324.76 0L315.91 0L312.91 -11.43L294.26 -11.43L291.26 0ZM296.26 -19.29L310.91 -19.29L304.19 -44.64L302.98 -44.64ZM330.26 0L330.26 -50L338.9 -50L338.9 0Z"/></g></g></svg></div><div class="meta">Harness benchmark · 18–19 November 2026</div></header>
+<h1>Maximo Syntax CLI <span>0.2.0</span></h1>
+<p class="lede">Same tasks, two harnesses: a scripted model for exact token counts, then Maximo Atlas 1.5 making its own decisions. 0.2.0 adds Code Mode, a built-in browser, lessons that carry over between sessions and cache-aware context pruning, in a prompt about half the size, with tool calls that no longer fail on unused options and Atlas thinking at low effort unless you ask for more.</p>
+<div class="legend"><span><i style="background:var(--old)"></i>0.1.52</span><span><i style="background:var(--neu)"></i>0.2.0</span><span>48/48 scripted runs and 24/24 live runs passed</span></div>
+<div class="tiles">
+  <div class="tile"><div class="big">-38%</div><div class="ttitle">Input tokens</div><div class="tline">8 tasks · 1.30M → 808K</div></div>
+  <div class="tile"><div class="big">-38%</div><div class="ttitle">Cost at Atlas 1.5 prices</div><div class="tline">8 tasks · $0.073 → $0.045</div></div>
+  <div class="tile"><div class="big">-81%</div><div class="ttitle">Browser page tokens</div><div class="tline">Chrome task · 14K → 2.6K</div></div>
+  <div class="tile"><div class="big">-47%</div><div class="ttitle">Fixed prompt</div><div class="tline">per request · 14K → 7.5K</div></div>
+  <div class="tile"><div class="big">-56%</div><div class="ttitle">Live cost on Atlas 1.5</div><div class="tline">12 runs · $0.50 → $0.22</div></div>
+  <div class="tile"><div class="big">-32%</div><div class="ttitle">Live wall time</div><div class="tline">12 runs · 850s → 576s</div></div>
+</div>
+<div class="grid">
+  <section class="panel" style="grid-column:1/-1">
+    <h2>Input tokens per task <span class="h2sub">each row scaled to its 0.1.52 total · the model re-reads its whole context every request</span></h2>
+    <div class="prow">
+    <div class="plabel"><div class="pname">Fixed prompt</div><div class="psub">"say hi"</div></div>
+    <div class="pbars">
+      <div class="bar"><span style="width:100%;background:#d95926"></span><em>14K</em></div>
+      <div class="bar"><span style="width:53.27776207968352%;background:#3987e5"></span><em>7.5K</em></div>
+    </div>
+    <div class="pdelta good">-47%</div>
+  </div><div class="prow">
+    <div class="plabel"><div class="pname">Multi-file refactor</div><div class="psub">rename across 7 files + tests</div></div>
+    <div class="pbars">
+      <div class="bar"><span style="width:100%;background:#d95926"></span><em>77K</em></div>
+      <div class="bar"><span style="width:19.996887038406165%;background:#3987e5"></span><em>15K</em></div>
+    </div>
+    <div class="pdelta good">-80%</div>
+  </div><div class="prow">
+    <div class="plabel"><div class="pname">Log triage</div><div class="psub">root cause in a 4,000-line log</div></div>
+    <div class="pbars">
+      <div class="bar"><span style="width:100%;background:#d95926"></span><em>46K</em></div>
+      <div class="bar"><span style="width:34.16356062267047%;background:#3987e5"></span><em>16K</em></div>
+    </div>
+    <div class="pdelta good">-66%</div>
+  </div><div class="prow">
+    <div class="plabel"><div class="pname">Kydanet Agent turn</div><div class="psub">78 MCP tools attached</div></div>
+    <div class="pbars">
+      <div class="bar"><span style="width:100%;background:#d95926"></span><em>46K</em></div>
+      <div class="bar"><span style="width:56.613270308123255%;background:#3987e5"></span><em>26K</em></div>
+    </div>
+    <div class="pdelta good">-43%</div>
+  </div><div class="prow">
+    <div class="plabel"><div class="pname">Kydanet browser tools</div><div class="psub">9 actions, 4 snapshots</div></div>
+    <div class="pbars">
+      <div class="bar"><span style="width:100%;background:#d95926"></span><em>217K</em></div>
+      <div class="bar"><span style="width:55.69126448520313%;background:#3987e5"></span><em>121K</em></div>
+    </div>
+    <div class="pdelta good">-44%</div>
+  </div><div class="prow">
+    <div class="plabel"><div class="pname">Real Chrome task</div><div class="psub">form, search, product page</div></div>
+    <div class="pbars">
+      <div class="bar"><span style="width:100%;background:#d95926"></span><em>159K</em></div>
+      <div class="bar"><span style="width:34.90137812501967%;background:#3987e5"></span><em>55K</em></div>
+    </div>
+    <div class="pdelta good">-65%</div>
+  </div><div class="prow">
+    <div class="plabel"><div class="pname">Second session</div><div class="psub">same task again, lessons on</div></div>
+    <div class="pbars">
+      <div class="bar"><span style="width:100%;background:#d95926"></span><em>57K</em></div>
+      <div class="bar"><span style="width:26.753664765769862%;background:#3987e5"></span><em>15K</em></div>
+    </div>
+    <div class="pdelta good">-73%</div>
+  </div><div class="prow">
+    <div class="plabel"><div class="pname">Long session</div><div class="psub">20 requests, 12 docs, tests</div></div>
+    <div class="pbars">
+      <div class="bar"><span style="width:100%;background:#d95926"></span><em>684K</em></div>
+      <div class="bar"><span style="width:80.72128501372914%;background:#3987e5"></span><em>552K</em></div>
+    </div>
+    <div class="pdelta good">-19%</div>
+  </div>
+  </section>
+  <section class="panel">
+    <h2>Speed: round trips per task <span class="h2sub">each one is a full model call</span></h2>
+    <div class="prow">
+    <div class="plabel"><div class="pname">Multi-file refactor</div><div class="psub">rename across 7 files + tests</div></div>
+    <div class="pbars">
+      <div class="bar"><span style="width:100%;background:#d95926"></span><em>5</em></div>
+      <div class="bar"><span style="width:40%;background:#3987e5"></span><em>2</em></div>
+    </div>
+    <div class="pdelta good">-60%</div>
+  </div><div class="prow">
+    <div class="plabel"><div class="pname">Log triage</div><div class="psub">root cause in a 4,000-line log</div></div>
+    <div class="pbars">
+      <div class="bar"><span style="width:60%;background:#d95926"></span><em>3</em></div>
+      <div class="bar"><span style="width:40%;background:#3987e5"></span><em>2</em></div>
+    </div>
+    <div class="pdelta good">-33%</div>
+  </div><div class="prow">
+    <div class="plabel"><div class="pname">Second session</div><div class="psub">same task again, lessons on</div></div>
+    <div class="pbars">
+      <div class="bar"><span style="width:80%;background:#d95926"></span><em>4</em></div>
+      <div class="bar"><span style="width:40%;background:#3987e5"></span><em>2</em></div>
+    </div>
+    <div class="pdelta good">-50%</div>
+  </div>
+    <p class="note">Code Mode runs a chain of reads, edits and commands in one call. Lessons skip the failed first try in the next session. Single-tool tasks keep their count.</p>
+  </section>
+  <section class="panel">
+    <h2>Browser use <span class="h2sub">diffs after each action, not whole pages</span></h2>
+    <div class="prow">
+    <div class="plabel"><div class="pname">Page tokens read</div><div class="psub">real Chrome, 7 steps</div></div>
+    <div class="pbars">
+      <div class="bar"><span style="width:46.37%;background:#d95926"></span><em>14K</em></div>
+      <div class="bar"><span style="width:8.786666666666667%;background:#3987e5"></span><em>2.6K</em></div>
+    </div>
+    <div class="pdelta good">-81%</div>
+  </div><div class="prow">
+    <div class="plabel"><div class="pname">Peak context</div><div class="psub">real Chrome, 7 steps</div></div>
+    <div class="pbars">
+      <div class="bar"><span style="width:96.88333333333333%;background:#d95926"></span><em>29K</em></div>
+      <div class="bar"><span style="width:34.95333333333333%;background:#3987e5"></span><em>10K</em></div>
+    </div>
+    <div class="pdelta good">-64%</div>
+  </div><div class="prow">
+    <div class="plabel"><div class="pname">Peak context</div><div class="psub">Kydanet browser tools</div></div>
+    <div class="pbars">
+      <div class="bar"><span style="width:86.42%;background:#d95926"></span><em>26K</em></div>
+      <div class="bar"><span style="width:40.67%;background:#3987e5"></span><em>12K</em></div>
+    </div>
+    <div class="pdelta good">-53%</div>
+  </div>
+    <p class="note">Real Chrome task: 0.1.52 drives a Playwright-style MCP browser that returns the whole page after every action. 0.2.0 uses its built-in Browser on the same pages.</p>
+  </section>
+</div>
+<section class="panel wide">
+    <h2>Live on Maximo Atlas 1.5 <span class="h2sub">real model, real decisions · median of runs · 24/24 task runs passed · $0.71 at list price</span></h2>
+    <table class="live"><thead><tr><th></th><th>passed (0.1.52 · 0.2.0)</th><th>requests</th><th>input tokens</th><th>cost</th><th>wall time</th></tr></thead><tbody><tr><td class="lname">Multi-file refactor<small>rename across 7 files + tests</small></td>
+        <td>3/3 · 3/3</td>
+        <td><span class="o">6</span><span class="arrow">→</span><span class="n">8</span><b class="bad">+33%</b></td>
+        <td><span class="o">221K</span><span class="arrow">→</span><span class="n">150K</span><b class="good">-32%</b></td>
+        <td><span class="o">$0.029</span><span class="arrow">→</span><span class="n">$0.012</span><b class="good">-57%</b></td>
+        <td><span class="o">49s</span><span class="arrow">→</span><span class="n">44s</span><b class="good">-10%</b></td></tr><tr><td class="lname">Log triage<small>root cause in a 4,000-line log</small></td>
+        <td>3/3 · 3/3</td>
+        <td><span class="o">18</span><span class="arrow">→</span><span class="n">9</span><b class="good">-50%</b></td>
+        <td><span class="o">965K</span><span class="arrow">→</span><span class="n">278K</span><b class="good">-71%</b></td>
+        <td><span class="o">$0.065</span><span class="arrow">→</span><span class="n">$0.023</span><b class="good">-65%</b></td>
+        <td><span class="o">130s</span><span class="arrow">→</span><span class="n">46s</span><b class="good">-65%</b></td></tr><tr><td class="lname">Real Chrome task<small>form, search, product page</small></td>
+        <td>3/3 · 3/3</td>
+        <td><span class="o">7</span><span class="arrow">→</span><span class="n">6</span><b class="good">-14%</b></td>
+        <td><span class="o">335K</span><span class="arrow">→</span><span class="n">122K</span><b class="good">-63%</b></td>
+        <td><span class="o">$0.040</span><span class="arrow">→</span><span class="n">$0.009</span><b class="good">-77%</b></td>
+        <td><span class="o">42s</span><span class="arrow">→</span><span class="n">32s</span><b class="good">-23%</b></td></tr><tr><td class="lname">Type check, second session<small>no failure, so no lesson saved</small></td>
+        <td>3/3 · 3/3</td>
+        <td><span class="o">5</span><span class="arrow">→</span><span class="n">5</span><b class="">same</b></td>
+        <td><span class="o">164K</span><span class="arrow">→</span><span class="n">91K</span><b class="good">-45%</b></td>
+        <td><span class="o">$0.009</span><span class="arrow">→</span><span class="n">$0.005</span><b class="good">-48%</b></td>
+        <td><span class="o">32s</span><span class="arrow">→</span><span class="n">27s</span><b class="good">-15%</b></td></tr></tbody></table>
+    <p class="note">0.2.0 cost less on every task. It made more requests on the refactor. Live runs vary from run to run; each figure is the median.</p>
+  </section>
+<section class="panel wide">
+    <h2>Fixed prompt per request, measured <span class="h2sub">"say hi", same project, same tokenizer</span></h2>
+    <div class="srow"><div class="plabel"><div class="pname">Claude Code</div><div class="psub">2.1.224</div></div>
+    <div class="bar single"><span style="width:100%;background:#4b5571"></span><em>19K tokens</em></div></div><div class="srow"><div class="plabel"><div class="pname">Syntax 0.1.52</div><div class="psub">this benchmark</div></div>
+    <div class="bar single"><span style="width:75.16593214039187%;background:#d95926"></span><em>14K tokens</em></div></div><div class="srow"><div class="plabel"><div class="pname">Grok Build</div><div class="psub">v1.0.30</div></div>
+    <div class="bar single"><span style="width:63.63298465459566%;background:#4b5571"></span><em>12K tokens</em></div></div><div class="srow"><div class="plabel"><div class="pname">Syntax 0.2.0</div><div class="psub">this benchmark</div></div>
+    <div class="bar single"><span style="width:40.04672649073434%;background:#3987e5"></span><em>7.5K tokens</em></div></div>
+    <p class="note">What each harness sends before it does any work. It is paid again on every request.</p>
+  </section>
+<footer>
+<b>Method.</b> Mock-model benchmark (bench/ in the repo): both versions run the same eight tasks against a recording model whose scripted decisions use the tools each version offers. Tokens are counted with the o200k tokenizer. Cost uses Atlas 1.5 list prices ($0.20 input, $0.03 cached, $1.00 output per million) with a 64-token prefix cache. 3 runs each; token counts agree within 0.1% across runs. Live: maximo-atlas-1.5, 3 rounds of the same 4 tasks per version, interleaved in one window so both meet the same server load, through a spend-capped proxy that sends one request at a time; token counts match the Maximo usage log within about 1%, cost is at list price; 0.1.52 asks for medium effort, which Maximo serves as high, and 0.2.0 uses its low default; Maximo serves Atlas from upstreams that count tokens differently (about 1.05× to 2.1× o200k), so live token counts run higher than mock ones. Fixed prompt of other harnesses: the largest request of a "say hi" turn, isolated home folder; Claude Code 2.1.224, Grok Build 1.0.30. Codex CLI was not installed, so it was not measured.
+</footer>
+</div><script>const h=()=>document.body.setAttribute("data-h",Math.ceil(document.querySelector(".wrap").getBoundingClientRect().height));h();addEventListener("load",h)</script></body></html>

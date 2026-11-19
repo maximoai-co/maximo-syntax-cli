@@ -1,0 +1,32 @@
+=== re-run 2026-11-18T21:36:50Z: 0.1.52 vs 0.2.0 (lean prompt, effort medium, stable header)
+0.1.52 refactor run 1: ok 9 req 370356 in (315904 cached) 10816 out $0.0312 89877 ms
+0.2.0 refactor run 1: ok 8 req 144412 in (119808 cached) 4904 out $0.0134 68032 ms
+0.1.52 log-triage run 1: ok 14 req 731543 in (547584 cached) 20198 out $0.0734 158478 ms
+0.2.0 log-triage run 1: ok 11 req 408302 in (269824 cached) 12176 out $0.0480 114767 ms
+0.1.52 browser-local run 1: ok 9 req 431318 in (243968 cached) 1918 out $0.0467 72180 ms
+0.2.0 browser-local run 1: ok 7 req 228470 in (181504 cached) 2188 out $0.0170 60191 ms
+0.1.52 learning run 1 session 1: ok 6 req 194018 in (157696 cached) 3146 out $0.0151 46677 ms
+0.1.52 learning run 1 session 2: ok 6 req 196030 in (186624 cached) 3928 out $0.0114 47132 ms
+0.2.0 learning run 1 session 1: ok 5 req 83871 in (56320 cached) 3544 out $0.0107 47938 ms
+0.2.0 learning run 1 session 2: ok 6 req 100976 in (95488 cached) 3504 out $0.0075 51368 ms
+0.1.52 refactor run 2: ok 8 req 322192 in (264448 cached) 14232 out $0.0337 88759 ms
+0.2.0 refactor run 2: ok 6 req 107278 in (84992 cached) 3314 out $0.0103 49762 ms
+0.1.52 log-triage run 2: ok 9 req 483016 in (319488 cached) 17506 out $0.0598 123485 ms
+0.2.0 log-triage run 2: ok 8 req 201554 in (162560 cached) 7062 out $0.0197 70548 ms
+0.1.52 browser-local run 2: ok 7 req 334900 in (194304 cached) 1724 out $0.0357 51351 ms
+0.2.0 browser-local run 2: ok 9 req 204762 in (153088 cached) 6102 out $0.0210 79438 ms
+0.1.52 learning run 2 session 1: ok 7 req 229136 in (193792 cached) 5472 out $0.0184 41414 ms
+0.1.52 learning run 2 session 2: ok 4 req 130896 in (120576 cached) 2764 out $0.0084 30778 ms
+0.2.0 learning run 2 session 1: ok 8 req 137668 in (116224 cached) 4036 out $0.0118 55657 ms
+0.2.0 learning run 2 session 2: ok 6 req 108088 in (96000 cached) 3470 out $0.0088 34479 ms
+0.1.52 refactor run 3: ok 8 req 302950 in (241152 cached) 10814 out $0.0304 54326 ms
+0.2.0 refactor run 3: ok 10 req 172702 in (137728 cached) 6353 out $0.0218 215979 ms
+0.1.52 log-triage run 3: ok 7 req 159731 in (136576 cached) 4201 out $0.0129 162949 ms
+0.2.0 log-triage run 3: ok 13 req 207213 in (162560 cached) 9045 out $0.0229 205094 ms
+0.1.52 browser-local run 3: ok 8 req 205303 in (139648 cached) 1062 out $0.0184 26691 ms
+0.2.0 browser-local run 3: ok 9 req 167449 in (116736 cached) 3286 out $0.0169 34812 ms
+0.1.52 learning run 3 session 1: ok 6 req 174669 in (126976 cached) 2066 out $0.0154 46453 ms
+0.1.52 learning run 3 session 2: ok 5 req 110420 in (106880 cached) 2058 out $0.0060 63132 ms
+0.2.0 learning run 3 session 1: ok 6 req 53580 in (44416 cached) 2656 out $0.0058 29486 ms
+0.2.0 learning run 3 session 2: ok 6 req 69155 in (55040 cached) 2022 out $0.0065 26971 ms
+live suite done; guard total $1.5461

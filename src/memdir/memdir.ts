@@ -268,6 +268,55 @@ export function buildMemoryLines(
 }
 
 /**
+ * Maximo Syntax 0.2.0: the same memory rules in ~a third of the tokens. Every
+ * request carries this section, so the long, example-heavy version cost
+ * ~2.7K tokens per turn. Set MAXIMO_SYNTAX_LEAN_PROMPT=0 for the original.
+ */
+export { isLeanPromptEnabled } from "../utils/leanPrompt.js";
+import { isLeanPromptEnabled } from "../utils/leanPrompt.js";
+
+export function buildLeanMemoryLines(
+  displayName: string,
+  memoryDir: string,
+  extraGuidelines?: string[],
+  skipIndex = false
+): string[] {
+  return [
+    `# ${displayName}`,
+    "",
+    `You have a persistent, file-based memory at \`${memoryDir}\`. ${DIR_EXISTS_GUIDANCE} Build it up over time so future conversations know who the user is, how they like to work, what to avoid or repeat, and the context behind their work. If the user asks you to remember something, save it now; if they ask you to forget something, remove it.`,
+    "",
+    "## Types",
+    "- user: their role, goals, expertise and preferences, so you can tailor your help (nothing judgemental or unrelated to the work).",
+    '- feedback: corrections and confirmed approaches about how to work ("use bun, not npm"), with **Why:** and **How to apply:** lines.',
+    "- project: goals, decisions, deadlines, incidents and constraints the code doesn't show; write relative dates as absolute dates.",
+    "- reference: where things live outside the repo (dashboards, tickets, channels, docs).",
+    "",
+    "## Don't save",
+    `Code patterns, architecture, file paths or structure (read the code); git history (git log/blame); fix recipes (the fix is in the code); anything in MAXIMO.md; in-progress task state. This holds even when asked to save: ask what was surprising or non-obvious, and save that.`,
+    "",
+    "## How to save",
+    `${skipIndex ? "" : "1. "}Write each memory to its own file (e.g. \`user_role.md\`) with this frontmatter:`,
+    ...MEMORY_FRONTMATTER_EXAMPLE,
+    ...(skipIndex
+      ? []
+      : [
+          `2. Add a one-line pointer to \`${ENTRYPOINT_NAME}\`: \`- [Title](file.md) — hook\` (under ~150 chars, no frontmatter, never memory content). It is always loaded and cut after ${MAX_ENTRYPOINT_LINES} lines.`,
+        ]),
+    "Update or delete memories that prove wrong; check for an existing one before adding a duplicate; organise by topic, not date.",
+    "",
+    "## Using memory",
+    "- Look when it seems relevant or the user refers to earlier work; you MUST when asked to check, recall or remember.",
+    "- If told to ignore memory, act as if MEMORY.md were empty and don't mention it.",
+    "- Memories go stale. One naming a file, function or flag only says it existed when written: check the file exists or grep for it before recommending it, and prefer git log or the code for current state. If memory conflicts with what you see, trust what you see and fix the memory.",
+    "- Use plans and tasks, not memory, for the current conversation's work.",
+    "",
+    ...(extraGuidelines ?? []),
+    ...buildSearchingPastContextSection(memoryDir),
+  ];
+}
+
+/**
  * Build the typed-memory prompt with MEMORY.md content included.
  * Used by agent memory (which has no getMaximoMds() equivalent).
  */
@@ -483,7 +532,7 @@ export async function loadMemoryPrompt(): Promise<string | null> {
       memory_type:
         "auto" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     });
-    return buildMemoryLines(
+    return (isLeanPromptEnabled() ? buildLeanMemoryLines : buildMemoryLines)(
       "auto memory",
       autoDir,
       extraGuidelines,

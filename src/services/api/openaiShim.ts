@@ -20,6 +20,7 @@ import {
   APIConnectionError,
   APIError,
 } from "@anthropic-ai/sdk";
+import { atlasDefaultEffort } from "../../utils/atlasEffort.js";
 import {
   codexStreamToAnthropic,
   collectCodexCompletedResponse,
@@ -33,6 +34,37 @@ import {
   resolveCodexApiCredentials,
   resolveProviderRequest,
 } from "./providerConfig.js";
+import { createHash } from "crypto";
+import { getSessionId } from "../../bootstrap/state.js";
+
+/**
+ * Maximo Syntax 0.2.0: request settings that cut cost and time on Maximo and
+ * OpenAI models, which both accept them.
+ *
+ * - prompt_cache_key: one key per session (sub-agents in the process share
+ *   it), as Codex CLI and Grok Build send, so the provider can keep a
+ *   session's requests on the replica that already holds its prefix.
+ *   MAXIMO_SYNTAX_PROMPT_CACHE_KEY=0 turns it off.
+ * - reasoning_effort: Maximo Atlas defaults to "low" (utils/atlasEffort.ts);
+ *   an explicit effort (/effort, --effort, agent settings) always wins.
+ */
+// Only models known to accept the field: Maximo Atlas (tested live) and
+// OpenAI's own. Other Maximo models may sit on upstreams that reject unknown
+// fields, and the key showed no measurable gain to risk that on.
+function acceptsOpenAIExtras(model: string): boolean {
+  return /^(maximo-atlas|gpt-|o\d|codex)/i.test(model);
+}
+
+export function promptCacheKeyFor(model: string): string | undefined {
+  if (process.env.MAXIMO_SYNTAX_PROMPT_CACHE_KEY === "0" || !acceptsOpenAIExtras(model)) return undefined;
+  return `msc-${createHash("sha256").update(String(getSessionId())).digest("hex").slice(0, 24)}`;
+}
+
+// Used when no effort came through outputConfig (for example before the model
+// catalog is cached); see utils/atlasEffort.ts.
+export function defaultReasoningEffortFor(model: string): string | undefined {
+  return atlasDefaultEffort(model);
+}
 
 // ---------------------------------------------------------------------------
 // Types — minimal subset of Anthropic SDK types we need to produce
@@ -191,9 +223,20 @@ function convertToolResultContent(content: unknown): ConvertedToolResult {
 
   const textParts: string[] = [];
   const images: OpenAIContentPart[] = [];
+  const loadedTools: string[] = [];
 
   for (const block of content) {
     if (!block || typeof block !== "object") continue;
+
+    // ToolSearch answers with tool_reference blocks. Chat Completions has no
+    // such block, and dropping it left the model an empty tool message, so it
+    // never learned the tool was loaded. Say so in text; the full schema is
+    // added to `tools` on the next request.
+    const ref = block as { type?: string; tool_name?: unknown };
+    if (ref.type === "tool_reference" && typeof ref.tool_name === "string") {
+      loadedTools.push(ref.tool_name);
+      continue;
+    }
 
     const typedBlock = block as {
       type?: string;
@@ -227,6 +270,14 @@ function convertToolResultContent(content: unknown): ConvertedToolResult {
         image_url: { url: source.url },
       });
     }
+  }
+
+  if (loadedTools.length > 0) {
+    textParts.push(
+      `Loaded ${loadedTools.length === 1 ? "tool" : "tools"}: ${loadedTools.join(", ")}. ${
+        loadedTools.length === 1 ? "It is" : "They are"
+      } now callable with the full schema.`
+    );
   }
 
   if (images.length > 0 && textParts.length === 0) {
@@ -361,9 +412,19 @@ function convertMessages(
  * which causes 400 errors on OpenAI/Codex endpoints. This normalizes the
  * schema by ensuring `required` is a superset of `properties` keys.
  */
+// Listing every parameter as required makes a model fill the ones it does not
+// need: Atlas sent "null", "" or made-up enum values for a dozen unused Browser
+// options, the call failed validation and the turn was lost. Maximo models get
+// the real required list; MAXIMO_SYNTAX_ALL_REQUIRED=1 restores the old way.
+export function keepsOptionalParams(model: string): boolean {
+  return process.env.MAXIMO_SYNTAX_ALL_REQUIRED !== "1" && /^maximo-/i.test(model);
+}
+
 function normalizeSchemaForOpenAI(
-  schema: Record<string, unknown>
+  schema: Record<string, unknown>,
+  keepOptional = false
 ): Record<string, unknown> {
+  if (keepOptional) return schema;
   if (schema.type !== "object" || !schema.properties) return schema;
   const properties = schema.properties as Record<string, unknown>;
   const existingRequired = Array.isArray(schema.required)
@@ -379,7 +440,8 @@ function convertTools(
     name: string;
     description?: string;
     input_schema?: Record<string, unknown>;
-  }>
+  }>,
+  keepOptional = false
 ): OpenAITool[] {
   return tools
     .filter((t) => t.name !== "ToolSearchTool") // Not relevant for OpenAI
@@ -389,7 +451,8 @@ function convertTools(
         name: t.name,
         description: t.description ?? "",
         parameters: normalizeSchemaForOpenAI(
-          t.input_schema ?? { type: "object", properties: {} }
+          t.input_schema ?? { type: "object", properties: {} },
+          keepOptional
         ),
       },
     }));
@@ -966,7 +1029,12 @@ class OpenAIShimMessages {
         : undefined;
     if (typeof outputConfig?.effort === "string" && outputConfig.effort) {
       body.reasoning_effort = outputConfig.effort;
+    } else {
+      const effort = defaultReasoningEffortFor(request.resolvedModel);
+      if (effort) body.reasoning_effort = effort;
     }
+    const cacheKey = promptCacheKeyFor(request.resolvedModel);
+    if (cacheKey) body.prompt_cache_key = cacheKey;
 
     if (params.tools && params.tools.length > 0) {
       const converted = convertTools(
@@ -974,7 +1042,8 @@ class OpenAIShimMessages {
           name: string;
           description?: string;
           input_schema?: Record<string, unknown>;
-        }>
+        }>,
+        keepsOptionalParams(request.resolvedModel)
       );
       if (converted.length > 0) {
         body.tools = converted;

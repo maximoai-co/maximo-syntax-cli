@@ -16,6 +16,7 @@ import { logForDebugging } from '../../utils/debug.js'
 import { toError } from '../../utils/errors.js'
 import { truncate } from '../../utils/format.js'
 import { logError } from '../../utils/log.js'
+import { isLeanPromptEnabled } from '../../utils/leanPrompt.js'
 
 // Skill listing gets 1% of the context window (in characters)
 export const SKILL_BUDGET_CONTEXT_PERCENT = 0.01
@@ -171,6 +172,9 @@ export function formatCommandsWithinBudget(
 }
 
 export const getPrompt = memoize(async (_cwd: string): Promise<string> => {
+  if (isLeanPromptEnabled()) {
+    return `Run a skill (listed in system-reminder messages) in this conversation, e.g. skill: "pdf" or skill: "review-pr", args: "123". "/name" or "\$name" from the user means a skill. When a skill matches the request, call this first, before anything else about the task; never mention a skill without calling it. Not for built-in commands (/help, /clear) or shell variables like \$HOME. If a <${COMMAND_NAME_TAG}> tag is already in this turn, the skill is loaded: follow it, don't call it again.`
+  }
   return `Execute a skill within the main conversation
 
 When users ask you to perform tasks, check if any of the available skills match. Skills provide specialized capabilities and domain knowledge.

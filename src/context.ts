@@ -1,4 +1,5 @@
 import { feature } from "bun:bundle";
+import { isLeanPromptEnabled } from "./utils/leanPrompt.js";
 import memoize from "lodash-es/memoize.js";
 import {
   getAdditionalDirectoriesForMaximoMd,
@@ -121,9 +122,13 @@ export const getSystemContext = memoize(
     logForDiagnosticsNoPII("info", "system_context_started");
 
     // Skip git status in CCR (unnecessary overhead on resume) or when git instructions are disabled
+    // Lean prompt (0.2.0): git status moves to the user context, so the system
+    // prompt stays byte-identical across sessions and its cache (and the
+    // tools rendered after it) survives every file change.
     const gitStatus =
       isEnvTruthy(process.env.MAXIMO_SYNTAX_REMOTE) ||
-      !shouldIncludeGitInstructions()
+      !shouldIncludeGitInstructions() ||
+      isLeanPromptEnabled()
         ? null
         : await getGitStatus();
 
@@ -181,9 +186,17 @@ export const getUserContext = memoize(
       maximomd_disabled: Boolean(shouldDisableMaximoMd),
     });
 
+    const gitStatus =
+      isLeanPromptEnabled() &&
+      !isEnvTruthy(process.env.MAXIMO_SYNTAX_REMOTE) &&
+      shouldIncludeGitInstructions()
+        ? await getGitStatus()
+        : null;
+
     return {
       ...(claudeMd && { claudeMd }),
       currentDate: `Today's date is ${getLocalISODate()}.`,
+      ...(gitStatus && { gitStatus }),
     };
   }
 );
