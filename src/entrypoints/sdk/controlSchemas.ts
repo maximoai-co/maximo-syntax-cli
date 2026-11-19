@@ -154,6 +154,17 @@ export const SDKControlSetMaxThinkingTokensRequestSchema = lazySchema(() =>
     ),
 )
 
+export const SDKControlSetEffortRequestSchema = lazySchema(() =>
+  z
+    .object({
+      subtype: z.literal('set_effort'),
+      effort: z.string().nullable(),
+    })
+    .describe(
+      'Sets the reasoning effort (low, medium, high, xhigh or max) for the next turns; null goes back to the default.',
+    ),
+)
+
 export const SDKControlMcpStatusRequestSchema = lazySchema(() =>
   z
     .object({
@@ -557,6 +568,7 @@ export const SDKControlRequestInnerSchema = lazySchema(() =>
     SDKControlSetPermissionModeRequestSchema(),
     SDKControlSetModelRequestSchema(),
     SDKControlSetMaxThinkingTokensRequestSchema(),
+    SDKControlSetEffortRequestSchema(),
     SDKControlMcpStatusRequestSchema(),
     SDKControlGetContextUsageRequestSchema(),
     SDKHookCallbackRequestSchema(),

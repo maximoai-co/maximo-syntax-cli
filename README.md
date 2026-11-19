@@ -63,6 +63,13 @@ After installation, you can invoke the CLI using any of the following commands:
 
 All five commands are equivalent and natively supported.
 
+## What's new in 0.2.1
+
+- **Code Mode shows its steps**: each tool a script calls is now reported as it runs, the way a sub-agent's steps are (`--output-format stream-json` prints them with `parent_tool_use_id` set to the `Code` call). Apps that read the stream can show browser use, file edits and progress again, not one opaque `Code` call.
+- **MCP tools with a hyphen in their name** can be called as `tools.mcp__my_server__tool(...)` (an underscore for the hyphen); `tool('mcp__my-server__tool', ...)` still works.
+- **`browser.*` in Code Mode** uses your MCP server's `browser_<action>` tools when the built-in Browser tool is off.
+- **`set_effort`**: a stream-json control request that changes the reasoning effort for the next messages of a running session.
+
 ## What's new in 0.2.0
 
 - **Code Mode**: the `Code` tool lets the agent write a short script that calls its tools as functions (`read`, `edit`, `grep`, `` $`cmd` ``, `browser.*`, any MCP tool), so a ten-step chore is one round trip and only the result enters the context. Every call inside still goes through your permission rules and hooks.

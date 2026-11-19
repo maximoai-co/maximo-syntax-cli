@@ -11,9 +11,9 @@ Available (all async, so await them):
 - grep(pattern, {path, glob, type, ignoreCase, files, context, limit}) → files: true gives string[] of paths, otherwise matching lines as text
 - glob(pattern, {path}) → string[]
 - $\`cmd \${arg}\` → {stdout, stderr, exitCode, ok, text(), lines(), json()}. Interpolated values are shell-quoted. Throws on a non-zero exit unless you chain .nothrow(); also .timeout(ms) and .cwd(dir). Example: await $\`npm test\`.nothrow().text()
-- tools.<Name>(input) or tool(name, input) → any tool you have, including MCP tools (tools.mcp__server__tool({...})) and deferred ones, without loading their schema first. findTools(query) → [{name, description}]; describe(name) → its input schema. Returns the tool's text output (parsed when it is JSON).
+- tools.<Name>(input) or tool(name, input) → any tool you have, including MCP tools (tools.mcp__server__tool({...})) and deferred ones, without loading their schema first. After a dot, write any hyphen in a name as an underscore: tools.mcp__my_server__x for mcp__my-server__x, or tool('mcp__my-server__x', input). findTools(query) → [{name, description}]; describe(name) → its input schema. Returns the tool's text output (parsed when it is JSON).
 - agent(prompt, {type, model, description}) → a sub-agent's final report; Promise.all runs several in parallel
-- web.fetch(url, prompt), web.search(query); browser.<action>({...}) drives the Browser tool (open, snapshot, click, type, ...)
+- web.fetch(url, prompt), web.search(query); browser.<action>({...}) drives the browser: the Browser tool, or your one browser_<action> MCP tool when that is the browser you have (open, snapshot, click, type, ...)
 - learn(lesson, {scope}) records a lesson for future sessions; store(key, value) / load(key) keep JSON values between Code calls (globalThis persists too)
 - console.log / print for output; sleep(ms)
 

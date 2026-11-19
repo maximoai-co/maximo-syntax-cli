@@ -17,8 +17,9 @@ import type { ToolUseBlock } from '@anthropic-ai/sdk/resources/index.mjs'
 import { getSessionId } from '../../bootstrap/state.js'
 import { buildTool, findToolByName, type Tool, type ToolDef, type ToolUseContext } from '../../Tool.js'
 import type { CanUseToolFn } from '../../hooks/useCanUseTool.js'
-import type { AssistantMessage } from '../../types/message.js'
+import type { AssistantMessage, UserMessage } from '../../types/message.js'
 import { lazySchema } from '../../utils/lazySchema.js'
+import { createAssistantMessage, createUserMessage, normalizeMessages } from '../../utils/messages.js'
 import { expandPath } from '../../utils/path.js'
 import { zodToJsonSchema } from '../../utils/zodToJsonSchema.js'
 import { FILE_READ_TOOL_NAME } from '../FileReadTool/prompt.js'
@@ -59,6 +60,20 @@ export type Output = z.infer<OutputSchema>
 
 const MAX_VALUE_CHARS = 24_000
 const MAX_LOG_CHARS = 12_000
+/** What a script step's result keeps when it is reported as progress. The script still gets all of it. */
+const MAX_STEP_RESULT_CHARS = 4_000
+
+/**
+ * A script step reported upward, the way a sub-agent's steps are: headless
+ * stream-json prints it as an assistant tool_use, then a user tool_result,
+ * each with `parent_tool_use_id` set to this Code call. Without it a host that
+ * reads the stream (Kydanet's live browser view, file-change cards, step line)
+ * saw one opaque `Code` call however much the script did.
+ */
+type StepProgress = (progress: { toolUseID: string; data: { type: 'agent_progress'; message: unknown; prompt: string } }) => void
+
+/** How a tool name reads after `tools.` in JavaScript: a hyphen there would be a minus sign. */
+export const scriptToolName = (name: string) => name.replace(/[^A-Za-z0-9_$]/g, '_')
 
 function clip(text: string, max: number): string {
   if (text.length <= max) return text
@@ -87,15 +102,30 @@ type Nested = { text: string; data: unknown; isError: boolean }
 
 class ScriptHost {
   private seq = 0
+  private progressSeq = 0
   constructor(
     private ctx: ToolUseContext,
     private readonly canUseTool: CanUseToolFn,
     private readonly parent: AssistantMessage,
     private readonly parentId: string,
+    private readonly onProgress?: StepProgress,
   ) {}
 
+  private report(message: AssistantMessage | UserMessage) {
+    if (!this.onProgress) return
+    for (const m of normalizeMessages([message])) {
+      this.onProgress({ toolUseID: `${this.parentId}_p${++this.progressSeq}`, data: { type: 'agent_progress', message: m, prompt: '' } })
+    }
+  }
+
   private findTool(name: string): Tool {
-    const tool = findToolByName(this.ctx.options.tools, name)
+    const tools = this.ctx.options.tools
+    // `tools.mcp__my_server__x` stands for `mcp__my-server__x`, but only when that is the one tool it can mean.
+    const byScriptName = () => {
+      const matches = tools.filter(t => scriptToolName(t.name) === name)
+      return matches.length === 1 ? matches[0] : undefined
+    }
+    const tool = findToolByName(tools, name) ?? byScriptName()
     if (!tool) {
       throw new Error(`No tool named "${name}". Use findTools(query) to list the tools you have.`)
     }
@@ -107,6 +137,7 @@ class ScriptHost {
     const tool = this.findTool(name)
     const id = `${this.parentId}_c${++this.seq}`
     const toolUse = { type: 'tool_use', id, name: tool.name, input } as ToolUseBlock
+    this.report(createAssistantMessage({ content: [toolUse] }))
     const { runToolUse } = await import('../../services/tools/toolExecution.js')
     let out: Nested = { text: '', data: undefined, isError: false }
     const ctx = { ...this.ctx, preserveToolUseResults: true }
@@ -122,6 +153,18 @@ class ScriptHost {
         }
       }
     }
+    this.report(
+      createUserMessage({
+        content: [
+          {
+            type: 'tool_result',
+            tool_use_id: id,
+            content: clip(out.text, MAX_STEP_RESULT_CHARS),
+            ...(out.isError ? { is_error: true } : {}),
+          },
+        ],
+      }),
+    )
     return out
   }
 
@@ -316,7 +359,16 @@ class ScriptHost {
         return r.text
       }
       case 'browser': {
-        const r = await this.callOrThrow('Browser', { action: a[0], ...((a[1] ?? {}) as object) })
+        const tools = this.ctx.options.tools
+        if (findToolByName(tools, 'Browser')) {
+          const r = await this.callOrThrow('Browser', { action: a[0], ...((a[1] ?? {}) as object) })
+          return r.text
+        }
+        // No Browser tool (a host such as Kydanet brings its own browser): its MCP `browser_<action>` tool, if it has exactly one.
+        const suffix = `__browser_${String(a[0])}`
+        const hosted = tools.filter(t => t.name.endsWith(suffix))
+        if (hosted.length !== 1) throw new Error(`No browser action "${a[0]}". Use findTools("browser") to list the browser tools you have.`)
+        const r = await this.callOrThrow(hosted[0]!.name, (a[1] ?? {}) as Record<string, unknown>)
         return r.text
       }
       case 'learn': {
@@ -387,10 +439,10 @@ export const CodeTool = buildTool({
   },
   renderToolUseMessage,
   renderToolResultMessage,
-  async call({ code, timeout_ms }, toolUseContext, canUseTool, parentMessage) {
+  async call({ code, timeout_ms }, toolUseContext, canUseTool, parentMessage, onProgress) {
     const started = Date.now()
     const parentId = (toolUseContext.toolUseId ?? `code_${started.toString(36)}`).replace(/[^A-Za-z0-9_-]/g, '')
-    const host = new ScriptHost(toolUseContext, canUseTool, parentMessage, parentId)
+    const host = new ScriptHost(toolUseContext, canUseTool, parentMessage, parentId, onProgress as StepProgress | undefined)
     const sessionKey = `${getSessionId()}:${toolUseContext.agentId ?? 'main'}`
     const result = await runScript({
       sessionKey,

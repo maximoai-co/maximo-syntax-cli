@@ -275,6 +275,7 @@ import { getModelOptions } from "src/utils/model/modelOptions.js";
 import {
   getSupportedEffortLevelsForModel,
   modelSupportsEffort,
+  parseEffortValue,
   resolveAppliedEffort,
 } from "src/utils/effort.js";
 import { modelSupportsAdaptiveThinking } from "src/utils/thinking.js";
@@ -2987,6 +2988,19 @@ function runHeadlessStreaming(
             };
           }
           sendControlResponseSuccess(message);
+        } else if (message.request.subtype === "set_effort") {
+          // A host that keeps one process across messages (Kydanet's warm
+          // engine) gives each message its effort here: --effort only sets the
+          // first. apply_flag_settings cannot, as the --effort value outranks
+          // settings for the rest of the session.
+          const requested = message.request.effort;
+          const value = requested == null ? undefined : parseEffortValue(requested);
+          if (requested != null && value === undefined) {
+            sendControlResponseError(message, `Unknown effort: ${String(requested)}`);
+          } else {
+            setAppState((prev) => ({ ...prev, effortValue: value }));
+            sendControlResponseSuccess(message);
+          }
         } else if (message.request.subtype === "mcp_status") {
           sendControlResponseSuccess(message, {
             mcpServers: buildMcpServerStatuses(),
