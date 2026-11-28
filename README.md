@@ -63,6 +63,10 @@ After installation, you can invoke the CLI using any of the following commands:
 
 All five commands are equivalent and natively supported.
 
+## What's new in 0.2.2
+
+- **Code Mode steps keep their pictures**: a step a script ran is reported with up to two of the pictures its tool returned (a screenshot, a design), so apps reading `--output-format stream-json` can show what the agent looked at, not just `[image]`. The script itself gets the same result as before.
+
 ## What's new in 0.2.1
 
 - **Code Mode shows its steps**: each tool a script calls is now reported as it runs, the way a sub-agent's steps are (`--output-format stream-json` prints them with `parent_tool_use_id` set to the `Code` call). Apps that read the stream can show browser use, file edits and progress again, not one opaque `Code` call.
