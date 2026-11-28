@@ -13,7 +13,7 @@
  */
 import { readFile, stat } from 'fs/promises'
 import { z } from 'zod/v4'
-import type { ToolUseBlock } from '@anthropic-ai/sdk/resources/index.mjs'
+import type { Base64ImageSource, ImageBlockParam, TextBlockParam, ToolUseBlock } from '@anthropic-ai/sdk/resources/index.mjs'
 import { getSessionId } from '../../bootstrap/state.js'
 import { buildTool, findToolByName, type Tool, type ToolDef, type ToolUseContext } from '../../Tool.js'
 import type { CanUseToolFn } from '../../hooks/useCanUseTool.js'
@@ -62,6 +62,9 @@ const MAX_VALUE_CHARS = 24_000
 const MAX_LOG_CHARS = 12_000
 /** What a script step's result keeps when it is reported as progress. The script still gets all of it. */
 const MAX_STEP_RESULT_CHARS = 4_000
+/** Pictures a reported step carries, and the largest one (base64 characters, about 9 MB). Kydanet keeps the same. */
+const MAX_STEP_IMAGES = 2
+const MAX_STEP_IMAGE_CHARS = 12 * 1024 * 1024
 
 /**
  * A script step reported upward, the way a sub-agent's steps are: headless
@@ -92,6 +95,29 @@ function flattenToolResult(content: unknown): string {
     else if (b?.type === 'tool_reference' && typeof b.tool_name === 'string') parts.push(`[loaded tool ${b.tool_name}]`)
   }
   return parts.join('\n')
+}
+
+/**
+ * The reported copy of a step's result. A host only sees a picture the script
+ * looked at (a screenshot, a design) if the picture itself is in the report, so
+ * up to two of them go along as image blocks next to the clipped text, which
+ * then drops their `[image]` markers. A result without pictures stays a string.
+ */
+export function reportedStepContent(content: unknown): string | Array<TextBlockParam | ImageBlockParam> {
+  const blocks = Array.isArray(content) ? (content as Array<Record<string, unknown>>) : []
+  const images: ImageBlockParam[] = []
+  const kept = new Set<unknown>()
+  for (const b of blocks) {
+    if (images.length >= MAX_STEP_IMAGES) break
+    const source = b?.type === 'image' ? (b.source as Record<string, unknown> | undefined) : undefined
+    if (source?.type !== 'base64' || typeof source.media_type !== 'string' || typeof source.data !== 'string') continue
+    if (!source.data || source.data.length > MAX_STEP_IMAGE_CHARS) continue
+    images.push({ type: 'image', source: { type: 'base64', media_type: source.media_type as Base64ImageSource['media_type'], data: source.data } })
+    kept.add(b)
+  }
+  if (!images.length) return clip(flattenToolResult(content), MAX_STEP_RESULT_CHARS)
+  const text = clip(flattenToolResult(blocks.filter(b => !kept.has(b))), MAX_STEP_RESULT_CHARS)
+  return [...(text ? [{ type: 'text' as const, text }] : []), ...images]
 }
 
 const stripToolUseError = (text: string) =>
@@ -140,6 +166,7 @@ class ScriptHost {
     this.report(createAssistantMessage({ content: [toolUse] }))
     const { runToolUse } = await import('../../services/tools/toolExecution.js')
     let out: Nested = { text: '', data: undefined, isError: false }
+    let resultContent: unknown = ''
     const ctx = { ...this.ctx, preserveToolUseResults: true }
     for await (const update of runToolUse(toolUse, this.parent, this.canUseTool, ctx)) {
       if (update.contextModifier) {
@@ -150,6 +177,7 @@ class ScriptHost {
       for (const b of m.message!.content as Array<Record<string, unknown>>) {
         if (b?.type === 'tool_result' && b.tool_use_id === id) {
           out = { text: flattenToolResult(b.content), data: m.toolUseResult, isError: b.is_error === true }
+          resultContent = b.content
         }
       }
     }
@@ -159,7 +187,7 @@ class ScriptHost {
           {
             type: 'tool_result',
             tool_use_id: id,
-            content: clip(out.text, MAX_STEP_RESULT_CHARS),
+            content: reportedStepContent(resultContent),
             ...(out.isError ? { is_error: true } : {}),
           },
         ],

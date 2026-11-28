@@ -4,6 +4,12 @@ All notable changes to Maximo Syntax CLI will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## Unreleased
+
+### Fixed
+
+- **Code Mode steps keep their pictures.** A step a script ran is reported with up to two of the pictures its tool returned (a screenshot, a design), as image blocks next to the clipped text, so an app reading `--output-format stream-json` can show what the agent looked at. Before, the report carried only the text `[image]`. A picture over about 9 MB stays a marker. The script itself still gets the same text as before.
+
 ## 0.2.0
 
 A faster, leaner harness that learns from use. Measured against 0.1.52 on the same tasks with the same scripted model decisions (`bench/`, 3 runs each, all 48 passing): 38% fewer input tokens and 38% lower cost across all eight tasks, up to 2.5× fewer round trips on multi-step work, 81% fewer browser page tokens, and a fixed prompt about half the size (14.2K → 7.5K tokens). Live on Maximo Atlas 1.5 (3 interleaved rounds of 4 real tasks, all 24 passing): 56% lower cost, 32% less wall time, 65% fewer output tokens and no rejected tool calls.
