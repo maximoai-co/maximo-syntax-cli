@@ -140,6 +140,97 @@ test('preserves usage from final OpenAI stream chunk with empty choices', async 
   expect(usageEvent?.usage?.output_tokens).toBe(45)
 })
 
+type ShimClient = {
+  beta: {
+    messages: {
+      create: (params: Record<string, unknown>) => Promise<AsyncIterable<Record<string, unknown>>>
+    }
+  }
+}
+
+async function finalUsage(client: ShimClient, params: Record<string, unknown>) {
+  const stream = await client.beta.messages.create(params)
+  const events: Array<Record<string, unknown>> = []
+  for await (const event of stream) events.push(event)
+  return [...events].reverse().find((event: Record<string, unknown>) => event.type === 'message_delta')?.usage
+}
+
+test('reports the cached part of a streamed prompt as cache reads, not fresh input', async () => {
+  globalThis.fetch = (async () =>
+    makeSseResponse(
+      makeStreamChunks([
+        {
+          id: 'chatcmpl-cache',
+          object: 'chat.completion.chunk',
+          model: 'fake-model',
+          choices: [{ index: 0, delta: { role: 'assistant', content: 'hi' }, finish_reason: 'stop' }],
+        },
+        {
+          id: 'chatcmpl-cache',
+          object: 'chat.completion.chunk',
+          model: 'fake-model',
+          choices: [],
+          usage: {
+            prompt_tokens: 1_000,
+            completion_tokens: 45,
+            total_tokens: 1_045,
+            prompt_tokens_details: { cached_tokens: 800 },
+          },
+        },
+      ]),
+    )) as unknown as FetchType
+
+  const usage = await finalUsage(createOpenAIShimClient({}) as ShimClient, {
+    model: 'fake-model',
+    messages: [{ role: 'user', content: 'hello' }],
+    max_tokens: 64,
+    stream: true,
+  })
+
+  expect(usage).toEqual({
+    input_tokens: 200,
+    output_tokens: 45,
+    cache_creation_input_tokens: 0,
+    cache_read_input_tokens: 800,
+  })
+})
+
+test('reports cache reads and writes on a non-streamed (buffered) reply', async () => {
+  globalThis.fetch = (async () =>
+    Response.json({
+      id: 'chatcmpl-buffered-cache',
+      model: 'fake-vision-model',
+      choices: [{ message: { role: 'assistant', content: 'seen' }, finish_reason: 'stop' }],
+      usage: {
+        prompt_tokens: 10,
+        completion_tokens: 4,
+        prompt_tokens_details: { cached_tokens: 6, cache_write_tokens: 2 },
+      },
+    })) as unknown as FetchType
+
+  const usage = await finalUsage(createOpenAIShimClient({}) as ShimClient, {
+    model: 'fake-vision-model',
+    messages: [
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'describe this' },
+          { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'aW1hZ2U=' } },
+        ],
+      },
+    ],
+    max_tokens: 64,
+    stream: true,
+  })
+
+  expect(usage).toEqual({
+    input_tokens: 2,
+    output_tokens: 4,
+    cache_creation_input_tokens: 2,
+    cache_read_input_tokens: 6,
+  })
+})
+
 test('sends pasted base64 images as OpenAI-compatible data URLs', async () => {
   globalThis.fetch = (async (_input, init) => {
     const body = JSON.parse(String(init?.body))

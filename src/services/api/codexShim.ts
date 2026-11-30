@@ -2,6 +2,7 @@ import type {
   ResolvedCodexCredentials,
   ResolvedProviderRequest,
 } from './providerConfig.js'
+import { anthropicUsageFromOpenAI, type OpenAICompatibleUsage } from './openaiUsage.js'
 
 export interface AnthropicUsage {
   input_tokens: number
@@ -70,16 +71,9 @@ type CodexSseEvent = {
   data: Record<string, any>
 }
 
-function makeUsage(usage?: {
-  input_tokens?: number
-  output_tokens?: number
-}): AnthropicUsage {
-  return {
-    input_tokens: usage?.input_tokens ?? 0,
-    output_tokens: usage?.output_tokens ?? 0,
-    cache_creation_input_tokens: 0,
-    cache_read_input_tokens: 0,
-  }
+/** Responses API usage: its input_tokens include the cached part (openaiUsage.ts). */
+function makeUsage(usage?: OpenAICompatibleUsage | null): AnthropicUsage {
+  return anthropicUsageFromOpenAI(usage)
 }
 
 function makeMessageId(): string {
@@ -808,10 +802,7 @@ export async function* codexStreamToAnthropic(
       stop_reason: determineStopReason(finalResponse, sawToolUse),
       stop_sequence: null,
     },
-    usage: {
-      input_tokens: finalResponse?.usage?.input_tokens ?? 0,
-      output_tokens: finalResponse?.usage?.output_tokens ?? 0,
-    },
+    usage: makeUsage(finalResponse?.usage),
   }
   yield { type: 'message_stop' }
 }

@@ -283,6 +283,24 @@ describe('Codex request translation', () => {
     ])
   })
 
+  test('reports the cached part of Responses API input as cache reads', () => {
+    const message = convertCodexResponseToAnthropicMessage(
+      {
+        id: 'resp_cache',
+        model: 'gpt-5.3-codex-spark',
+        output: [{ type: 'message', content: [{ type: 'output_text', text: 'ok' }] }],
+        usage: { input_tokens: 12, output_tokens: 4, input_tokens_details: { cached_tokens: 8 } },
+      },
+      'gpt-5.3-codex-spark',
+    )
+    expect(message.usage).toEqual({
+      input_tokens: 4,
+      output_tokens: 4,
+      cache_creation_input_tokens: 0,
+      cache_read_input_tokens: 8,
+    })
+  })
+
   test('converts completed Codex tool response into Anthropic message', () => {
     const message = convertCodexResponseToAnthropicMessage(
       {

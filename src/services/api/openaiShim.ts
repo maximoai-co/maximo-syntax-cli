@@ -34,6 +34,10 @@ import {
   resolveCodexApiCredentials,
   resolveProviderRequest,
 } from "./providerConfig.js";
+import {
+  anthropicUsageFromOpenAI,
+  type OpenAICompatibleUsage,
+} from "./openaiUsage.js";
 import { createHash } from "crypto";
 import { getSessionId } from "../../bootstrap/state.js";
 
@@ -480,11 +484,7 @@ interface OpenAIStreamChunk {
     };
     finish_reason: string | null;
   }>;
-  usage?: {
-    prompt_tokens?: number;
-    completion_tokens?: number;
-    total_tokens?: number;
-  };
+  usage?: OpenAICompatibleUsage;
 }
 
 function makeMessageId(): string {
@@ -495,13 +495,7 @@ function convertChunkUsage(
   usage: OpenAIStreamChunk["usage"] | undefined
 ): Partial<AnthropicUsage> | undefined {
   if (!usage) return undefined;
-
-  return {
-    input_tokens: usage.prompt_tokens ?? 0,
-    output_tokens: usage.completion_tokens ?? 0,
-    cache_creation_input_tokens: 0,
-    cache_read_input_tokens: 0,
-  };
+  return anthropicUsageFromOpenAI(usage);
 }
 
 /**
@@ -1121,10 +1115,7 @@ class OpenAIShimMessages {
         };
         finish_reason?: string;
       }>;
-      usage?: {
-        prompt_tokens?: number;
-        completion_tokens?: number;
-      };
+      usage?: OpenAICompatibleUsage;
     },
     model: string
   ) {
@@ -1167,12 +1158,7 @@ class OpenAIShimMessages {
       model: data.model ?? model,
       stop_reason: stopReason,
       stop_sequence: null,
-      usage: {
-        input_tokens: data.usage?.prompt_tokens ?? 0,
-        output_tokens: data.usage?.completion_tokens ?? 0,
-        cache_creation_input_tokens: 0,
-        cache_read_input_tokens: 0,
-      },
+      usage: anthropicUsageFromOpenAI(data.usage),
     };
   }
 }
