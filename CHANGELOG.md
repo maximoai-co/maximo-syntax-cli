@@ -4,6 +4,12 @@ All notable changes to Maximo Syntax CLI will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 0.2.3
+
+### Fixed
+
+- **The prompt cache shows up in usage on OpenAI-compatible providers.** OpenAI's `prompt_tokens` (Chat Completions) and `input_tokens` (Responses) include the tokens served from the prompt cache, but the OpenAI and Codex bridges counted all of them as fresh input and always reported a cache of 0. Every turn on MyTabulon, OpenRouter, Maximo AI or Codex looked uncached, so the cost shown was too high and apps reading `--output-format stream-json` recorded the wrong split. The bridges now report fresh input, cache reads (`cached_tokens`, DeepSeek's `prompt_cache_hit_tokens`) and cache writes (OpenRouter's `cache_write_tokens`) separately, on streamed and non-streamed replies. The total is unchanged, and providers that report no cache behave as before.
+
 ## 0.2.2
 
 ### Fixed
