@@ -12,6 +12,11 @@
  */
 
 const OPENAI_CONTEXT_WINDOWS: Record<string, number> = {
+  // Maximo AI (1M context models)
+  'maximo-atlas-1.7':         1_048_576,
+  'maximo-atlas-1.6':         1_048_576,
+  'maximo-pandora-4':         1_048_576,
+
   // OpenAI
   'gpt-4o':                   128_000,
   'gpt-4o-mini':              128_000,
@@ -61,6 +66,11 @@ const OPENAI_CONTEXT_WINDOWS: Record<string, number> = {
  * Fixes: 400 error "max_tokens is too large" when default 32k exceeds model limit.
  */
 const OPENAI_MAX_OUTPUT_TOKENS: Record<string, number> = {
+  // Maximo AI
+  'maximo-atlas-1.7':         384_000,
+  'maximo-atlas-1.6':         384_000,
+  'maximo-pandora-4':         128_000,
+
   // OpenAI
   'gpt-4o':                   16_384,
   'gpt-4o-mini':              16_384,

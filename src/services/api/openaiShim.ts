@@ -59,6 +59,33 @@ function acceptsOpenAIExtras(model: string): boolean {
   return /^(maximo-atlas|gpt-|o\d|codex)/i.test(model);
 }
 
+/**
+ * Interleaved-thinking models (e.g. Atlas 1.7 / DeepSeek / Kimi / Qwen / GLM)
+ * rely on echoing `reasoning_content` back on assistant tool-call messages
+ * within the active user turn so the model does not lose its chain of thought
+ * between steps and loop. Strict OpenAI models reject unknown fields, so only
+ * attach it for models known to support it (or when explicitly opted in).
+ */
+export function supportsReasoningContentEcho(model: string): boolean {
+  const override = process.env.MAXIMO_SYNTAX_ECHO_REASONING?.trim().toLowerCase();
+  if (override === "0" || override === "false" || override === "no") return false;
+  if (override === "1" || override === "true" || override === "yes") return true;
+  return /^(?:maximo-atlas|.*(?:deepseek|kimi|qwen|glm|minimax))/i.test(model);
+}
+
+/**
+ * Gateways known to close vision SSE streams cleanly. Keeping them streaming
+ * avoids stalling the whole rest of a chat once any image enters history.
+ */
+function supportsStreamingVision(baseUrl: string): boolean {
+  const override = process.env.MAXIMO_SYNTAX_STREAM_VISION?.trim().toLowerCase();
+  if (override === "0" || override === "false") return false;
+  if (override === "1" || override === "true") return true;
+  return /(?:^https?:\/\/)?(?:[^/]*\.)?(?:maximoai\.co|mytabulon\.com|openrouter\.ai|api\.openai\.com)(?:\/|:|$)/i.test(
+    baseUrl
+  );
+}
+
 export function promptCacheKeyFor(model: string): string | undefined {
   if (process.env.MAXIMO_SYNTAX_PROMPT_CACHE_KEY === "0" || !acceptsOpenAIExtras(model)) return undefined;
   return `msc-${createHash("sha256").update(String(getSessionId())).digest("hex").slice(0, 24)}`;
@@ -83,6 +110,7 @@ interface OpenAIMessage {
   content?:
     | string
     | OpenAIContentPart[];
+  reasoning_content?: string;
   tool_calls?: Array<{
     id: string;
     type: "function";
@@ -297,9 +325,11 @@ function convertMessages(
     message?: { role?: string; content?: unknown };
     content?: unknown;
   }>,
-  system: unknown
+  system: unknown,
+  options?: { echoReasoning?: boolean }
 ): OpenAIMessage[] {
   const result: OpenAIMessage[] = [];
+  const echoReasoning = options?.echoReasoning === true;
 
   // System message first
   const sysText = convertSystemPrompt(system);
@@ -307,7 +337,30 @@ function convertMessages(
     result.push({ role: "system", content: sysText });
   }
 
-  for (const msg of messages) {
+  // Interleaved-thinking models expect reasoning_content on assistant turns
+  // inside the active user turn (after the last real user message), and
+  // omitted on earlier user turns so history stays lean and cache-stable.
+  let lastRealUserIdx = -1;
+  if (echoReasoning) {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      const inner = m?.message ?? m;
+      const role = (inner as { role?: string })?.role ?? m?.role;
+      if (role !== "user") continue;
+      const content = (inner as { content?: unknown })?.content;
+      const isOnlyToolResults =
+        Array.isArray(content) &&
+        content.length > 0 &&
+        content.every((b: { type?: string }) => b?.type === "tool_result");
+      if (!isOnlyToolResults) {
+        lastRealUserIdx = i;
+        break;
+      }
+    }
+  }
+
+  for (let msgIdx = 0; msgIdx < messages.length; msgIdx++) {
+    const msg = messages[msgIdx]!;
     // Maximo Syntax wraps messages in { role, message: { role, content } }
     const inner = msg.message ?? msg;
     const role = (inner as { role?: string }).role ?? msg.role;
@@ -371,6 +424,10 @@ function convertMessages(
         const toolUses = content.filter(
           (b: { type?: string }) => b.type === "tool_use"
         );
+        const thinkingBlocks = content.filter(
+          (b: { type?: string; thinking?: unknown }) =>
+            b.type === "thinking" && typeof b.thinking === "string" && b.thinking.length > 0
+        );
         const textContent = content.filter(
           (b: { type?: string }) =>
             b.type !== "tool_use" && b.type !== "thinking"
@@ -380,6 +437,15 @@ function convertMessages(
           role: "assistant",
           content: convertContentBlocks(textContent) as string,
         };
+
+        if (echoReasoning && msgIdx > lastRealUserIdx && thinkingBlocks.length > 0) {
+          const combinedThinking = thinkingBlocks
+            .map((b: { thinking?: string }) => b.thinking ?? "")
+            .join("\n");
+          if (combinedThinking) {
+            assistantMsg.reasoning_content = combinedThinking;
+          }
+        }
 
         if (toolUses.length > 0) {
           assistantMsg.tool_calls = toolUses.map(
@@ -475,6 +541,9 @@ interface OpenAIStreamChunk {
     delta: {
       role?: string;
       content?: string | null;
+      reasoning?: string | null;
+      reasoning_content?: string | null;
+      thought?: string | null;
       tool_calls?: Array<{
         index: number;
         id?: string;
@@ -512,8 +581,11 @@ async function* openaiStreamToAnthropic(
     number,
     { id: string; name: string; index: number }
   >();
+  const pendingToolIds = new Map<number, string>();
+  let hasEmittedThinkingStart = false;
   let hasEmittedContentStart = false;
   let lastStopReason: "tool_use" | "max_tokens" | "end_turn" | null = null;
+  let latestUsage: Partial<AnthropicUsage> | undefined;
   let hasEmittedFinalUsage = false;
   let hasProcessedFinishReason = false;
 
@@ -564,12 +636,52 @@ async function* openaiStreamToAnthropic(
       }
 
       const chunkUsage = convertChunkUsage(chunk.usage);
+      if (chunkUsage) latestUsage = chunkUsage;
 
       for (const choice of chunk.choices ?? []) {
         const delta = choice.delta;
 
+        // Reasoning / thinking deltas (use nullish coalescing so gateways that
+        // mirror both reasoning and reasoning_content never duplicate text).
+        const reasoningDelta =
+          (typeof delta.reasoning === "string" && delta.reasoning) ||
+          (typeof delta.reasoning_content === "string" && delta.reasoning_content) ||
+          (typeof delta.thought === "string" && delta.thought) ||
+          "";
+        if (reasoningDelta) {
+          if (hasEmittedContentStart) {
+            yield {
+              type: "content_block_stop",
+              index: contentBlockIndex,
+            };
+            contentBlockIndex++;
+            hasEmittedContentStart = false;
+          }
+          if (!hasEmittedThinkingStart) {
+            yield {
+              type: "content_block_start",
+              index: contentBlockIndex,
+              content_block: { type: "thinking", thinking: "", signature: "" },
+            };
+            hasEmittedThinkingStart = true;
+          }
+          yield {
+            type: "content_block_delta",
+            index: contentBlockIndex,
+            delta: { type: "thinking_delta", thinking: reasoningDelta },
+          };
+        }
+
         // Text content
         if (delta.content) {
+          if (hasEmittedThinkingStart) {
+            yield {
+              type: "content_block_stop",
+              index: contentBlockIndex,
+            };
+            contentBlockIndex++;
+            hasEmittedThinkingStart = false;
+          }
           if (!hasEmittedContentStart) {
             yield {
               type: "content_block_start",
@@ -588,8 +700,20 @@ async function* openaiStreamToAnthropic(
         // Tool calls
         if (delta.tool_calls) {
           for (const tc of delta.tool_calls) {
-            if (tc.id && tc.function?.name) {
+            if (tc.id && !activeToolCalls.has(tc.index)) {
+              pendingToolIds.set(tc.index, tc.id);
+            }
+            const resolvedId = tc.id || pendingToolIds.get(tc.index);
+            if (!activeToolCalls.has(tc.index) && resolvedId && tc.function?.name) {
               // New tool call starting
+              if (hasEmittedThinkingStart) {
+                yield {
+                  type: "content_block_stop",
+                  index: contentBlockIndex,
+                };
+                contentBlockIndex++;
+                hasEmittedThinkingStart = false;
+              }
               if (hasEmittedContentStart) {
                 yield {
                   type: "content_block_stop",
@@ -600,8 +724,9 @@ async function* openaiStreamToAnthropic(
               }
 
               const toolBlockIndex = contentBlockIndex;
+              pendingToolIds.delete(tc.index);
               activeToolCalls.set(tc.index, {
-                id: tc.id,
+                id: resolvedId,
                 name: tc.function.name,
                 index: toolBlockIndex,
               });
@@ -611,7 +736,7 @@ async function* openaiStreamToAnthropic(
                 index: toolBlockIndex,
                 content_block: {
                   type: "tool_use",
-                  id: tc.id,
+                  id: resolvedId,
                   name: tc.function.name,
                   input: {},
                 },
@@ -652,11 +777,19 @@ async function* openaiStreamToAnthropic(
           hasProcessedFinishReason = true;
 
           // Close any open content blocks
+          if (hasEmittedThinkingStart) {
+            yield {
+              type: "content_block_stop",
+              index: contentBlockIndex,
+            };
+            hasEmittedThinkingStart = false;
+          }
           if (hasEmittedContentStart) {
             yield {
               type: "content_block_stop",
               index: contentBlockIndex,
             };
+            hasEmittedContentStart = false;
           }
           // Close active tool calls
           for (const [, tc] of activeToolCalls) {
@@ -695,6 +828,30 @@ async function* openaiStreamToAnthropic(
         hasEmittedFinalUsage = true;
       }
     }
+  }
+
+  // Close any dangling blocks if the upstream closed the stream cleanly
+  // without sending an explicit finish_reason chunk.
+  if (!hasProcessedFinishReason) {
+    if (hasEmittedThinkingStart) {
+      yield { type: "content_block_stop", index: contentBlockIndex };
+      contentBlockIndex++;
+    }
+    if (hasEmittedContentStart) {
+      yield { type: "content_block_stop", index: contentBlockIndex };
+      contentBlockIndex++;
+    }
+    for (const [, tc] of activeToolCalls) {
+      yield { type: "content_block_stop", index: tc.index };
+    }
+    yield {
+      type: "message_delta",
+      delta: {
+        stop_reason: activeToolCalls.size > 0 ? "tool_use" : "end_turn",
+        stop_sequence: null,
+      },
+      ...(latestUsage ? { usage: latestUsage } : {}),
+    };
   }
 
   yield { type: "message_stop" };
@@ -739,6 +896,24 @@ async function* bufferedMessageToAnthropic(
   };
 
   for (const block of message.content) {
+    if (block.type === "thinking" && typeof block.thinking === "string") {
+      const index = contentBlockIndex++;
+      yield {
+        type: "content_block_start",
+        index,
+        content_block: { type: "thinking", thinking: "", signature: "" },
+      };
+      if (block.thinking) {
+        yield {
+          type: "content_block_delta",
+          index,
+          delta: { type: "thinking_delta", thinking: block.thinking },
+        };
+      }
+      yield { type: "content_block_stop", index };
+      continue;
+    }
+
     if (block.type === "text" && typeof block.text === "string") {
       const index = contentBlockIndex++;
       yield {
@@ -885,6 +1060,7 @@ class OpenAIShimMessages {
       const bufferVisionResponse =
         params.stream === true &&
         request.transport === "chat_completions" &&
+        !supportsStreamingVision(request.baseUrl) &&
         containsImageContent(params.messages);
       const requestParams = bufferVisionResponse
         ? { ...params, stream: false }
@@ -999,7 +1175,8 @@ class OpenAIShimMessages {
         message?: { role?: string; content?: unknown };
         content?: unknown;
       }>,
-      params.system
+      params.system,
+      { echoReasoning: supportsReasoningContentEcho(request.resolvedModel) }
     );
 
     const body: Record<string, unknown> = {
@@ -1108,6 +1285,9 @@ class OpenAIShimMessages {
         message?: {
           role?: string;
           content?: string | null;
+          reasoning?: string | null;
+          reasoning_content?: string | null;
+          thought?: string | null;
           tool_calls?: Array<{
             id: string;
             function: { name: string; arguments: string };
@@ -1121,6 +1301,15 @@ class OpenAIShimMessages {
   ) {
     const choice = data.choices?.[0];
     const content: Array<Record<string, unknown>> = [];
+
+    const reasoningText =
+      (typeof choice?.message?.reasoning === "string" && choice.message.reasoning) ||
+      (typeof choice?.message?.reasoning_content === "string" && choice.message.reasoning_content) ||
+      (typeof choice?.message?.thought === "string" && choice.message.thought) ||
+      "";
+    if (reasoningText) {
+      content.push({ type: "thinking", thinking: reasoningText, signature: "" });
+    }
 
     if (choice?.message?.content) {
       content.push({ type: "text", text: choice.message.content });

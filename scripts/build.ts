@@ -68,7 +68,7 @@ const result = await Bun.build({
   format: "esm",
   splitting: false,
   sourcemap: "external",
-  minify: false,
+  minify: !isDevelopmentBuild,
   naming: isStandaloneBuild ? "cli-standalone.mjs" : "cli.mjs",
   // @ts-expect-error Bun.BuildConfig.features is supported at runtime (bun:bundle DCE)
   features: enabledFeatures,

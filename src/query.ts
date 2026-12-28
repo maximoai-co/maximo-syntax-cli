@@ -54,7 +54,9 @@ import {
   createToolUseSummaryMessage,
   createMicrocompactBoundaryMessage,
   stripSignatureBlocks,
+  wrapInSystemReminder,
 } from './utils/messages.js'
+import { TurnSpinGuard } from './services/compact/spinGuard.js'
 import { generateToolUseSummary } from './services/toolUseSummary/toolUseSummaryGenerator.js'
 import { prependUserContext, appendSystemContext } from './utils/api.js'
 import {
@@ -304,6 +306,7 @@ async function* queryLoop(
   // Snapshot immutable env/statsig/session state once at entry. See QueryConfig
   // for what's included and why feature() gates are intentionally excluded.
   const config = buildQueryConfig()
+  const spinGuard = new TurnSpinGuard()
 
   // Fired once per user turn — the prompt is invariant across loop iterations,
   // so per-iteration firing would ask sideQuery the same question N times.
@@ -1645,6 +1648,35 @@ async function* queryLoop(
     )) {
       yield attachment
       toolResults.push(attachment)
+    }
+
+    // Spin guard: detect repetitive read/inspect loops in this turn and nudge
+    // the model to synthesize instead of re-reading unchanged files forever.
+    const assistantRoundText = assistantMessages
+      .flatMap(m => m.message.content)
+      .filter((b): b is { type: 'text'; text: string } => b.type === 'text')
+      .map(b => b.text)
+      .join('\n')
+    const spinDecision = spinGuard.observeRound(
+      toolUseBlocks.map(b => ({
+        name: b.name,
+        input:
+          b.input && typeof b.input === 'object'
+            ? (b.input as Record<string, unknown>)
+            : undefined,
+      })),
+      assistantRoundText,
+    )
+    if (spinDecision) {
+      logForDebugging(
+        `[SpinGuard] ${spinDecision.level} reminder (target=${spinDecision.repeatedTarget ?? 'none'}, count=${spinDecision.repeatCount}, recent=${spinDecision.recentRepeats})`,
+      )
+      toolResults.push(
+        createUserMessage({
+          content: wrapInSystemReminder(spinDecision.reminder),
+          isMeta: true,
+        }),
+      )
     }
 
     // Memory prefetch consume: only if settled and not already consumed on

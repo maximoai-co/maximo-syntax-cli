@@ -27,6 +27,8 @@ import type { ToolUseContext } from '../../Tool.js'
 import type { Message } from '../../types/message.js'
 import { isEnvDefinedFalsy } from '../../utils/envUtils.js'
 import { logForDebugging } from '../../utils/debug.js'
+import { getContextWindowForModel } from '../../utils/context.js'
+import { getMainLoopModel } from '../../utils/model/model.js'
 
 export type LeanContextConfig = {
   enabled: boolean
@@ -57,28 +59,49 @@ export type LeanContextConfig = {
 
 export const LEAN_CONTEXT_DEFAULTS: LeanContextConfig = {
   enabled: true,
-  keepRecent: 6,
+  keepRecent: 12,
   minTokens: 350,
-  batchTokens: 3_000,
-  minContextTokens: 48_000,
+  batchTokens: 4_500,
+  minContextTokens: 72_000,
   cacheRatio: 6,
-  hardTokens: 64_000,
+  hardTokens: 100_000,
 }
 
-export function getLeanContextConfig(): LeanContextConfig {
+/**
+ * Large-window models (>=500K context, e.g. 1M models) should not evict recent
+ * research/file reads at 48K-64K: keeping only 6 results when a report draws on
+ * 10+ files causes LRU re-read thrashing and breaks prompt caching.
+ */
+export const LEAN_CONTEXT_LARGE_WINDOW_DEFAULTS: LeanContextConfig = {
+  enabled: true,
+  keepRecent: 24,
+  minTokens: 500,
+  batchTokens: 8_000,
+  minContextTokens: 160_000,
+  cacheRatio: 6,
+  hardTokens: 240_000,
+}
+
+export function getLeanContextConfig(model?: string): LeanContextConfig {
   const env = process.env
   const num = (v: string | undefined, d: number) => {
     const n = Number(v)
     return Number.isFinite(n) && n >= 0 ? n : d
   }
+  const activeModel = model || getMainLoopModel()
+  const contextWindow = activeModel ? getContextWindowForModel(activeModel) : 0
+  const base =
+    contextWindow >= 500_000
+      ? LEAN_CONTEXT_LARGE_WINDOW_DEFAULTS
+      : LEAN_CONTEXT_DEFAULTS
   return {
     enabled: !isEnvDefinedFalsy(env.MAXIMO_SYNTAX_LEAN_CONTEXT),
-    keepRecent: Math.max(1, num(env.MAXIMO_SYNTAX_LEAN_KEEP_RECENT, LEAN_CONTEXT_DEFAULTS.keepRecent)),
-    minTokens: num(env.MAXIMO_SYNTAX_LEAN_MIN_TOKENS, LEAN_CONTEXT_DEFAULTS.minTokens),
-    batchTokens: num(env.MAXIMO_SYNTAX_LEAN_BATCH_TOKENS, LEAN_CONTEXT_DEFAULTS.batchTokens),
-    minContextTokens: num(env.MAXIMO_SYNTAX_LEAN_MIN_CONTEXT_TOKENS, LEAN_CONTEXT_DEFAULTS.minContextTokens),
-    cacheRatio: num(env.MAXIMO_SYNTAX_LEAN_CACHE_RATIO, LEAN_CONTEXT_DEFAULTS.cacheRatio),
-    hardTokens: num(env.MAXIMO_SYNTAX_LEAN_HARD_TOKENS, LEAN_CONTEXT_DEFAULTS.hardTokens),
+    keepRecent: Math.max(1, num(env.MAXIMO_SYNTAX_LEAN_KEEP_RECENT, base.keepRecent)),
+    minTokens: num(env.MAXIMO_SYNTAX_LEAN_MIN_TOKENS, base.minTokens),
+    batchTokens: num(env.MAXIMO_SYNTAX_LEAN_BATCH_TOKENS, base.batchTokens),
+    minContextTokens: num(env.MAXIMO_SYNTAX_LEAN_MIN_CONTEXT_TOKENS, base.minContextTokens),
+    cacheRatio: num(env.MAXIMO_SYNTAX_LEAN_CACHE_RATIO, base.cacheRatio),
+    hardTokens: num(env.MAXIMO_SYNTAX_LEAN_HARD_TOKENS, base.hardTokens),
   }
 }
 
@@ -206,9 +229,9 @@ function describeCall(u: ToolUseInfo): string {
 function placeholder(u: ToolUseInfo, tokens: number, reason: 'superseded' | 'aged'): string {
   const call = describeCall(u)
   if (reason === 'superseded') {
-    return `${PLACEHOLDER_PREFIX} output of ${call} (~${tokens} tokens) was replaced by a newer result further down. Use the newer one.]`
+    return `${PLACEHOLDER_PREFIX} output of ${call} (~${tokens} tokens) was replaced by a newer result further down. Use the newer one and do not re-run.]`
   }
-  return `${PLACEHOLDER_PREFIX} output of ${call} (~${tokens} tokens) was cleared to keep context lean. Run it again if you need it.]`
+  return `${PLACEHOLDER_PREFIX} earlier output of ${call} (~${tokens} tokens) was trimmed to keep context lean. Use what you already gathered from it; only re-run if a specific exact value is missing and strictly required.]`
 }
 
 /**
@@ -218,7 +241,7 @@ function placeholder(u: ToolUseInfo, tokens: number, reason: 'superseded' | 'age
 export function applyLeanContext(
   messages: Message[],
   toolUseContext?: ToolUseContext,
-  config: LeanContextConfig = getLeanContextConfig(),
+  config: LeanContextConfig = getLeanContextConfig(toolUseContext?.options?.mainLoopModel),
 ): { messages: Message[]; tokensSaved: number; newlyMasked: number } {
   if (!config.enabled || messages.length === 0) {
     return { messages, tokensSaved: 0, newlyMasked: 0 }

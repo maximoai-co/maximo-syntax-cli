@@ -704,3 +704,139 @@ test('wraps fetch failed as APIConnectionError so the query loop can retry', asy
     expect((error as Error).message).toMatch(/fetch failed/)
   }
 })
+
+test('streams reasoning deltas as Anthropic thinking blocks without duplicating text', async () => {
+  globalThis.fetch = (async () =>
+    makeSseResponse(
+      makeStreamChunks([
+        {
+          id: 'chatcmpl-think',
+          object: 'chat.completion.chunk',
+          model: 'maximo-atlas-1.7',
+          choices: [
+            {
+              index: 0,
+              delta: { role: 'assistant', reasoning: 'Step 1. ', reasoning_content: 'Step 1. ' },
+              finish_reason: null,
+            },
+          ],
+        },
+        {
+          id: 'chatcmpl-think',
+          object: 'chat.completion.chunk',
+          model: 'maximo-atlas-1.7',
+          choices: [{ index: 0, delta: { reasoning_content: 'Step 2.' }, finish_reason: null }],
+        },
+        {
+          id: 'chatcmpl-think',
+          object: 'chat.completion.chunk',
+          model: 'maximo-atlas-1.7',
+          choices: [{ index: 0, delta: { content: 'Final answer.' }, finish_reason: 'stop' }],
+        },
+      ]),
+    )) as unknown as FetchType
+
+  const stream = await (createOpenAIShimClient({}) as ShimClient).beta.messages.create({
+    model: 'maximo-atlas-1.7',
+    messages: [{ role: 'user', content: 'solve it' }],
+    max_tokens: 64,
+    stream: true,
+  })
+  const events: Array<Record<string, unknown>> = []
+  for await (const ev of stream) events.push(ev)
+
+  const thinkingDeltas = events
+    .filter(e => e.type === 'content_block_delta' && (e.delta as { type?: string })?.type === 'thinking_delta')
+    .map(e => (e.delta as { thinking?: string }).thinking)
+  const textDeltas = events
+    .filter(e => e.type === 'content_block_delta' && (e.delta as { type?: string })?.type === 'text_delta')
+    .map(e => (e.delta as { text?: string }).text)
+
+  expect(thinkingDeltas.join('')).toBe('Step 1. Step 2.')
+  expect(textDeltas.join('')).toBe('Final answer.')
+})
+
+test('echoes reasoning_content on active-turn assistant tool calls for Atlas/DeepSeek, omitting earlier turns and strict OpenAI models', async () => {
+  const capturedBodies: Array<Record<string, unknown>> = []
+  globalThis.fetch = (async (_input, init) => {
+    capturedBodies.push(JSON.parse(String(init?.body)))
+    return Response.json({
+      id: 'chatcmpl-echo',
+      model: 'maximo-atlas-1.7',
+      choices: [{ message: { role: 'assistant', content: 'done' }, finish_reason: 'stop' }],
+    })
+  }) as FetchType
+
+  const history = [
+    { role: 'user', content: 'first question' },
+    { role: 'assistant', content: [{ type: 'thinking', thinking: 'old thought' }, { type: 'text', text: 'first answer' }] },
+    { role: 'user', content: 'second question' },
+    {
+      role: 'assistant',
+      content: [
+        { type: 'thinking', thinking: 'active chain of thought' },
+        { type: 'tool_use', id: 'tc1', name: 'Read', input: { file_path: '/tmp/a' } },
+      ],
+    },
+    { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'tc1', content: 'file body' }] },
+  ]
+
+  await shimClient().beta.messages.create({
+    model: 'maximo-atlas-1.7',
+    messages: history,
+    max_tokens: 64,
+  })
+  await shimClient().beta.messages.create({
+    model: 'gpt-4o',
+    messages: history,
+    max_tokens: 64,
+  })
+
+  const atlasMsgs = capturedBodies[0]!.messages as Array<Record<string, unknown>>
+  expect(atlasMsgs[1]!.reasoning_content).toBeUndefined()
+  expect(atlasMsgs[3]!.reasoning_content).toBe('active chain of thought')
+
+  const gptMsgs = capturedBodies[1]!.messages as Array<Record<string, unknown>>
+  expect(gptMsgs[1]!.reasoning_content).toBeUndefined()
+  expect(gptMsgs[3]!.reasoning_content).toBeUndefined()
+})
+
+test('streams vision turns on Maximo/OpenRouter endpoints instead of buffering the whole chat', async () => {
+  process.env.OPENAI_BASE_URL = 'https://api.maximoai.co/v1'
+  globalThis.fetch = (async (_input, init) => {
+    const body = JSON.parse(String(init?.body))
+    expect(body.stream).toBe(true)
+    return makeSseResponse(
+      makeStreamChunks([
+        {
+          id: 'chatcmpl-vis-stream',
+          object: 'chat.completion.chunk',
+          model: 'maximo-atlas-1.7',
+          choices: [{ index: 0, delta: { content: 'streamed image reply' }, finish_reason: 'stop' }],
+        },
+      ]),
+    )
+  }) as unknown as FetchType
+
+  const stream = await (createOpenAIShimClient({}) as ShimClient).beta.messages.create({
+    model: 'maximo-atlas-1.7',
+    messages: [
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'look' },
+          { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'aW1hZ2U=' } },
+        ],
+      },
+    ],
+    max_tokens: 64,
+    stream: true,
+  })
+  const events: Array<Record<string, unknown>> = []
+  for await (const ev of stream) events.push(ev)
+  const text = events
+    .filter(e => e.type === 'content_block_delta')
+    .map(e => (e.delta as { text?: string }).text ?? '')
+    .join('')
+  expect(text).toBe('streamed image reply')
+})
