@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import {
@@ -54,7 +54,8 @@ test("reads a normal-size dragged image without requiring a bundled image proces
 
 test("resolves a basename-only VS Code image drop from Downloads", async () => {
   const filename = `maximo-image-paste-${Date.now()}.png`;
-  const downloads = join(process.env.HOME ?? "", "Downloads");
+  // The code looks in os.homedir(), which on Windows is USERPROFILE, not HOME.
+  const downloads = join(homedir(), "Downloads");
   const imagePath = join(downloads, filename);
   // CI machines may have no Downloads folder; create it and clean up after.
   const createdDownloads = !existsSync(downloads);

@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 // @ts-ignore plain JS module
 import { DEFAULT_TARGET_HEAP_MB, planMainHeap } from "../../bin/heap.mjs";
 import { getHeapLevel, getMemoryThresholds } from "../../src/utils/memoryGuard";
@@ -137,7 +138,7 @@ describe("reexecWithHeap", () => {
   const parent = path.join(dir, "parent.mjs");
   fs.writeFileSync(
     parent,
-    `import { reexecWithHeap } from ${JSON.stringify(heapMod)};\nawait reexecWithHeap(1024, ${JSON.stringify(child)}, process.argv.slice(2));\n`
+    `import { reexecWithHeap } from ${JSON.stringify(pathToFileURL(heapMod).href)};\nawait reexecWithHeap(1024, ${JSON.stringify(child)}, process.argv.slice(2));\n`
   );
 
   test("passes the exit code through", async () => {
