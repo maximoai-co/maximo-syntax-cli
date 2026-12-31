@@ -200,34 +200,8 @@ function formatContextAsMarkdownTable(data: ContextData): string {
   }
 
   // System tools (ant-only)
-  if (
-    systemTools &&
-    systemTools.length > 0 &&
-    process.env.USER_TYPE === 'ant'
-  ) {
-    output += `### [ANT-ONLY] System Tools\n\n`
-    output += `| Tool | Tokens |\n`
-    output += `|------|--------|\n`
-    for (const tool of systemTools) {
-      output += `| ${tool.name} | ${formatTokens(tool.tokens)} |\n`
-    }
-    output += `\n`
-  }
 
   // System prompt sections (ant-only)
-  if (
-    systemPromptSections &&
-    systemPromptSections.length > 0 &&
-    process.env.USER_TYPE === 'ant'
-  ) {
-    output += `### [ANT-ONLY] System Prompt Sections\n\n`
-    output += `| Section | Tokens |\n`
-    output += `|---------|--------|\n`
-    for (const section of systemPromptSections) {
-      output += `| ${section.name} | ${formatTokens(section.tokens)} |\n`
-    }
-    output += `\n`
-  }
 
   // Custom agents
   if (agents.length > 0) {
@@ -289,37 +263,6 @@ function formatContextAsMarkdownTable(data: ContextData): string {
   }
 
   // Message breakdown (ant-only)
-  if (messageBreakdown && process.env.USER_TYPE === 'ant') {
-    output += `### [ANT-ONLY] Message Breakdown\n\n`
-    output += `| Category | Tokens |\n`
-    output += `|----------|--------|\n`
-    output += `| Tool calls | ${formatTokens(messageBreakdown.toolCallTokens)} |\n`
-    output += `| Tool results | ${formatTokens(messageBreakdown.toolResultTokens)} |\n`
-    output += `| Attachments | ${formatTokens(messageBreakdown.attachmentTokens)} |\n`
-    output += `| Assistant messages (non-tool) | ${formatTokens(messageBreakdown.assistantMessageTokens)} |\n`
-    output += `| User messages (non-tool-result) | ${formatTokens(messageBreakdown.userMessageTokens)} |\n`
-    output += `\n`
-
-    if (messageBreakdown.toolCallsByType.length > 0) {
-      output += `#### Top Tools\n\n`
-      output += `| Tool | Call Tokens | Result Tokens |\n`
-      output += `|------|-------------|---------------|\n`
-      for (const tool of messageBreakdown.toolCallsByType) {
-        output += `| ${tool.name} | ${formatTokens(tool.callTokens)} | ${formatTokens(tool.resultTokens)} |\n`
-      }
-      output += `\n`
-    }
-
-    if (messageBreakdown.attachmentsByType.length > 0) {
-      output += `#### Top Attachments\n\n`
-      output += `| Attachment | Tokens |\n`
-      output += `|------------|--------|\n`
-      for (const attachment of messageBreakdown.attachmentsByType) {
-        output += `| ${attachment.name} | ${formatTokens(attachment.tokens)} |\n`
-      }
-      output += `\n`
-    }
-  }
 
   return output
 }

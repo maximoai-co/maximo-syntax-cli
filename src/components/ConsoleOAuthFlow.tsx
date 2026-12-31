@@ -623,17 +623,6 @@ function OAuthStatusMessage(t0: OAuthStatusMessageProps) {
             <Text>
               Maximo AI account with subscription ·{" "}
               <Text dimColor={true}>Plus, Prime and Pro</Text>
-              {false && (
-                <Text>
-                  {"\n"}
-                  <Text color="warning">[ANT-ONLY]</Text>{" "}
-                  <Text dimColor={true}>
-                    Please use this option unless you need to login to a special
-                    org for accessing sensitive data (e.g. customer data, HIPI
-                    data) with the Console option
-                  </Text>
-                </Text>
-              )}
               {"\n"}
             </Text>
           ),

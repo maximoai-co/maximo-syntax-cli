@@ -1,4 +1,3 @@
-import { getFeatureValue_CACHED_MAY_BE_STALE } from 'src/services/analytics/featureFlags.js'
 import type { EffortLevel } from '../effort.js'
 
 export type AntModel = {
@@ -32,33 +31,15 @@ export type AntModelOverrideConfig = {
 // @[MODEL LAUNCH]: Update maximo_ant_model_override with new ant-only models
 // @[MODEL LAUNCH]: Add the codename to scripts/excluded-strings.txt to prevent it from leaking to external builds.
 export function getAntModelOverrideConfig(): AntModelOverrideConfig | null {
-  if (process.env.USER_TYPE !== 'ant') {
-    return null
-  }
-  return getFeatureValue_CACHED_MAY_BE_STALE<AntModelOverrideConfig | null>(
-    'maximo_ant_model_override',
-    null,
-  )
+  return null
 }
 
 export function getAntModels(): AntModel[] {
-  if (process.env.USER_TYPE !== 'ant') {
-    return []
-  }
-  return getAntModelOverrideConfig()?.antModels ?? []
+  return []
 }
 
 export function resolveAntModel(
   model: string | undefined,
 ): AntModel | undefined {
-  if (process.env.USER_TYPE !== 'ant') {
-    return undefined
-  }
-  if (model === undefined) {
-    return undefined
-  }
-  const lower = model.toLowerCase()
-  return getAntModels().find(
-    m => m.alias === model || lower.includes(m.model.toLowerCase()),
-  )
+  return undefined
 }

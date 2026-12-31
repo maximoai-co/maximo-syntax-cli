@@ -112,7 +112,6 @@ const externalTips: Tip[] = [
       )} twice to enable.`,
     cooldownSessions: 5,
     isRelevant: async () => {
-      if (process.env.USER_TYPE === "ant") return false;
       const config = getGlobalConfig();
       // Show to users who haven't used plan mode recently (7+ days)
       const daysSinceLastUse = config.lastPlanModeUse
@@ -406,13 +405,7 @@ const externalTips: Tip[] = [
   {
     id: "shift-tab",
     content: async () =>
-      process.env.USER_TYPE === "ant"
-        ? `Hit ${getShortcutDisplay(
-            "chat:cycleMode",
-            "Chat",
-            "shift+tab"
-          )} to cycle between default mode and auto mode`
-        : `Hit ${getShortcutDisplay(
+      `Hit ${getShortcutDisplay(
             "chat:cycleMode",
             "Chat",
             "shift+tab"
@@ -468,7 +461,6 @@ const externalTips: Tip[] = [
       )} twice to activate Plan Mode and plan with Maximo Opus.`,
     cooldownSessions: 2,
     async isRelevant() {
-      if (process.env.USER_TYPE === "ant") return false;
       const config = getGlobalConfig();
       const modelSetting = getUserSpecifiedModelSetting();
       const hasOpusPlanMode = modelSetting === "opusplan";
@@ -632,26 +624,13 @@ const externalTips: Tip[] = [
     content: async () => "Use /feedback to help us improve!",
     cooldownSessions: 15,
     async isRelevant() {
-      if (process.env.USER_TYPE === "ant") {
-        return false;
-      }
       const config = getGlobalConfig();
       return config.numStartups > 5;
     },
   },
 ];
 const internalOnlyTips: Tip[] =
-  process.env.USER_TYPE === "ant"
-    ? [
-        {
-          id: "important-maximomd",
-          content: async () =>
-            '[ANT-ONLY] Use "IMPORTANT:" prefix for must-follow MAXIMO.md rules',
-          cooldownSessions: 30,
-          isRelevant: async () => true,
-        },
-      ]
-    : [];
+  [];
 
 function getCustomTips(): Tip[] {
   const settings = getInitialSettings();

@@ -2,10 +2,7 @@ import { feature } from "bun:bundle";
 import { APIUserAbortError } from "@anthropic-ai/sdk";
 import type { z } from "zod/v4";
 import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/featureFlags.js";
-import {
-  type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-  logEvent,
-} from "../../services/analytics/index.js";
+import { logEvent } from "../../services/analytics/index.js";
 import type { ToolPermissionContext, ToolUseContext } from "../../Tool.js";
 import type { PendingClassifierCheck } from "../../types/permissions.js";
 import { count } from "../../utils/array.js";
@@ -65,7 +62,6 @@ import {
 } from "../../utils/permissions/shellRuleMatching.js";
 import { getPlatform } from "../../utils/platform.js";
 import { SandboxManager } from "../../utils/sandbox/sandbox-adapter.js";
-import { jsonStringify } from "../../utils/slowOperations.js";
 import { windowsPathToPosixPath } from "../../utils/windowsPaths.js";
 import { BashTool } from "./BashTool.js";
 import { checkCommandOperatorPermissions } from "./bashCommandHelpers.js";
@@ -120,27 +116,7 @@ function logClassifierResultForAnts(
   descriptions: string[],
   result: ClassifierResult
 ): void {
-  if (process.env.USER_TYPE !== "ant") {
-    return;
-  }
-
-  logEvent("maximo_internal_bash_classifier_result", {
-    behavior:
-      behavior as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-    descriptions: jsonStringify(
-      descriptions
-    ) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-    matches: result.matches,
-    matchedDescription: (result.matchedDescription ??
-      "") as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-    confidence:
-      result.confidence as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-    reason:
-      result.reason as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-    // Note: command contains code/filepaths - this is ANT-ONLY so it's OK
-    command:
-      command as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-  });
+  return;
 }
 
 /**
@@ -171,7 +147,7 @@ export function getSimpleCommandPrefix(command: string): string | null {
   while (i < tokens.length && ENV_VAR_ASSIGN_RE.test(tokens[i]!)) {
     const varName = tokens[i]!.split("=")[0]!;
     const isAntOnlySafe =
-      process.env.USER_TYPE === "ant" && ANT_ONLY_SAFE_ENV_VARS.has(varName);
+      false;
     if (!SAFE_ENV_VARS.has(varName) && !isAntOnlySafe) {
       return null;
     }
@@ -247,7 +223,7 @@ export function getFirstWordPrefix(command: string): string | null {
   while (i < tokens.length && ENV_VAR_ASSIGN_RE.test(tokens[i]!)) {
     const varName = tokens[i]!.split("=")[0]!;
     const isAntOnlySafe =
-      process.env.USER_TYPE === "ant" && ANT_ONLY_SAFE_ENV_VARS.has(varName);
+      false;
     if (!SAFE_ENV_VARS.has(varName) && !isAntOnlySafe) {
       return null;
     }
@@ -326,7 +302,7 @@ function extractPrefixBeforeHeredoc(command: string): string | null {
   while (i < tokens.length && ENV_VAR_ASSIGN_RE.test(tokens[i]!)) {
     const varName = tokens[i]!.split("=")[0]!;
     const isAntOnlySafe =
-      process.env.USER_TYPE === "ant" && ANT_ONLY_SAFE_ENV_VARS.has(varName);
+      false;
     if (!SAFE_ENV_VARS.has(varName) && !isAntOnlySafe) {
       return null;
     }
@@ -588,7 +564,7 @@ export function stripSafeWrappers(command: string): string {
     if (envVarMatch) {
       const varName = envVarMatch[1]!;
       const isAntOnlySafe =
-        process.env.USER_TYPE === "ant" && ANT_ONLY_SAFE_ENV_VARS.has(varName);
+        false;
       if (SAFE_ENV_VARS.has(varName) || isAntOnlySafe) {
         stripped = stripped.replace(ENV_VAR_PATTERN, "");
       }

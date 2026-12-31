@@ -283,10 +283,6 @@ const extractSessionMemory = sequential(async function (
   // Check gate lazily when hook runs (cached, non-blocking)
   if (!isSessionMemoryGateEnabled()) {
     // Log gate failure once per session (ant-only)
-    if (process.env.USER_TYPE === 'ant' && !hasLoggedGateFailure) {
-      hasLoggedGateFailure = true
-      logEvent('maximo_session_memory_gate_disabled', {})
-    }
     return
   }
 
@@ -360,11 +356,6 @@ export function initSessionMemory(): void {
   const autoCompactEnabled = isAutoCompactEnabled()
 
   // Log initialization state (ant-only to avoid noise in external logs)
-  if (process.env.USER_TYPE === 'ant') {
-    logEvent('maximo_session_memory_init', {
-      auto_compact_enabled: autoCompactEnabled,
-    })
-  }
 
   if (!autoCompactEnabled) {
     return

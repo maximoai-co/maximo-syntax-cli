@@ -38,7 +38,6 @@ export function isMcpInstructionsDeltaEnabled(): boolean {
   if (isEnvTruthy(process.env.MAXIMO_SYNTAX_MCP_INSTR_DELTA)) return true
   if (isEnvDefinedFalsy(process.env.MAXIMO_SYNTAX_MCP_INSTR_DELTA)) return false
   return (
-    process.env.USER_TYPE === 'ant' ||
     getFeatureValue_CACHED_MAY_BE_STALE('maximo_basalt_3kr', false)
   )
 }

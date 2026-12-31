@@ -1,6 +1,5 @@
 import { BASH_TOOL_NAME } from "../../../tools/BashTool/toolName.js";
 import { extractOutputRedirections } from "../../../utils/bash/commands.js";
-import { isClassifierPermissionsEnabled } from "../../../utils/permissions/bashClassifier.js";
 import type { PermissionDecisionReason } from "../../../utils/permissions/PermissionResult.js";
 import type { PermissionUpdate } from "../../../utils/permissions/PermissionUpdateSchema.js";
 import { shouldShowAlwaysAllowOptions } from "../../../utils/permissions/permissionsLoader.js";
@@ -136,31 +135,6 @@ export function bashToolUseOptions({
     const editablePrefixShown = options.some(
       (o) => o.value === "yes-prefix-edited"
     );
-    if (
-      "external" === "ant" &&
-      !editablePrefixShown &&
-      isClassifierPermissionsEnabled() &&
-      onClassifierDescriptionChange &&
-      !initialClassifierDescriptionEmpty &&
-      !descriptionAlreadyExists(
-        classifierDescription ?? "",
-        existingAllowDescriptions
-      ) &&
-      decisionReason?.type !== "classifier"
-    ) {
-      options.push({
-        type: "input",
-        label: "Yes, and don\u2019t ask again for",
-        value: "yes-classifier-reviewed",
-        placeholder: "describe what to allow...",
-        initialValue: classifierDescription ?? "",
-        onChange: onClassifierDescriptionChange,
-        allowEmptySubmitToCancel: true,
-        showLabelWithValue: true,
-        labelValueSeparator: ": ",
-        resetCursorOnUpdate: true,
-      });
-    }
   }
   if (noInputMode) {
     options.push({

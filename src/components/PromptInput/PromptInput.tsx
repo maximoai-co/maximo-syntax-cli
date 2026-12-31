@@ -100,10 +100,7 @@ import {
 import type { ToolPermissionContext } from "../../Tool.js";
 import { getRunningTeammatesSorted } from "../../tasks/InProcessTeammateTask/InProcessTeammateTask.js";
 import type { InProcessTeammateTaskState } from "../../tasks/InProcessTeammateTask/types.js";
-import {
-  isPanelAgentTask,
-  type LocalAgentTaskState,
-} from "../../tasks/LocalAgentTask/LocalAgentTask.js";
+import { type LocalAgentTaskState } from "../../tasks/LocalAgentTask/LocalAgentTask.js";
 import { isBackgroundTask } from "../../tasks/types.js";
 import {
   AGENT_COLOR_TO_THEME_COLOR,
@@ -532,9 +529,9 @@ function PromptInput({
     replBridgeConnected && (replBridgeExplicit || replBridgeReconnecting);
   // Tmux pill (ant-only) — visible when there's an active tungsten session
   const hasTungstenSession = useAppState(
-    (s) => "external" === "ant" && s.tungstenActiveSession !== undefined
+    (s) => false
   );
-  const tmuxFooterVisible = "external" === "ant" && hasTungstenSession;
+  const tmuxFooterVisible = false;
   // WebBrowser pill — visible when a browser is open
   const bagelFooterVisible = useAppState((s) => false);
   const teamContext = useAppState((s) => s.teamContext);
@@ -668,7 +665,7 @@ function PromptInput({
     () =>
       Object.values(tasks).some(
         (t) =>
-          isBackgroundTask(t) && !("external" === "ant" && isPanelAgentTask(t))
+          isBackgroundTask(t) && true
       ),
     [tasks]
   );
@@ -749,8 +746,7 @@ function PromptInput({
   // pill must stay navigable whenever the panel has rows — not just when
   // something is running.
   const tasksFooterVisible =
-    (runningTaskCount > 0 ||
-      ("external" === "ant" && coordinatorTaskCount > 0)) &&
+    (runningTaskCount > 0) &&
     !shouldHideTasksFooter(tasks, showSpinnerTree);
   const teamsFooterVisible = cachedTeams.length > 0;
   const footerItems = useMemo(
@@ -2506,25 +2502,10 @@ function PromptInput({
     {
       "footer:up": () => {
         // ↑ scrolls within the coordinator task list before leaving the pill
-        if (
-          tasksSelected &&
-          "external" === "ant" &&
-          coordinatorTaskCount > 0 &&
-          coordinatorTaskIndex > minCoordinatorIndex
-        ) {
-          setCoordinatorTaskIndex((prev) => prev - 1);
-          return;
-        }
         navigateFooter(-1, true);
       },
       "footer:down": () => {
         // ↓ scrolls within the coordinator task list, never leaves the pill
-        if (tasksSelected && "external" === "ant" && coordinatorTaskCount > 0) {
-          if (coordinatorTaskIndex < coordinatorTaskCount - 1) {
-            setCoordinatorTaskIndex((prev) => prev + 1);
-          }
-          return;
-        }
         if (tasksSelected && !isTeammateMode) {
           setShowBashesDialog(true);
           selectFooterItem(null);
@@ -2585,21 +2566,6 @@ function PromptInput({
             }
             break;
           case "tmux":
-            if ("external" === "ant") {
-              setAppState((prev) =>
-                prev.tungstenPanelAutoHidden
-                  ? {
-                      ...prev,
-                      tungstenPanelAutoHidden: false,
-                    }
-                  : {
-                      ...prev,
-                      tungstenPanelVisible: !(
-                        prev.tungstenPanelVisible ?? true
-                      ),
-                    }
-              );
-            }
             break;
           case "bagel":
             break;

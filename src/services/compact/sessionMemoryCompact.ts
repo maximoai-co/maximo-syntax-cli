@@ -5,9 +5,7 @@ import { preservePermissionUserTurns } from "../../utils/permissions/permissionC
 
 import type { AgentId } from '../../types/ids.js'
 import type { HookResultMessage, Message } from '../../types/message.js'
-import { logForDebugging } from '../../utils/debug.js'
 import { isEnvTruthy } from '../../utils/envUtils.js'
-import { errorMessage } from '../../utils/errors.js'
 import {
   createCompactBoundaryMessage,
   createUserMessage,
@@ -422,13 +420,6 @@ export function shouldUseSessionMemoryCompaction(): boolean {
   const shouldUse = sessionMemoryFlag && smCompactFlag
 
   // Log flag states for debugging (ant-only to avoid noise in external logs)
-  if (process.env.USER_TYPE === 'ant') {
-    logEvent('maximo_sm_compact_flag_check', {
-      maximo_session_memory: sessionMemoryFlag,
-      maximo_sm_compact: smCompactFlag,
-      should_use: shouldUse,
-    })
-  }
 
   return shouldUse
 }
@@ -627,9 +618,6 @@ export async function trySessionMemoryCompaction(
     // Use logEvent instead of logError since errors here are expected
     // (e.g., file not found, path issues) and shouldn't go to error logs
     logEvent('maximo_sm_compact_error', {})
-    if (process.env.USER_TYPE === 'ant') {
-      logForDebugging(`Session memory compaction error: ${errorMessage(error)}`)
-    }
     return null
   }
 }

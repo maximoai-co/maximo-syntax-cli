@@ -653,18 +653,6 @@ function OverviewTab({
       </Box>
 
       {/* Speculation time saved (ant-only) */}
-      {"external" === "ant" && stats.totalSpeculationTimeSavedMs > 0 && (
-        <Box flexDirection="row" gap={4}>
-          <Box flexDirection="column" width={28}>
-            <Text wrap="truncate">
-              Speculation saved:{" "}
-              <Text color="maximo">
-                {formatDuration(stats.totalSpeculationTimeSavedMs)}
-              </Text>
-            </Text>
-          </Box>
-        </Box>
-      )}
 
       {/* Shot stats (ant-only) */}
       {shotStatsData && (
@@ -1471,10 +1459,6 @@ function renderOverviewToAnsi(stats: MaximoCodeStats): string[] {
   lines.push(row("Active days", activeDaysVal, "Peak hour", peakHourVal));
 
   // Speculation time saved (ant-only)
-  if ("external" === "ant" && stats.totalSpeculationTimeSavedMs > 0) {
-    const label = "Speculation saved:".padEnd(COL1_LABEL_WIDTH);
-    lines.push(label + h(formatDuration(stats.totalSpeculationTimeSavedMs)));
-  }
 
   // Shot stats (ant-only)
   if (feature("SHOT_STATS") && stats.shotDistribution) {

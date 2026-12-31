@@ -14,7 +14,6 @@ import {
   getSessionId,
 } from "../../bootstrap/state.js";
 import { MaximoCodeInternalEvent } from "../../types/generated/events_mono/claude_code/v1/claude_code_internal_event.js";
-import { logForDebugging } from "../../utils/debug.js";
 import { getMaximoConfigHomeDir } from "../../utils/envUtils.js";
 import { errorMessage, isFsInaccessible, toError } from "../../utils/errors.js";
 import { readJSONLFile } from "../../utils/json.js";
@@ -240,26 +239,13 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
       return;
     }
 
-    if (process.env.USER_TYPE === "ant") {
-      logForDebugging(
-        `1P event logging: retrying ${events.length} events from previous batch`
-      );
-    }
 
     const failedEvents = await this.sendEventsInBatches(events);
     if (failedEvents.length === 0) {
       await this.deleteFile(filePath);
-      if (process.env.USER_TYPE === "ant") {
-        logForDebugging("1P event logging: previous batch retry succeeded");
-      }
     } else {
       // Save only the failed events back (not all original events)
       await this.saveEventsToFile(filePath, failedEvents);
-      if (process.env.USER_TYPE === "ant") {
-        logForDebugging(
-          `1P event logging: previous batch retry failed, ${failedEvents.length} events remain`
-        );
-      }
     }
   }
 
@@ -268,11 +254,6 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
     resultCallback: (result: ExportResult) => void
   ): Promise<void> {
     if (this.isShutdown) {
-      if (process.env.USER_TYPE === "ant") {
-        logForDebugging(
-          "1P event logging export failed: Exporter has been shutdown"
-        );
-      }
       resultCallback({
         code: ExportResultCode.FAILED,
         error: new Error("Exporter has been shutdown"),
@@ -352,11 +333,6 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
       }
       resultCallback({ code: ExportResultCode.SUCCESS });
     } catch (error) {
-      if (process.env.USER_TYPE === "ant") {
-        logForDebugging(
-          `1P event logging export failed: ${errorMessage(error)}`
-        );
-      }
       logError(error);
       resultCallback({
         code: ExportResultCode.FAILED,
@@ -374,11 +350,6 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
       batches.push(events.slice(i, i + this.maxBatchSize));
     }
 
-    if (process.env.USER_TYPE === "ant") {
-      logForDebugging(
-        `1P event logging: exporting ${events.length} events in ${batches.length} batch(es)`
-      );
-    }
 
     // Send each batch with delay between them. On first failure, assume the
     // endpoint is down and short-circuit: queue the failed batch plus all
@@ -394,14 +365,6 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
         lastErrorContext = getAxiosErrorContext(error);
         for (let j = i; j < batches.length; j++) {
           failedBatchEvents.push(...batches[j]!);
-        }
-        if (process.env.USER_TYPE === "ant") {
-          const skipped = batches.length - 1 - i;
-          logForDebugging(
-            `1P event logging: batch ${i + 1}/${
-              batches.length
-            } failed (${lastErrorContext}); short-circuiting ${skipped} remaining batch(es)`
-          );
         }
         break;
       }
@@ -445,11 +408,6 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
       this.maxBackoffDelayMs
     );
 
-    if (process.env.USER_TYPE === "ant") {
-      logForDebugging(
-        `1P event logging: scheduling backoff retry in ${delay}ms (attempt ${this.attempts})`
-      );
-    }
 
     this.cancelBackoff = this.schedule(async () => {
       this.cancelBackoff = null;
@@ -466,11 +424,6 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
       if (events.length === 0) break;
 
       if (this.attempts >= this.maxAttempts) {
-        if (process.env.USER_TYPE === "ant") {
-          logForDebugging(
-            `1P event logging: max attempts (${this.maxAttempts}) reached, dropping ${events.length} events`
-          );
-        }
         await this.deleteFile(filePath);
         this.resetBackoff();
         return;
@@ -481,13 +434,6 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
       // Clear file before retry (we have events in memory now)
       await this.deleteFile(filePath);
 
-      if (process.env.USER_TYPE === "ant") {
-        logForDebugging(
-          `1P event logging: retrying ${events.length} failed events (attempt ${
-            this.attempts + 1
-          })`
-        );
-      }
 
       const failedEvents = await this.sendEventsInBatches(events);
       this.attempts++;
@@ -503,9 +449,6 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
 
       // Success - reset backoff and continue loop to drain any newly queued events
       this.resetBackoff();
-      if (process.env.USER_TYPE === "ant") {
-        logForDebugging("1P event logging: backoff retry succeeded");
-      }
     }
   }
 
@@ -551,14 +494,6 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
     withAuth: boolean,
     responseData: unknown
   ): void {
-    if (process.env.USER_TYPE === "ant") {
-      logForDebugging(
-        `1P event logging: ${eventCount} events exported successfully${
-          withAuth ? " (with auth)" : " (without auth)"
-        }`
-      );
-      logForDebugging(`API Response: ${jsonStringify(responseData, null, 2)}`);
-    }
   }
 
   private hrTimeToDate(hrTime: HrTime): Date {
@@ -590,11 +525,6 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
 
       if (!coreMetadata) {
         // Emit partial event if core metadata is missing
-        if (process.env.USER_TYPE === "ant") {
-          logForDebugging(
-            `1P event logging: core_metadata missing for event ${eventName}`
-          );
-        }
         events.push({
           event_type: "MaximoCodeInternalEvent",
           event_data: MaximoCodeInternalEvent.toJSON({
@@ -673,16 +603,10 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
     this.isShutdown = true;
     this.resetBackoff();
     await this.forceFlush();
-    if (process.env.USER_TYPE === "ant") {
-      logForDebugging("1P event logging exporter shutdown complete");
-    }
   }
 
   async forceFlush(): Promise<void> {
     await Promise.all(this.pendingExports);
-    if (process.env.USER_TYPE === "ant") {
-      logForDebugging("1P event logging exporter flush complete");
-    }
   }
 }
 

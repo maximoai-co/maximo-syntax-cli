@@ -167,3 +167,36 @@ test("X1: the bundle has no removed Anthropic endpoints", () => {
     expect(bundle.includes(gone) ? gone : null).toBeNull();
   }
 });
+
+test("X4: no staff-only branches are left in the source", () => {
+  const root = path.join(import.meta.dir, "../../src");
+  const check = /(?:USER_TYPE\s*[!=]==?\s*['"]ant['"]|['"]external['"]\s*[!=]==?\s*['"]ant['"])/;
+  const hits: string[] = [];
+  const walk = (dir: string) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.tsx?$/.test(e.name)) {
+        fs.readFileSync(p, "utf8").split("\n").forEach((line, i) => {
+          const code = line.replace(/\/\/.*$/, "");
+          if (!/^\s*\*/.test(line) && check.test(code)) hits.push(`${path.relative(root, p)}:${i + 1}`);
+        });
+      }
+    }
+  };
+  walk(root);
+  expect(hits).toEqual([]);
+});
+
+test("X4: setting USER_TYPE=ant unlocks nothing", async () => {
+  const home = makeHome();
+  const mock = await startMockModel([{ text: "done" }]);
+  try {
+    const r = await runPrompt("hi", { env: mockEnv(home, mock, { USER_TYPE: "ant" }) });
+    expect(r.code).toBe(0);
+    expect(String(r.out ?? "") + String(r.err ?? "")).not.toContain("ANT-ONLY");
+    expect(r.events.find((e: any) => e.type === "result")?.subtype).toBe("success");
+  } finally {
+    await mock.close();
+  }
+}, T);

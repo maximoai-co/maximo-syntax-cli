@@ -408,7 +408,6 @@ function should1hCacheTTL(querySource?: QuerySource): boolean {
   let userEligible = getPromptCache1hEligible();
   if (userEligible === null) {
     userEligible =
-      process.env.USER_TYPE === "ant" ||
       (isMaximoAISubscriber() && !currentLimits.isUsingOverage);
     setPromptCache1hEligible(userEligible);
   }
@@ -456,14 +455,6 @@ function configureEffortParams(
     // Send string effort level as is
     outputConfig.effort = effortValue;
     betas.push(EFFORT_BETA_HEADER);
-  } else if (process.env.USER_TYPE === "ant") {
-    // Numeric effort override - ant-only (uses anthropic_internal)
-    const existingInternal =
-      (extraBodyParams.anthropic_internal as Record<string, unknown>) || {};
-    extraBodyParams.anthropic_internal = {
-      ...existingInternal,
-      effort_override: effortValue,
-    };
   }
 }
 
@@ -2004,13 +1995,6 @@ async function* queryModel(
             usage = updateUsage(usage, part.message?.usage);
             // Capture research from message_start if available (internal only).
             // Always overwrite with the latest value.
-            if (
-              process.env.USER_TYPE === "ant" &&
-              "research" in (part.message as unknown as Record<string, unknown>)
-            ) {
-              research = (part.message as unknown as Record<string, unknown>)
-                .research;
-            }
             break;
           }
           case "content_block_start":
@@ -2184,9 +2168,6 @@ async function* queryModel(
             }
             // Capture research from content_block_delta if available (internal only).
             // Always overwrite with the latest value.
-            if (process.env.USER_TYPE === "ant" && "research" in part) {
-              research = (part as { research: unknown }).research;
-            }
             break;
           }
           case "content_block_stop": {
@@ -2223,8 +2204,6 @@ async function* queryModel(
               type: "assistant",
               uuid: randomUUID(),
               timestamp: new Date().toISOString(),
-              ...(process.env.USER_TYPE === "ant" &&
-                research !== undefined && { research }),
               ...(advisorModel && { advisorModel }),
             };
             newMessages.push(m);
@@ -2237,15 +2216,6 @@ async function* queryModel(
             // Always overwrite with the latest value. Also write back to
             // already-yielded messages since message_delta arrives after
             // content_block_stop.
-            if (
-              process.env.USER_TYPE === "ant" &&
-              "research" in (part as unknown as Record<string, unknown>)
-            ) {
-              research = (part as unknown as Record<string, unknown>).research;
-              for (const msg of newMessages) {
-                msg.research = research;
-              }
-            }
 
             // Write final usage and stop_reason back to the last yielded
             // message. Messages are created at content_block_stop from
@@ -2619,10 +2589,6 @@ async function* queryModel(
         type: "assistant",
         uuid: randomUUID(),
         timestamp: new Date().toISOString(),
-        ...(process.env.USER_TYPE === "ant" &&
-          research !== undefined && {
-            research,
-          }),
         ...(advisorModel && {
           advisorModel,
         }),
@@ -2716,8 +2682,6 @@ async function* queryModel(
           type: "assistant",
           uuid: randomUUID(),
           timestamp: new Date().toISOString(),
-          ...(process.env.USER_TYPE === "ant" &&
-            research !== undefined && { research }),
           ...(advisorModel && { advisorModel }),
         };
         newMessages.push(m);

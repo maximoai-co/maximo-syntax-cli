@@ -1,9 +1,5 @@
 import axios, { type AxiosResponse } from "axios";
 import { LRUCache } from "lru-cache";
-import {
-  type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-  logEvent,
-} from "../../services/analytics/index.js";
 import { queryHaiku } from "../../services/api/maximo.js";
 import { AbortError } from "../../utils/errors.js";
 import { getWebFetchUserAgent } from "../../utils/http.js";
@@ -319,12 +315,6 @@ export async function getURLMarkdownContent(
     // received every fetched hostname; the local checks above and the
     // permission rules still apply.
 
-    if (process.env.USER_TYPE === "ant") {
-      logEvent("maximo_web_fetch_host", {
-        hostname:
-          hostname as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      });
-    }
   } catch (e) {
     logError(e);
   }

@@ -59,29 +59,12 @@ import {
   mergeFileStateCaches,
   READ_FILE_STATE_CACHE_SIZE,
 } from "../utils/fileStateCache.js";
-import {
-  updateLastInteractionTime,
-  getLastInteractionTime,
-  getOriginalCwd,
-  getProjectRoot,
-  getSessionId,
-  switchSession,
-  setCostStateForRestore,
-  getTurnHookDurationMs,
-  getTurnHookCount,
-  resetTurnHookDuration,
-  getTurnToolDurationMs,
-  getTurnToolCount,
-  resetTurnToolDuration,
-  getTurnClassifierDurationMs,
-  getTurnClassifierCount,
-  resetTurnClassifierDuration,
-} from "../bootstrap/state.js";
+import { updateLastInteractionTime, getLastInteractionTime, getOriginalCwd, getProjectRoot, getSessionId, switchSession, setCostStateForRestore, resetTurnHookDuration, resetTurnToolDuration, resetTurnClassifierDuration } from "../bootstrap/state.js";
 import { asSessionId, asAgentId } from "../types/ids.js";
 import { logForDebugging } from "../utils/debug.js";
 import { QueryGuard } from "../utils/QueryGuard.js";
 import { isEnvTruthy } from "../utils/envUtils.js";
-import { formatTokens, truncateToWidth } from "../utils/format.js";
+import { formatTokens } from "../utils/format.js";
 import { consumeEarlyInput } from "../utils/earlyInput.js";
 import { setMemberActive } from "../utils/swarm/teamHelpers.js";
 import {
@@ -145,7 +128,6 @@ import type { DirectConnectConfig } from "../server/directConnectManager.js";
 import { useSSHSession } from "../hooks/useSSHSession.js";
 import { useAssistantHistory } from "../hooks/useAssistantHistory.js";
 import type { SSHSession } from "../ssh/createSSHSession.js";
-import { SkillImprovementSurvey } from "../components/SkillImprovementSurvey.js";
 import { useSkillImprovementSurvey } from "../hooks/useSkillImprovementSurvey.js";
 import { useMoreRight } from "../moreright/useMoreRight.js";
 import {
@@ -207,20 +189,14 @@ const VoiceKeybindingHandler: typeof import("../hooks/useVoiceIntegration.js").V
 // builds eliminate the module entirely (including its two O(n) useMemos that run
 // on every messages change, plus the GrowthBook fetch).
 const useFrustrationDetection: typeof import("../components/FeedbackSurvey/useFrustrationDetection.js").useFrustrationDetection =
-  "external" === "ant"
-    ? require("../components/FeedbackSurvey/useFrustrationDetection.js")
-        .useFrustrationDetection
-    : () => ({
+  () => ({
         state: "closed",
         handleTranscriptSelect: () => {},
       });
 // Ant-only org warning. Conditional require so the org UUID list is
 // eliminated from external builds (one UUID is on excluded-strings).
 const useAntOrgWarningNotification: typeof import("../hooks/notifs/useAntOrgWarningNotification.js").useAntOrgWarningNotification =
-  "external" === "ant"
-    ? require("../hooks/notifs/useAntOrgWarningNotification.js")
-        .useAntOrgWarningNotification
-    : () => {};
+  () => {};
 // Dead code elimination: conditional import for coordinator mode
 const getCoordinatorUserContext: (
   mcpClients: ReadonlyArray<{
@@ -250,34 +226,14 @@ import { WEB_FETCH_TOOL_NAME } from "../tools/WebFetchTool/prompt.js";
 import { SLEEP_TOOL_NAME } from "../tools/SleepTool/prompt.js";
 import { clearSpeculativeChecks } from "../tools/BashTool/bashPermissions.js";
 import type { AutoUpdaterResult } from "../utils/autoUpdater.js";
-import {
-  getGlobalConfig,
-  saveGlobalConfig,
-  getGlobalConfigWriteCount,
-} from "../utils/config.js";
+import { getGlobalConfig, saveGlobalConfig } from "../utils/config.js";
 import { hasConsoleBillingAccess } from "../utils/billing.js";
 import {
   logEvent,
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 } from "src/services/analytics/index.js";
 import { getFeatureValue_CACHED_MAY_BE_STALE } from "src/services/analytics/featureFlags.js";
-import {
-  textForResubmit,
-  handleMessageFromStream,
-  type StreamingToolUse,
-  type StreamingThinking,
-  isCompactBoundaryMessage,
-  getMessagesAfterCompactBoundary,
-  getContentText,
-  createUserMessage,
-  createAssistantMessage,
-  createTurnDurationMessage,
-  createAgentsKilledMessage,
-  createApiMetricsMessage,
-  createSystemMessage,
-  createCommandInputMessage,
-  formatCommandInputTags,
-} from "../utils/messages.js";
+import { textForResubmit, handleMessageFromStream, type StreamingToolUse, type StreamingThinking, isCompactBoundaryMessage, getMessagesAfterCompactBoundary, getContentText, createUserMessage, createAssistantMessage, createTurnDurationMessage, createAgentsKilledMessage, createSystemMessage, createCommandInputMessage, formatCommandInputTags } from "../utils/messages.js";
 import { generateSessionTitle } from "../utils/sessionTitle.js";
 import {
   BASH_INPUT_TAG,
@@ -429,7 +385,6 @@ const useScheduledTasks = feature("AGENT_TRIGGERS")
   : null;
 /* eslint-enable @typescript-eslint/no-require-imports */
 import { isAgentSwarmsEnabled } from "../utils/agentSwarmsEnabled.js";
-import { useTaskListWatcher } from "../hooks/useTaskListWatcher.js";
 import type {
   SandboxAskCallback,
   NetworkHostPattern,
@@ -471,18 +426,11 @@ import { RemoteCallout } from "../components/RemoteCallout.js";
 import { getAPIProvider } from "../utils/model/providers.js";
 /* eslint-disable custom-rules/no-process-env-top-level, @typescript-eslint/no-require-imports */
 const AntModelSwitchCallout =
-  "external" === "ant"
-    ? require("../components/AntModelSwitchCallout.js").AntModelSwitchCallout
-    : null;
+  null;
 const shouldShowAntModelSwitch =
-  "external" === "ant"
-    ? require("../components/AntModelSwitchCallout.js")
-        .shouldShowModelSwitchCallout
-    : (): boolean => false;
+  (): boolean => false;
 const UndercoverAutoCallout =
-  "external" === "ant"
-    ? require("../components/UndercoverAutoCallout.js").UndercoverAutoCallout
-    : null;
+  null;
 /* eslint-enable custom-rules/no-process-env-top-level, @typescript-eslint/no-require-imports */
 import { activityManager } from "../utils/activityManager.js";
 import { createAbortController } from "../utils/abortController.js";
@@ -546,7 +494,6 @@ import {
   type AutoRunIssueReason,
 } from "../utils/autoRunIssue.js";
 import type { HookProgress } from "../types/hooks.js";
-import { TungstenLiveMonitor } from "../tools/TungstenTool/TungstenLiveMonitor.js";
 /* eslint-disable @typescript-eslint/no-require-imports */
 const WebBrowserPanelModule = feature("WEB_BROWSER_TOOL")
   ? (require("../tools/WebBrowserTool/WebBrowserPanel.js") as typeof import("../tools/WebBrowserTool/WebBrowserPanel.js"))
@@ -559,7 +506,6 @@ import {
   CompanionFloatingBubble,
   MIN_COLS_FOR_FULL_SPRITE,
 } from "../buddy/CompanionSprite.js";
-import { DevBar } from "../components/DevBar.js";
 // Session manager removed - using AppState now
 import type { RemoteSessionConfig } from "../remote/RemoteSessionManager.js";
 import { REMOTE_SAFE_COMMANDS } from "../commands.js";
@@ -989,7 +935,7 @@ export function REPL({
     []
   );
   const moreRightEnabled = useMemo(
-    () => "external" === "ant" && isEnvTruthy(process.env.CLAUDE_MORERIGHT),
+    () => false,
     []
   );
   const disableVirtualScroll = useMemo(
@@ -1152,9 +1098,6 @@ export function REPL({
   const [showIdeOnboarding, setShowIdeOnboarding] = useState(false);
   // Dead code elimination: model switch callout state (ant-only)
   const [showModelSwitchCallout, setShowModelSwitchCallout] = useState(() => {
-    if ("external" === "ant") {
-      return shouldShowAntModelSwitch();
-    }
     return false;
   });
   const [showEffortCallout, setShowEffortCallout] = useState(() =>
@@ -1479,21 +1422,6 @@ export function REPL({
   }, []);
   const [showUndercoverCallout, setShowUndercoverCallout] = useState(false);
   useEffect(() => {
-    if ("external" === "ant") {
-      void (async () => {
-        // Wait for repo classification to settle (memoized, no-op if primed).
-        const { isInternalModelRepo } = await import(
-          "../utils/commitAttribution.js"
-        );
-        await isInternalModelRepo();
-        const { shouldShowUndercoverAutoNotice } = await import(
-          "../utils/undercover.js"
-        );
-        if (shouldShowUndercoverAutoNotice()) {
-          setShowUndercoverCallout(true);
-        }
-      })();
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [toolJSX, setToolJSXInternal] = useState<{
@@ -2785,20 +2713,8 @@ export function REPL({
     if (allowDialogsWithAnimation && showIdeOnboarding) return "ide-onboarding";
 
     // Model switch callout (ant-only, eliminated from external builds)
-    if (
-      "external" === "ant" &&
-      allowDialogsWithAnimation &&
-      showModelSwitchCallout
-    )
-      return "model-switch";
 
     // Undercover auto-enable explainer (ant-only, eliminated from external builds)
-    if (
-      "external" === "ant" &&
-      allowDialogsWithAnimation &&
-      showUndercoverCallout
-    )
-      return "undercover-callout";
 
     // Effort callout (shown once for Opus 4.6 users when effort is enabled)
     if (allowDialogsWithAnimation && showEffortCallout) return "effort-callout";
@@ -3330,19 +3246,7 @@ export function REPL({
         discoveredSkillNames: discoveredSkillNamesRef.current,
         setResponseLength,
         pushApiMetricsEntry:
-          "external" === "ant"
-            ? (ttftMs: number) => {
-                const now = Date.now();
-                const baseline = responseLengthRef.current;
-                apiMetricsRef.current.push({
-                  ttftMs,
-                  firstTokenTime: now,
-                  lastTokenTime: now,
-                  responseLengthBaseline: baseline,
-                  endResponseLength: baseline,
-                });
-              }
-            : undefined,
+          undefined,
         setStreamMode,
         onCompactProgress: (event) => {
           switch (event.type) {
@@ -3843,44 +3747,6 @@ export function REPL({
 
       // Capture ant-only API metrics before resetLoadingState clears the ref.
       // For multi-request turns (tool use loops), compute P50 across all requests.
-      if ("external" === "ant" && apiMetricsRef.current.length > 0) {
-        const entries = apiMetricsRef.current;
-        const ttfts = entries.map((e) => e.ttftMs);
-        // Compute per-request OTPS using only active streaming time and
-        // streaming-only content. endResponseLength tracks content added by
-        // streaming deltas only, excluding subagent/compaction inflation.
-        const otpsValues = entries.map((e) => {
-          const delta = Math.round(
-            (e.endResponseLength - e.responseLengthBaseline) / 4
-          );
-          const samplingMs = e.lastTokenTime - e.firstTokenTime;
-          return samplingMs > 0 ? Math.round(delta / (samplingMs / 1000)) : 0;
-        });
-        const isMultiRequest = entries.length > 1;
-        const hookMs = getTurnHookDurationMs();
-        const hookCount = getTurnHookCount();
-        const toolMs = getTurnToolDurationMs();
-        const toolCount = getTurnToolCount();
-        const classifierMs = getTurnClassifierDurationMs();
-        const classifierCount = getTurnClassifierCount();
-        const turnMs = Date.now() - loadingStartTimeRef.current;
-        setMessages((prev) => [
-          ...prev,
-          createApiMetricsMessage({
-            ttftMs: isMultiRequest ? median(ttfts) : ttfts[0]!,
-            otps: isMultiRequest ? median(otpsValues) : otpsValues[0]!,
-            isP50: isMultiRequest,
-            hookDurationMs: hookMs > 0 ? hookMs : undefined,
-            hookCount: hookCount > 0 ? hookCount : undefined,
-            turnDurationMs: turnMs > 0 ? turnMs : undefined,
-            toolDurationMs: toolMs > 0 ? toolMs : undefined,
-            toolCount: toolCount > 0 ? toolCount : undefined,
-            classifierDurationMs: classifierMs > 0 ? classifierMs : undefined,
-            classifierCount: classifierCount > 0 ? classifierCount : undefined,
-            configWriteCount: getGlobalConfigWriteCount(),
-          }),
-        ]);
-      }
       resetLoadingState();
 
       // Log query profiling report if enabled
@@ -4025,16 +3891,6 @@ export function REPL({
           // minutes — wiping the session made the pill disappear entirely, forcing
           // the user to re-invoke Tmux just to peek. Skip on abort so the panel
           // stays open for inspection (matches the turn-duration guard below).
-          if ("external" === "ant" && !abortController.signal.aborted) {
-            setAppState((prev) => {
-              if (prev.tungstenActiveSession === undefined) return prev;
-              if (prev.tungstenPanelAutoHidden === true) return prev;
-              return {
-                ...prev,
-                tungstenPanelAutoHidden: true,
-              };
-            });
-          }
 
           // Capture budget info before clearing (ant-only)
           let budgetInfo:
@@ -4188,9 +4044,7 @@ export function REPL({
 
       // Atomically: clear initial message, set permission mode and rules, and store plan for verification
       const shouldStorePlanForVerification =
-        initialMsg.message.planContent &&
-        "external" === "ant" &&
-        isEnvTruthy(undefined);
+        false;
       setAppState((prev) => {
         // Build and apply permission updates (mode + allowedPrompts rules)
         let updatedToolPermissionContext = initialMsg.mode
@@ -4907,7 +4761,7 @@ export function REPL({
 
   // Handler for when user presses 1 on survey thanks screen to share details
   const handleSurveyRequestFeedback = useCallback(() => {
-    const command = "external" === "ant" ? "/issue" : "/feedback";
+    const command = "/feedback";
     onSubmit(command, {
       setCursorOffset: () => {},
       clearBuffer: () => {},
@@ -5502,39 +5356,6 @@ export function REPL({
   // - Workers receive permission responses via mailbox messages
   // - Leaders receive permission requests via mailbox messages
 
-  if ("external" === "ant") {
-    // Tasks mode: watch for tasks and auto-process them
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    // biome-ignore lint/correctness/useHookAtTopLevel: conditional for dead code elimination in external builds
-    useTaskListWatcher({
-      taskListId,
-      isLoading,
-      onSubmitTask: handleIncomingPrompt,
-    });
-
-    // Loop mode: auto-tick when enabled (via /job command)
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    // biome-ignore lint/correctness/useHookAtTopLevel: conditional for dead code elimination in external builds
-    useProactive?.({
-      // Suppress ticks while an initial message is pending — the initial
-      // message will be processed asynchronously and a premature tick would
-      // race with it, causing concurrent-query enqueue of expanded skill text.
-      isLoading: isLoading || initialMessage !== null,
-      queuedCommandsLength: queuedCommands.length,
-      hasActiveLocalJsxUI: isShowingLocalJSXCommand,
-      isInPlanMode: toolPermissionContext.mode === "plan",
-      onSubmitTick: (prompt: string) =>
-        handleIncomingPrompt(prompt, {
-          isMeta: true,
-        }),
-      onQueueTick: (prompt: string) =>
-        enqueue({
-          mode: "prompt",
-          value: prompt,
-          isMeta: true,
-        }),
-    });
-  }
 
   // Abort the current operation when a 'now' priority message arrives
   // (e.g. from a chat UI client via UDS).
@@ -5637,13 +5458,6 @@ export function REPL({
       currentHooks[0]?.data.hookEvent === "SubagentStop"
         ? "subagent stop"
         : "stop";
-    if ("external" === "ant") {
-      const cmd = currentHooks[completedCount]?.data.command;
-      const label = cmd ? ` '${truncateToWidth(cmd, 40)}'` : "";
-      return total === 1
-        ? `running ${hookType} hook${label}`
-        : `running ${hookType} hook${label}\u2026 ${completedCount}/${total}`;
-    }
     return total === 1
       ? `running ${hookType} hook`
       : `running stop hooks… ${completedCount}/${total}`;
@@ -6313,7 +6127,6 @@ export function REPL({
                     {toolJSX.jsx}
                   </Box>
                 )}
-              {"external" === "ant" && <TungstenLiveMonitor />}
               {feature("WEB_BROWSER_TOOL")
                 ? WebBrowserPanelModule && (
                     <WebBrowserPanelModule.WebBrowserPanel />
@@ -6670,29 +6483,6 @@ export function REPL({
                     installationStatus={ideInstallationStatus}
                   />
                 )}
-                {"external" === "ant" &&
-                  focusedInputDialog === "model-switch" &&
-                  AntModelSwitchCallout && (
-                    <AntModelSwitchCallout
-                      onDone={(selection: string, modelAlias?: string) => {
-                        setShowModelSwitchCallout(false);
-                        if (selection === "switch" && modelAlias) {
-                          setAppState((prev) => ({
-                            ...prev,
-                            mainLoopModel: modelAlias,
-                            mainLoopModelForSession: null,
-                          }));
-                        }
-                      }}
-                    />
-                  )}
-                {"external" === "ant" &&
-                  focusedInputDialog === "undercover-callout" &&
-                  UndercoverAutoCallout && (
-                    <UndercoverAutoCallout
-                      onDone={() => setShowUndercoverCallout(false)}
-                    />
-                  )}
                 {focusedInputDialog === "effort-callout" && (
                   <EffortCallout
                     model={mainLoopModel}
@@ -6903,19 +6693,6 @@ export function REPL({
                         />
                       )}
                       {/* Skill improvement survey - appears when improvements detected (ant-only) */}
-                      {"external" === "ant" &&
-                        skillImprovementSurvey.suggestion && (
-                          <SkillImprovementSurvey
-                            isOpen={skillImprovementSurvey.isOpen}
-                            skillName={
-                              skillImprovementSurvey.suggestion.skillName
-                            }
-                            updates={skillImprovementSurvey.suggestion.updates}
-                            handleSelect={skillImprovementSurvey.handleSelect}
-                            inputValue={inputValue}
-                            setInputValue={setInputValue}
-                          />
-                        )}
                       {showIssueFlagBanner && <IssueFlagBanner />}
                       {}
                       <PromptInput
@@ -7126,7 +6903,6 @@ export function REPL({
                     }}
                   />
                 )}
-                {"external" === "ant" && <DevBar />}
               </Box>
               {feature("BUDDY") &&
               !(companionNarrow && isFullscreenEnvEnabled()) &&

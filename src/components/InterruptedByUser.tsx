@@ -8,11 +8,7 @@ export function InterruptedByUser() {
     t0 = (
       <>
         <Text dimColor={true}>Interrupted </Text>
-        {false ? (
-          <Text dimColor={true}>
-            · [ANT-ONLY] /issue to report a model issue
-          </Text>
-        ) : (
+        {(
           <Text dimColor={true}>· What should Maximo do instead?</Text>
         )}
       </>

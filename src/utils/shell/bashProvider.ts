@@ -16,11 +16,7 @@ import { logForDebugging } from "../debug.js";
 import { getPlatform } from "../platform.js";
 import { getSessionEnvironmentScript } from "../sessionEnvironment.js";
 import { getSessionEnvVars } from "../sessionEnvVars.js";
-import {
-  ensureSocketInitialized,
-  getMaximoTmuxEnv,
-  hasTmuxToolBeenUsed,
-} from "../tmuxSocket.js";
+import { getMaximoTmuxEnv } from "../tmuxSocket.js";
 import { windowsPathToPosixPath } from "../windowsPaths.js";
 import type { ShellProvider } from "./shellProvider.js";
 
@@ -227,12 +223,6 @@ export async function createBashShellProvider(
       //
       // See tmuxSocket.ts for the full isolation architecture documentation.
       const commandUsesTmux = command.includes("tmux");
-      if (
-        process.env.USER_TYPE === "ant" &&
-        (hasTmuxToolBeenUsed() || commandUsesTmux)
-      ) {
-        await ensureSocketInitialized();
-      }
       const claudeTmuxEnv = getMaximoTmuxEnv();
       const env: Record<string, string> = {};
       // CRITICAL: Override TMUX to isolate ALL tmux commands to Maximo's socket.

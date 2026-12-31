@@ -145,7 +145,6 @@ export function isEnhancedTelemetryEnabled(): boolean {
       return false;
     }
     return (
-      process.env.USER_TYPE === "ant" ||
       getFeatureValue_CACHED_MAY_BE_STALE("enhanced_telemetry_beta", false)
     );
   }

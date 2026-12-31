@@ -40,10 +40,7 @@ import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
 } from "../analytics/index.js";
-import {
-  checkMockRateLimitError,
-  isMockRateLimitError,
-} from "../rateLimitMocking.js";
+import { isMockRateLimitError } from "../rateLimitMocking.js";
 import { REPEATED_529_ERROR_MESSAGE } from "./errors.js";
 import { extractConnectionErrorDetails } from "./errorUtils.js";
 import { getMaxRetryAfterMs, parseRetryAfterMs } from "./streamTimeouts.js";
@@ -283,15 +280,6 @@ export async function* withRetry<T>(
 
     try {
       // Check for mock rate limits (used by /mock-limits command for Ant employees)
-      if (process.env.USER_TYPE === "ant") {
-        const mockError = checkMockRateLimitError(
-          retryContext.model,
-          wasFastModeActive
-        );
-        if (mockError) {
-          throw mockError;
-        }
-      }
 
       // Get a fresh client instance on first attempt or after authentication errors
       // - 401 for first-party API authentication failures
@@ -840,9 +828,7 @@ function shouldRetry(error: APIError): boolean {
   // For other status codes (401, 403, 400, 429, etc.), respect the header.
   if (shouldRetryHeader === "false") {
     const is5xxError = error.status !== undefined && error.status >= 500;
-    if (!(process.env.USER_TYPE === "ant" && is5xxError)) {
-      return false;
-    }
+    return false;
   }
 
   if (error instanceof APIConnectionError) {

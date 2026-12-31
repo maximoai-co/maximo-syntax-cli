@@ -1,5 +1,4 @@
 import { feature } from "bun:bundle";
-import { basename } from "path";
 import { useCallback, useEffect, useRef } from "react";
 import { getSessionId } from "../../bootstrap/state.js";
 import type { Command } from "../../commands.js";
@@ -1000,26 +999,9 @@ export function useManageMCPConnections(
         else if (serverConfig.scope === "dynamic") counts.plugin++;
         else if (serverConfig.scope === "maximoai") counts.maximoai++;
 
-        if (
-          process.env.USER_TYPE === "ant" &&
-          !isMcpServerDisabled(name) &&
-          (serverConfig.type === undefined || serverConfig.type === "stdio") &&
-          "command" in serverConfig
-        ) {
-          stdioCommands.push(basename(serverConfig.command));
-        }
       }
       logEvent("maximo_mcp_servers", {
         ...counts,
-        ...(process.env.USER_TYPE === "ant" && stdioCommands.length > 0
-          ? {
-              stdio_commands: stdioCommands
-                .sort()
-                .join(
-                  ","
-                ) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-            }
-          : {}),
       });
     }
 

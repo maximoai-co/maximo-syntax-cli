@@ -24,12 +24,10 @@ import type {
   YoloClassifierResult,
 } from "../../types/permissions.js";
 import { isDebugMode, logForDebugging } from "../debug.js";
-import { isEnvDefinedFalsy, isEnvTruthy } from "../envUtils.js";
 import { errorMessage } from "../errors.js";
 import { lazySchema } from "../lazySchema.js";
 import { extractTextContent } from "../messages.js";
 import { resolveAntModel } from "../model/antModels.js";
-import { getMainLoopModel } from "../model/model.js";
 import { getAutoModeConfig } from "../settings/settings.js";
 import { sideQuery } from "../sideQuery.js";
 import { jsonStringify } from "../slowOperations.js";
@@ -71,18 +69,11 @@ const EXTERNAL_PERMISSIONS_TEMPLATE: string = feature("TRANSCRIPT_CLASSIFIER")
   : "";
 
 const ANTHROPIC_PERMISSIONS_TEMPLATE: string =
-  feature("TRANSCRIPT_CLASSIFIER") && process.env.USER_TYPE === "ant"
-    ? txtRequire(require("./yolo-classifier-prompts/permissions_anthropic.txt"))
-    : "";
+  "";
 /* eslint-enable custom-rules/no-process-env-top-level, @typescript-eslint/no-require-imports */
 
 function isUsingExternalPermissions(): boolean {
-  if (process.env.USER_TYPE !== "ant") return true;
-  const config = getFeatureValue_CACHED_MAY_BE_STALE(
-    "maximo_auto_mode_config",
-    {} as AutoModeConfig
-  );
-  return config?.forceExternalPermissions === true;
+  return true;
 }
 
 /**
@@ -164,27 +155,7 @@ async function maybeDumpAutoMode(
   timestamp: number,
   suffix?: string
 ): Promise<void> {
-  if (process.env.USER_TYPE !== "ant") return;
-  if (!isEnvTruthy(process.env.MAXIMO_SYNTAX_DUMP_AUTO_MODE)) return;
-  const base = suffix ? `${timestamp}.${suffix}` : `${timestamp}`;
-  try {
-    await mkdir(getAutoModeDumpDir(), { recursive: true });
-    await writeFile(
-      join(getAutoModeDumpDir(), `${base}.req.json`),
-      jsonStringify(request, null, 2),
-      "utf-8"
-    );
-    await writeFile(
-      join(getAutoModeDumpDir(), `${base}.res.json`),
-      jsonStringify(response, null, 2),
-      "utf-8"
-    );
-    logForDebugging(
-      `Dumped auto mode req/res to ${getAutoModeDumpDir()}/${base}.{req,res}.json`
-    );
-  } catch {
-    // Ignore errors
-  }
+  return;
 }
 
 /**
@@ -670,10 +641,7 @@ function getClassifierThinkingConfig(
   if (resolveAntModel(model)?.alwaysOnThinking) {
     return [undefined, 2048];
   }
-  if (process.env.USER_TYPE !== "ant") {
-    return [false, 2048];
-  }
-  return [false, 0];
+  return [false, 2048];
 }
 
 /**
@@ -1391,7 +1359,7 @@ function getClassifierModel(): string {
   if (config?.model) {
     return config.model;
   }
-  return process.env.USER_TYPE === "ant" ? getMainLoopModel() : DECISIONS_CLASSIFIER_MODEL;
+  return DECISIONS_CLASSIFIER_MODEL;
 }
 
 /**
@@ -1403,12 +1371,6 @@ function resolveTwoStageClassifier():
   | "fast"
   | "thinking"
   | undefined {
-  if (process.env.USER_TYPE === "ant") {
-    const env = process.env.MAXIMO_SYNTAX_TWO_STAGE_CLASSIFIER;
-    if (env === "fast" || env === "thinking") return env;
-    if (isEnvTruthy(env)) return true;
-    if (isEnvDefinedFalsy(env)) return false;
-  }
   const config = getFeatureValue_CACHED_MAY_BE_STALE(
     "maximo_auto_mode_config",
     {} as AutoModeConfig
@@ -1426,11 +1388,6 @@ function isTwoStageClassifierEnabled(): boolean {
 
 function isJsonlTranscriptEnabled(): boolean {
   if (getClassifierModel() === DECISIONS_CLASSIFIER_MODEL) return true;
-  if (process.env.USER_TYPE === "ant") {
-    const env = process.env.MAXIMO_SYNTAX_JSONL_TRANSCRIPT;
-    if (isEnvTruthy(env)) return true;
-    if (isEnvDefinedFalsy(env)) return false;
-  }
   const config = getFeatureValue_CACHED_MAY_BE_STALE(
     "maximo_auto_mode_config",
     {} as AutoModeConfig

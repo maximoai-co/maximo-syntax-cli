@@ -11,10 +11,8 @@ import {
 import { randomUUID } from 'crypto'
 import { isEqual } from 'lodash-es'
 import { getOrCreateUserID } from '../../utils/config.js'
-import { logForDebugging } from '../../utils/debug.js'
 import { logError } from '../../utils/log.js'
 import { getPlatform, getWslVersion } from '../../utils/platform.js'
-import { jsonStringify } from '../../utils/slowOperations.js'
 import { profileCheckpoint } from '../../utils/startupProfiler.js'
 import { getCoreUserData } from '../../utils/user.js'
 import { isAnalyticsDisabled } from './config.js'
@@ -118,9 +116,6 @@ export async function shutdown1PEventLogging(): Promise<void> {
   }
   try {
     await firstPartyEventLoggerProvider.shutdown()
-    if (process.env.USER_TYPE === 'ant') {
-      logForDebugging('1P event logging: final shutdown complete')
-    }
   } catch {
     // Ignore shutdown errors
   }
@@ -183,11 +178,6 @@ async function logEventTo1PAsync(
     }
 
     // Debug logging when debug mode is enabled
-    if (process.env.USER_TYPE === 'ant') {
-      logForDebugging(
-        `[ANT-ONLY] 1P event: ${eventName} ${jsonStringify(metadata, null, 0)}`,
-      )
-    }
 
     // Emit log record
     firstPartyEventLogger.emit({
@@ -197,9 +187,6 @@ async function logEventTo1PAsync(
   } catch (e) {
     if (process.env.NODE_ENV === 'development') {
       throw e
-    }
-    if (process.env.USER_TYPE === 'ant') {
-      logError(e as Error)
     }
     // swallow
   }
@@ -245,9 +232,6 @@ export function initialize1PEventLogging(): void {
   const enabled = is1PEventLoggingEnabled()
 
   if (!enabled) {
-    if (process.env.USER_TYPE === 'ant') {
-      logForDebugging('1P event logging not enabled')
-    }
     return
   }
 
@@ -346,11 +330,6 @@ export async function reinitialize1PEventLoggingIfConfigChanged(): Promise<void>
     return
   }
 
-  if (process.env.USER_TYPE === 'ant') {
-    logForDebugging(
-      `1P event logging: ${BATCH_CONFIG_NAME} changed, reinitializing`,
-    )
-  }
 
   const oldProvider = firstPartyEventLoggerProvider
   const oldLogger = firstPartyEventLogger

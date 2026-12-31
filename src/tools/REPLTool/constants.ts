@@ -23,10 +23,7 @@ export const REPL_TOOL_NAME = "REPL";
 export function isReplModeEnabled(): boolean {
   if (isEnvDefinedFalsy(process.env.MAXIMO_SYNTAX_REPL)) return false;
   if (isEnvTruthy(process.env.CLAUDE_REPL_MODE)) return true;
-  return (
-    process.env.USER_TYPE === "ant" &&
-    process.env.MAXIMO_SYNTAX_ENTRYPOINT === "cli"
-  );
+  return false;
 }
 
 /**

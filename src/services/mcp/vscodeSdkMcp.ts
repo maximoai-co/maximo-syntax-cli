@@ -1,4 +1,3 @@
-import { logForDebugging } from "src/utils/debug.js";
 import { z } from "zod/v4";
 import { lazySchema } from "../../utils/lazySchema.js";
 import {
@@ -41,21 +40,7 @@ export function notifyVscodeFileUpdated(
   oldContent: string | null,
   newContent: string | null
 ): void {
-  if (process.env.USER_TYPE !== "ant" || !vscodeMcpClient) {
-    return;
-  }
-
-  void vscodeMcpClient.client
-    .notification({
-      method: "file_updated",
-      params: { filePath, oldContent, newContent },
-    })
-    .catch((error: Error) => {
-      // Do not throw if the notification failed
-      logForDebugging(
-        `[VSCode] Failed to send file_updated notification: ${error.message}`
-      );
-    });
+  return;
 }
 
 /**

@@ -5,26 +5,11 @@ import {
   getFeatureValue_CACHED_MAY_BE_STALE,
 } from "src/services/analytics/featureFlags.js";
 import { getIsNonInteractiveSession, getSdkBetas } from "../bootstrap/state.js";
-import {
-  BEDROCK_EXTRA_PARAMS_HEADERS,
-  MAXIMO_SYNTAX_20250219_BETA_HEADER,
-  CLI_INTERNAL_BETA_HEADER,
-  CONTEXT_1M_BETA_HEADER,
-  CONTEXT_MANAGEMENT_BETA_HEADER,
-  INTERLEAVED_THINKING_BETA_HEADER,
-  PROMPT_CACHING_SCOPE_BETA_HEADER,
-  REDACT_THINKING_BETA_HEADER,
-  STRUCTURED_OUTPUTS_BETA_HEADER,
-  SUMMARIZE_CONNECTOR_TEXT_BETA_HEADER,
-  TOKEN_EFFICIENT_TOOLS_BETA_HEADER,
-  TOOL_SEARCH_BETA_HEADER_1P,
-  TOOL_SEARCH_BETA_HEADER_3P,
-  WEB_SEARCH_BETA_HEADER,
-} from "../constants/betas.js";
+import { BEDROCK_EXTRA_PARAMS_HEADERS, MAXIMO_SYNTAX_20250219_BETA_HEADER, CONTEXT_1M_BETA_HEADER, CONTEXT_MANAGEMENT_BETA_HEADER, INTERLEAVED_THINKING_BETA_HEADER, PROMPT_CACHING_SCOPE_BETA_HEADER, REDACT_THINKING_BETA_HEADER, STRUCTURED_OUTPUTS_BETA_HEADER, TOOL_SEARCH_BETA_HEADER_1P, TOOL_SEARCH_BETA_HEADER_3P, WEB_SEARCH_BETA_HEADER } from "../constants/betas.js";
 import { OAUTH_BETA_HEADER } from "../constants/oauth.js";
 import { isMaximoAISubscriber } from "./auth.js";
 import { has1mContext } from "./context.js";
-import { isEnvDefinedFalsy, isEnvTruthy } from "./envUtils.js";
+import { isEnvTruthy } from "./envUtils.js";
 import { getCanonicalName } from "./model/model.js";
 import { get3PModelCapabilityOverride } from "./model/modelSupportOverrides.js";
 import { getAPIProvider } from "./model/providers.js";
@@ -178,7 +163,7 @@ export function modelSupportsAutoMode(model: string): boolean {
     const m = getCanonicalName(model);
     // Legacy path for ant / Anthropic first-party (kept for compatibility).
     // Checked after Maximo/MyTabulon so open builds do not require Claude IDs.
-    if (process.env.USER_TYPE !== "ant" && getAPIProvider() !== "firstParty") {
+    if (getAPIProvider() !== "firstParty") {
       return false;
     }
     // GrowthBook override: maximo_auto_mode_config.allowModels force-enables
@@ -194,13 +179,6 @@ export function modelSupportsAutoMode(model: string): boolean {
         (am) => am.toLowerCase() === rawLower || am.toLowerCase() === m
       )
     ) {
-      return true;
-    }
-    if (process.env.USER_TYPE === "ant") {
-      // Denylist: block known-unsupported maximo models, allow everything else (ant-internal models etc.)
-      if (m.includes("claude-3-")) return false;
-      // claude-*-4 not followed by -[6-9]: blocks bare -4, -4-YYYYMMDD, -4@, -4-0 thru -4-5
-      if (/claude-(opus|sonnet|haiku)-4(?!-[6-9])/.test(m)) return false;
       return true;
     }
     // External allowlist (firstParty already checked above).
@@ -254,14 +232,6 @@ export const getAllModelBetas = memoize((model: string): string[] => {
 
   if (!isHaiku) {
     betaHeaders.push(MAXIMO_SYNTAX_20250219_BETA_HEADER);
-    if (
-      process.env.USER_TYPE === "ant" &&
-      process.env.MAXIMO_SYNTAX_ENTRYPOINT === "cli"
-    ) {
-      if (CLI_INTERNAL_BETA_HEADER) {
-        betaHeaders.push(CLI_INTERNAL_BETA_HEADER);
-      }
-    }
   }
   if (isMaximoAISubscriber()) {
     betaHeaders.push(OAUTH_BETA_HEADER);
@@ -301,21 +271,11 @@ export const getAllModelBetas = memoize((model: string): string[] => {
   // USE_CONNECTOR_TEXT_SUMMARIZATION is tri-state: =1 forces on (opt-in even
   // if GB is off), =0 forces off (opt-out of a GB rollout you were bucketed
   // into), unset defers to GB.
-  if (
-    SUMMARIZE_CONNECTOR_TEXT_BETA_HEADER &&
-    process.env.USER_TYPE === "ant" &&
-    includeFirstPartyOnlyBetas &&
-    !isEnvDefinedFalsy(process.env.USE_CONNECTOR_TEXT_SUMMARIZATION) &&
-    (isEnvTruthy(process.env.USE_CONNECTOR_TEXT_SUMMARIZATION) ||
-      getFeatureValue_CACHED_MAY_BE_STALE("maximo_slate_prism", false))
-  ) {
-    betaHeaders.push(SUMMARIZE_CONNECTOR_TEXT_BETA_HEADER);
-  }
 
   // Add context management beta for tool clearing (ant opt-in) or thinking preservation
   const antOptedIntoToolClearing =
     isEnvTruthy(process.env.USE_API_CONTEXT_MANAGEMENT) &&
-    process.env.USER_TYPE === "ant";
+    false;
 
   const thinkingPreservationEnabled = modelSupportsContextManagement(model);
 
@@ -349,13 +309,6 @@ export const getAllModelBetas = memoize((model: string): string[] => {
   // Sends the v2 header (2026-03-28) added in anthropics/anthropic#337072 to
   // isolate the CC A/B cohort from ~9.2M/week existing v1 senders. Ant-only
   // while the restored JsonToolUseOutputParser soaks.
-  if (
-    process.env.USER_TYPE === "ant" &&
-    includeFirstPartyOnlyBetas &&
-    tokenEfficientToolsEnabled
-  ) {
-    betaHeaders.push(TOKEN_EFFICIENT_TOOLS_BETA_HEADER);
-  }
 
   // Add web search beta for Vertex Maximo 4.0+ models only
   if (provider === "vertex" && vertexModelSupportsWebSearch(model)) {
@@ -421,14 +374,6 @@ export function getMergedBetas(
   if (options?.isAgenticQuery) {
     if (!baseBetas.includes(MAXIMO_SYNTAX_20250219_BETA_HEADER)) {
       baseBetas.push(MAXIMO_SYNTAX_20250219_BETA_HEADER);
-    }
-    if (
-      process.env.USER_TYPE === "ant" &&
-      process.env.MAXIMO_SYNTAX_ENTRYPOINT === "cli" &&
-      CLI_INTERNAL_BETA_HEADER &&
-      !baseBetas.includes(CLI_INTERNAL_BETA_HEADER)
-    ) {
-      baseBetas.push(CLI_INTERNAL_BETA_HEADER);
     }
   }
 
