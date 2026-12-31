@@ -74,7 +74,7 @@ export interface HistoryEntry {
   pastedContents: Record<number, PastedContent>;
 }
 
-export type ReleaseChannel = "stable" | "latest";
+export type ReleaseChannel = "stable" | "latest" | "next";
 
 export type ProjectConfig = {
   allowedTools: string[];
@@ -225,6 +225,11 @@ export type GlobalConfig = {
   // True once the OS-level daily auto-update scheduler (launchd/cron/schtasks)
   // has been registered, so startup doesn't re-register it on every launch.
   autoUpdateSchedulerRegistered?: boolean;
+  // A newer release found by a check that the update mode didn't install
+  // (shown as "update available"); cleared once up to date.
+  pendingUpdateVersion?: string;
+  // Rollout metadata ("maximoUpdate") of the release last looked up on npm.
+  lastReleaseRollout?: Record<string, unknown>;
   // Session count when Doctor was last shown
   doctorShownAtSession?: number;
   userID?: string;

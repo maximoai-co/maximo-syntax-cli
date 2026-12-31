@@ -261,6 +261,24 @@ You can also update right from inside the CLI:
 
 `/update` runs `npm install -g @maximoai/maximo-syntax-cli` (always pulls the `latest` dist-tag) and tells you to restart the CLI once it finishes. Native and OS-package-manager installs are left to their own update channels.
 
+### Automatic updates
+
+By default Maximo Syntax checks for a newer release and tells you about it ("Update available"), but doesn't install anything by itself. Choose another mode in `~/.maximo/settings.json` or with an environment variable:
+
+| `autoUpdateMode` | What happens |
+|---|---|
+| `notify` (default) | Tells you an update is ready. Install it with `maximo update` or `/update`. |
+| `on-start` | Installs an update when a session starts, never in the middle of one. The new version runs from the next launch. |
+| `background` | The old behaviour: installs as soon as a check finds an update, including during a session. |
+
+- `MAXIMO_SYNTAX_AUTO_UPDATE_MODE=on-start` (or `notify`, `background`) overrides the setting.
+- `autoUpdatesChannel` picks the release channel: `latest` (default), `stable` (held back until a release has proven itself) or `next` (pre-releases).
+- The daily background check that runs when the CLI is closed (launchd, cron or Task Scheduler) is off unless you set `"autoUpdateScheduler": true` or `MAXIMO_SYNTAX_AUTO_UPDATE_SCHEDULER=1`. If an earlier version registered it, it's removed on the next start.
+- Critical security releases still install in every mode.
+- `DISABLE_AUTOUPDATER=1` turns all of this off.
+
+Maximo controls rollouts through its own npm releases: each channel is an npm dist-tag (`latest`, `stable`, `next`), and a release can carry a `maximoUpdate` field in its `package.json` with `rolloutPercent`, `maxVersion` (hold everyone at or below this version), `maxVersionMessage`, `securityMinVersion` and `securityCutoffDate`.
+
 ---
 
 ## Permission modes (auto & always-approve)

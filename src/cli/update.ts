@@ -1,4 +1,5 @@
 import chalk from "chalk";
+import { npmTagForChannel } from "../utils/updatePolicy.js";
 import { logEvent } from "src/services/analytics/index.js";
 import {
   getCurrentRealVersion,
@@ -271,7 +272,7 @@ export async function update() {
 
   logForDebugging("update: Checking npm registry for latest version");
   logForDebugging(`update: Package URL: ${MACRO.PACKAGE_URL}`);
-  const npmTag = channel === "stable" ? "stable" : "latest";
+  const npmTag = npmTagForChannel(channel);
   const npmCommand = `npm view ${MACRO.PACKAGE_URL}@${npmTag} version`;
   logForDebugging(`update: Running: ${npmCommand}`);
   const latestVersion = await getLatestVersion(channel);

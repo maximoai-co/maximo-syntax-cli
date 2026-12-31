@@ -5,6 +5,7 @@
 import { access, chmod, writeFile } from "fs/promises";
 import { join } from "path";
 import { type ReleaseChannel, saveGlobalConfig } from "./config.js";
+import { npmTagForChannel } from "./updatePolicy.js";
 import { getMaximoConfigHomeDir } from "./envUtils.js";
 import { getErrnoCode } from "./errors.js";
 import { execFileNoThrowWithCwd } from "./execFileNoThrow.js";
@@ -107,9 +108,7 @@ export async function installOrUpdateMaximoPackage(
     // Use specific version if provided, otherwise use channel tag
     const versionSpec = specificVersion
       ? specificVersion
-      : channel === "stable"
-      ? "stable"
-      : "latest";
+      : npmTagForChannel(channel);
     const result = await execFileNoThrowWithCwd(
       "npm",
       ["install", `${MACRO.PACKAGE_URL}@${versionSpec}`],

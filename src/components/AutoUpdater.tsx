@@ -115,6 +115,13 @@ export function AutoUpdater({
           </Text>
         )
       )}
+      {autoUpdaterResult?.status === "update_available" &&
+        autoUpdaterResult.version && (
+          <Text dimColor wrap="truncate">
+            Update available: v{autoUpdaterResult.version} &middot; Run{" "}
+            <Text bold>maximo update</Text>
+          </Text>
+        )}
       {(autoUpdaterResult?.status === "install_failed" ||
         autoUpdaterResult?.status === "no_permissions") && (
         <Text color="error" wrap="truncate">

@@ -62,7 +62,7 @@ export async function runAutoUpdateCheck(): Promise<void> {
   // most once per day) always performs a fresh check. The engine still applies
   // all the safety gates (auto-update disabled, max-version kill switch,
   // min-version skip, lock file, installation-type dispatch).
-  const result = await checkAndInstallUpdate({ force: true });
+  const result = await checkAndInstallUpdate({ force: true, trigger: "scheduler" });
 
   if (!result) {
     return;
@@ -77,6 +77,10 @@ export async function runAutoUpdateCheck(): Promise<void> {
         `Updated to v${result.version}. Restart the CLI to use it.`,
       );
     }
+  } else if (result.status === "update_available" && result.version) {
+    await sendOsNotification(
+      `Version ${result.version} is available. Run \`maximo update\` to install it.`,
+    );
   } else if (result.status === "install_failed" || result.status === "no_permissions") {
     await sendOsNotification(
       "An update was available but could not be installed. Run `maximo update` or `maximo doctor`.",

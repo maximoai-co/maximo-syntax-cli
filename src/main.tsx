@@ -660,7 +660,7 @@ export function startDeferredPrefetches(): void {
   // updater, so it composes without double-installing. The .catch() prevents a
   // rejection from this fire-and-forget path becoming an unhandled rejection
   // (a long-open session would otherwise be at risk of a late crash).
-  void checkAndInstallUpdate().catch(() => {});
+  void checkAndInstallUpdate({ trigger: "startup" }).catch(() => {});
 
   // Reconcile the OS-level daily auto-update scheduler (launchd / cron /
   // schtasks) with the current auto-update preference: register it once when

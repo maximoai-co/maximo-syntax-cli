@@ -19,6 +19,15 @@ import {
   isAutoUpdaterDisabled,
   saveGlobalConfig,
 } from "./config.js";
+import {
+  getAutoUpdateMode,
+  npmTagForChannel,
+  parseNpmReleaseView,
+  parseReleaseRollout,
+  type ReleaseRollout,
+  shouldInstallNow,
+  type UpdateTrigger,
+} from "./updatePolicy.js";
 import { logForDebugging } from "./debug.js";
 import { logForDiagnosticsNoPII } from "./diagLogs.js";
 import { env } from "./env.js";
@@ -47,7 +56,10 @@ export type InstallStatus =
   | "success"
   | "no_permissions"
   | "install_failed"
-  | "in_progress";
+  | "in_progress"
+  // A newer release exists but the update mode says not to install it now
+  // (see updatePolicy.ts). The result's version is the available release.
+  | "update_available";
 
 /**
  * The real, user-facing package version used for update comparisons.
@@ -88,15 +100,79 @@ export type UpdateRolloutConfig = {
 
 async function getRolloutConfig(): Promise<UpdateRolloutConfig> {
   // Non-blocking read (disk-cache fallback) so the scheduler path never blocks.
+  let fromFlags: UpdateRolloutConfig = {};
   try {
-    return getDynamicConfig_CACHED_MAY_BE_STALE<UpdateRolloutConfig>(
+    fromFlags = getDynamicConfig_CACHED_MAY_BE_STALE<UpdateRolloutConfig>(
       "tengu_update_rollout_config",
       {},
     );
   } catch (error) {
     logError(error as Error);
+  }
+  // Maximo's own release metadata (last seen on npm) wins over local flags.
+  const release = getKnownReleaseRollout();
+  return {
+    ...fromFlags,
+    ...(release.rolloutPercent !== undefined && { rolloutPercent: release.rolloutPercent }),
+    ...(release.securityMinVersion && { securityMinVersion: release.securityMinVersion }),
+    ...(release.securityCutoffDate && { securityCutoffDate: release.securityCutoffDate }),
+  };
+}
+
+/**
+ * Rollout metadata of the release most recently looked up on npm: this
+ * process's lookup if there was one, else the copy saved in the global config.
+ */
+let lastReleaseRollout: ReleaseRollout | null = null;
+function getKnownReleaseRollout(): ReleaseRollout {
+  if (lastReleaseRollout) return lastReleaseRollout;
+  try {
+    return parseReleaseRollout(getGlobalConfig().lastReleaseRollout);
+  } catch {
     return {};
   }
+}
+
+/**
+ * Looks up the version a channel points at, with the release's rollout
+ * metadata (the "maximoUpdate" field of its package.json), in one npm call.
+ */
+export async function getLatestRelease(
+  channel: ReleaseChannel
+): Promise<{ version: string | null; rollout: ReleaseRollout }> {
+  const npmTag = npmTagForChannel(channel);
+  // Run from home directory to avoid reading project-level .npmrc
+  // which could be maliciously crafted to redirect to an attacker's registry
+  const result = await execFileNoThrowWithCwd(
+    "npm",
+    [
+      "view",
+      `${MACRO.PACKAGE_URL}@${npmTag}`,
+      "version",
+      "maximoUpdate",
+      "--json",
+      "--prefer-online",
+    ],
+    { abortSignal: AbortSignal.timeout(5000), cwd: homedir() }
+  );
+  if (result.code !== 0) {
+    logForDebugging(`npm view failed with code ${result.code}`);
+    if (result.stderr) {
+      logForDebugging(`npm stderr: ${result.stderr.trim()}`);
+    } else {
+      logForDebugging("npm stderr: (empty)");
+    }
+    return { version: null, rollout: {} };
+  }
+  const release = parseNpmReleaseView(result.stdout);
+  if (release.version) {
+    lastReleaseRollout = release.rollout;
+    const saved = getGlobalConfig().lastReleaseRollout;
+    if (JSON.stringify(saved ?? {}) !== JSON.stringify(release.rollout)) {
+      saveGlobalConfig((current) => ({ ...current, lastReleaseRollout: release.rollout }));
+    }
+  }
+  return release;
 }
 
 /**
@@ -201,6 +277,8 @@ This will ensure you have access to the latest features and improvements.
  * Returns undefined if no cap is configured.
  */
 export async function getMaxVersion(): Promise<string | undefined> {
+  const release = getKnownReleaseRollout();
+  if (release.maxVersion) return release.maxVersion;
   const config = await getMaxVersionConfig();
   if (process.env.USER_TYPE === "ant") {
     return config.ant || undefined;
@@ -213,6 +291,8 @@ export async function getMaxVersion(): Promise<string | undefined> {
  * Shown in the warning banner when the current version exceeds the max allowed version.
  */
 export async function getMaxVersionMessage(): Promise<string | undefined> {
+  const release = getKnownReleaseRollout();
+  if (release.maxVersion) return release.maxVersionMessage || undefined;
   const config = await getMaxVersionConfig();
   if (process.env.USER_TYPE === "ant") {
     return config.ant_message || undefined;
@@ -412,28 +492,7 @@ export async function checkGlobalInstallPermissions(): Promise<{
 export async function getLatestVersion(
   channel: ReleaseChannel
 ): Promise<string | null> {
-  const npmTag = channel === "stable" ? "stable" : "latest";
-
-  // Run from home directory to avoid reading project-level .npmrc
-  // which could be maliciously crafted to redirect to an attacker's registry
-  const result = await execFileNoThrowWithCwd(
-    "npm",
-    ["view", `${MACRO.PACKAGE_URL}@${npmTag}`, "version", "--prefer-online"],
-    { abortSignal: AbortSignal.timeout(5000), cwd: homedir() }
-  );
-  if (result.code !== 0) {
-    logForDebugging(`npm view failed with code ${result.code}`);
-    if (result.stderr) {
-      logForDebugging(`npm stderr: ${result.stderr.trim()}`);
-    } else {
-      logForDebugging("npm stderr: (empty)");
-    }
-    if (result.stdout) {
-      logForDebugging(`npm stdout: ${result.stdout.trim()}`);
-    }
-    return null;
-  }
-  return result.stdout.trim();
+  return (await getLatestRelease(channel)).version;
 }
 
 export type NpmDistTags = {
@@ -679,8 +738,11 @@ let eagerUpdateInFlight = false;
 export async function checkAndInstallUpdate(
   opts: {
     force?: boolean;
+    /** What started this check; decides whether to install now (see updatePolicy.ts). */
+    trigger?: UpdateTrigger;
   } = {},
 ): Promise<AutoUpdaterResult | null> {
+  const trigger = opts.trigger ?? "interval";
   if (eagerUpdateInFlight) {
     return null;
   }
@@ -700,7 +762,7 @@ export async function checkAndInstallUpdate(
   // isAutoUpdaterDisabled() gate below is conditional on no force applying.
   const rolloutConfig = await getRolloutConfig();
   const currentVersion = getCurrentRealVersion();
-  const forcedSecurityVersion = getForcedSecurityVersion(
+  let forcedSecurityVersion = getForcedSecurityVersion(
     rolloutConfig,
     currentVersion,
   );
@@ -726,6 +788,13 @@ export async function checkAndInstallUpdate(
   try {
     const channel = getInitialSettings()?.autoUpdatesChannel ?? "latest";
     let latestVersion = await getLatestVersion(channel);
+    // The lookup may have brought newer rollout metadata (security force).
+    if (!forcedSecurityVersion) {
+      forcedSecurityVersion = getForcedSecurityVersion(
+        await getRolloutConfig(),
+        currentVersion,
+      );
+    }
 
     // Security force: a past-cutoff critical patch wins over the user's
     // opt-out and the rollout gate. Still respect the maxVersion kill switch
@@ -771,6 +840,7 @@ export async function checkAndInstallUpdate(
       // No install happened. Report the running version so callers can tell
       // "already up to date / deferred" (version === running) apart from a real
       // upgrade (version !== running).
+      clearPendingUpdate();
       return { version: currentVersion, status: "success" };
     }
 
@@ -790,6 +860,22 @@ export async function checkAndInstallUpdate(
         `AutoUpdater: update ${latestVersion} is in staged rollout (${rolloutPercent}%), user not in cohort — skipping`,
       );
       return { version: currentVersion, status: "success" };
+    }
+
+    // Update mode: by default a newer release is announced, not installed in
+    // the background. Critical security releases still install.
+    const mode = getAutoUpdateMode();
+    if (!forcedSecurityVersion && !shouldInstallNow(mode, trigger)) {
+      if (getGlobalConfig().pendingUpdateVersion !== latestVersion) {
+        saveGlobalConfig((current) => ({
+          ...current,
+          pendingUpdateVersion: latestVersion ?? undefined,
+        }));
+      }
+      logForDebugging(
+        `AutoUpdater: ${latestVersion} is available; mode "${mode}" defers install (trigger ${trigger})`,
+      );
+      return { version: latestVersion, status: "update_available" };
     }
 
     const startTime = Date.now();
@@ -832,11 +918,13 @@ export async function checkAndInstallUpdate(
       const { installOrUpdateMaximoPackage } = await import(
         "./localInstaller.js"
       );
-      installStatus = await installOrUpdateMaximoPackage(channel);
+      installStatus = await installOrUpdateMaximoPackage(channel, latestVersion);
     } else if (installationType === "npm-global") {
       logForDebugging("AutoUpdater: Using global update method");
       updateMethod = "global";
-      installStatus = await installGlobalPackage();
+      // Install the exact version that passed the channel, cap and rollout
+      // checks (a bare install would take npm's latest instead).
+      installStatus = await installGlobalPackage(latestVersion);
     } else if (installationType === "native") {
       // Native installations self-update via NativeAutoUpdater; the JS-side
       // updater shouldn't handle them (and cannot — the binary is managed by
@@ -856,11 +944,12 @@ export async function checkAndInstallUpdate(
         "./localInstaller.js"
       );
       installStatus = isMigrated
-        ? await installOrUpdateMaximoPackage(channel)
-        : await installGlobalPackage();
+        ? await installOrUpdateMaximoPackage(channel, latestVersion)
+        : await installGlobalPackage(latestVersion);
     }
 
     if (installStatus === "success") {
+      clearPendingUpdate();
       logEvent("tengu_auto_updater_success", {
         fromVersion:
           currentVersion as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -899,5 +988,14 @@ export async function checkAndInstallUpdate(
     return { version: null, status: "install_failed" };
   } finally {
     eagerUpdateInFlight = false;
+  }
+}
+
+function clearPendingUpdate(): void {
+  if (getGlobalConfig().pendingUpdateVersion !== undefined) {
+    saveGlobalConfig((current) => {
+      const { pendingUpdateVersion: _drop, ...rest } = current;
+      return rest as typeof current;
+    });
   }
 }

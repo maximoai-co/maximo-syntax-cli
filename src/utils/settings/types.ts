@@ -798,9 +798,21 @@ export const SettingsSchema = lazySchema(() =>
         .optional()
         .describe("Remote session configuration"),
       autoUpdatesChannel: z
-        .enum(["latest", "stable"])
+        .enum(["latest", "stable", "next"])
         .optional()
-        .describe("Release channel for auto-updates (latest or stable)"),
+        .describe("Release channel for auto-updates (latest, stable or next)"),
+      autoUpdateMode: z
+        .enum(["notify", "on-start", "background"])
+        .optional()
+        .describe(
+          "When to install updates: notify (default; tell me, install with `maximo update`), on-start (install when a session starts, never mid-session) or background (install as soon as one is found)"
+        ),
+      autoUpdateScheduler: z
+        .boolean()
+        .optional()
+        .describe(
+          "Register a daily OS task (launchd, cron or Task Scheduler) that checks for updates when the CLI isn't running. Off by default."
+        ),
       ...(feature("LODESTONE")
         ? {
             disableDeepLinkRegistration: z
