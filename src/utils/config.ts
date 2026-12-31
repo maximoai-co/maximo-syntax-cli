@@ -14,6 +14,7 @@ import type {
   ReferralEligibilityResponse,
 } from "../services/oauth/types.js";
 import { getCwd } from "../utils/cwd.js";
+import { writeFileAtomic } from "./atomicWrite.js";
 import { registerCleanup } from "./cleanupRegistry.js";
 import { logForDebugging } from "./debug.js";
 import { logForDiagnosticsNoPII } from "./diagLogs.js";
@@ -889,6 +890,24 @@ export function saveGlobalConfig(
     return;
   }
 
+  if (isAsyncConfigWritesEnabled()) {
+    queueGlobalConfigMerge((current) => {
+      const config = updater(current);
+      if (config === current) {
+        return current;
+      }
+      return { ...config, projects: removeProjectHistory(current.projects) };
+    });
+    return;
+  }
+
+  saveGlobalConfigSync(updater);
+}
+
+/** The blocking save: lock, re-read, merge, write. */
+function saveGlobalConfigSync(
+  updater: (currentConfig: GlobalConfig) => GlobalConfig
+): void {
   let written: GlobalConfig | null = null;
   try {
     const didWrite = saveConfigWithLock(
@@ -1106,10 +1125,14 @@ function startGlobalConfigFreshnessWatcher(): void {
           const parsed = safeParseJSON(stripBOM(content));
           if (parsed === null || typeof parsed !== "object") return;
           globalConfigCache = {
-            config: migrateConfigFields({
-              ...createDefaultGlobalConfig(),
-              ...(parsed as Partial<GlobalConfig>),
-            }),
+            // Changes still waiting for a background write stay applied.
+            config: applyMerges(
+              migrateConfigFields({
+                ...createDefaultGlobalConfig(),
+                ...(parsed as Partial<GlobalConfig>),
+              }),
+              pendingGlobalMerges
+            ),
             mtime: curr.mtimeMs,
           };
           lastReadFileStats = { mtime: curr.mtimeMs, size: curr.size };
@@ -1240,12 +1263,153 @@ function saveConfig<A extends object>(
  * whether to invalidate the cache -- invalidating after a skipped write
  * destroys the good cached state the auth-loss guard depends on.
  */
+/**
+ * The part of a locked config save that runs while the lock is held: stale
+ * write check, re-read, auth-loss guard, merge, default filtering and backup
+ * rotation. Returns what to write, or null to skip the write. Shared by the
+ * blocking save and the background one (MAXIMO_SYNTAX_ASYNC_CONFIG_WRITES).
+ */
+function prepareLockedConfigWrite<A extends object>(
+  file: string,
+  createDefault: () => A,
+  mergeFn: (current: A) => A
+): { content: string; merged: A } | null {
+  const defaultConfig = createDefault();
+  const fs = getFsImplementation();
+  // Check for stale write - file changed since we last read it
+  // Only check for global config file since lastReadFileStats tracks that specific file
+  if (lastReadFileStats && file === getGlobalMaximoFile()) {
+    try {
+      const currentStats = fs.statSync(file);
+      if (
+        currentStats.mtimeMs !== lastReadFileStats.mtime ||
+        currentStats.size !== lastReadFileStats.size
+      ) {
+        logEvent("tengu_config_stale_write", {
+          read_mtime: lastReadFileStats.mtime,
+          write_mtime: currentStats.mtimeMs,
+          read_size: lastReadFileStats.size,
+          write_size: currentStats.size,
+        });
+      }
+    } catch (e) {
+      const code = getErrnoCode(e);
+      if (code !== "ENOENT") {
+        throw e;
+      }
+      // File doesn't exist yet, no stale check needed
+    }
+  }
+
+  // Re-read the current config to get latest state. If the file is
+  // momentarily corrupted (concurrent writes, kill-during-write), this
+  // returns defaults -- we must not write those back over good config.
+  const currentConfig = getConfig(file, createDefault);
+  if (file === getGlobalMaximoFile() && wouldLoseAuthState(currentConfig)) {
+    logForDebugging(
+      "saveConfigWithLock: re-read config is missing auth that cache has; refusing to write to avoid wiping ~/.maximo.json. See GH #3117.",
+      { level: "error" }
+    );
+    logEvent("tengu_config_auth_loss_prevented", {});
+    return null;
+  }
+
+  // Apply the merge function to get the updated config
+  const mergedConfig = mergeFn(currentConfig);
+
+  // Skip write if no changes (same reference returned)
+  if (mergedConfig === currentConfig) {
+    return null;
+  }
+
+  // Filter out any values that match the defaults
+  const filteredConfig = pickBy(
+    mergedConfig,
+    (value, key) =>
+      jsonStringify(value) !== jsonStringify(defaultConfig[key as keyof A])
+  );
+
+  // Create timestamped backup of existing config before writing
+  // We keep multiple backups to prevent data loss if a reset/corrupted config
+  // overwrites a good backup. Backups are stored in ~/.maximo/backups/ to
+  // keep the home directory clean.
+  try {
+    const fileBase = basename(file);
+    const backupDir = getConfigBackupDir();
+
+    // Ensure backup directory exists
+    try {
+      fs.mkdirSync(backupDir);
+    } catch (mkdirErr) {
+      const mkdirCode = getErrnoCode(mkdirErr);
+      if (mkdirCode !== "EEXIST") {
+        throw mkdirErr;
+      }
+    }
+
+    // Check existing backups first -- skip creating a new one if a recent
+    // backup already exists. During startup, many saveGlobalConfig calls fire
+    // within milliseconds of each other; without this check, each call
+    // creates a new backup file that accumulates on disk.
+    const MIN_BACKUP_INTERVAL_MS = 60_000;
+    const existingBackups = fs
+      .readdirStringSync(backupDir)
+      .filter((f) => f.startsWith(`${fileBase}.backup.`))
+      .sort()
+      .reverse(); // Most recent first (timestamps sort lexicographically)
+
+    const mostRecentBackup = existingBackups[0];
+    const mostRecentTimestamp = mostRecentBackup
+      ? Number(mostRecentBackup.split(".backup.").pop())
+      : 0;
+    const shouldCreateBackup =
+      Number.isNaN(mostRecentTimestamp) ||
+      Date.now() - mostRecentTimestamp >= MIN_BACKUP_INTERVAL_MS;
+
+    if (shouldCreateBackup) {
+      const backupPath = join(backupDir, `${fileBase}.backup.${Date.now()}`);
+      fs.copyFileSync(file, backupPath);
+    }
+
+    // Clean up old backups, keeping only the 5 most recent
+    const MAX_BACKUPS = 5;
+    // Re-read if we just created one; otherwise reuse the list
+    const backupsForCleanup = shouldCreateBackup
+      ? fs
+          .readdirStringSync(backupDir)
+          .filter((f) => f.startsWith(`${fileBase}.backup.`))
+          .sort()
+          .reverse()
+      : existingBackups;
+
+    for (const oldBackup of backupsForCleanup.slice(MAX_BACKUPS)) {
+      try {
+        fs.unlinkSync(join(backupDir, oldBackup));
+      } catch {
+        // Ignore cleanup errors
+      }
+    }
+  } catch (e) {
+    const code = getErrnoCode(e);
+    if (code !== "ENOENT") {
+      logForDebugging(`Failed to backup config: ${e}`, {
+        level: "error",
+      });
+    }
+    // No file to backup or backup failed, continue with write
+  }
+
+  return {
+    merged: mergedConfig,
+    content: jsonStringify(filteredConfig, null, 2),
+  };
+}
+
 function saveConfigWithLock<A extends object>(
   file: string,
   createDefault: () => A,
   mergeFn: (current: A) => A
 ): boolean {
-  const defaultConfig = createDefault();
   const dir = dirname(file);
   const fs = getFsImplementation();
 
@@ -1275,138 +1439,16 @@ function saveConfigWithLock<A extends object>(
       });
     }
 
-    // Check for stale write - file changed since we last read it
-    // Only check for global config file since lastReadFileStats tracks that specific file
-    if (lastReadFileStats && file === getGlobalMaximoFile()) {
-      try {
-        const currentStats = fs.statSync(file);
-        if (
-          currentStats.mtimeMs !== lastReadFileStats.mtime ||
-          currentStats.size !== lastReadFileStats.size
-        ) {
-          logEvent("tengu_config_stale_write", {
-            read_mtime: lastReadFileStats.mtime,
-            write_mtime: currentStats.mtimeMs,
-            read_size: lastReadFileStats.size,
-            write_size: currentStats.size,
-          });
-        }
-      } catch (e) {
-        const code = getErrnoCode(e);
-        if (code !== "ENOENT") {
-          throw e;
-        }
-        // File doesn't exist yet, no stale check needed
-      }
-    }
-
-    // Re-read the current config to get latest state. If the file is
-    // momentarily corrupted (concurrent writes, kill-during-write), this
-    // returns defaults -- we must not write those back over good config.
-    const currentConfig = getConfig(file, createDefault);
-    if (file === getGlobalMaximoFile() && wouldLoseAuthState(currentConfig)) {
-      logForDebugging(
-        "saveConfigWithLock: re-read config is missing auth that cache has; refusing to write to avoid wiping ~/.maximo.json. See GH #3117.",
-        { level: "error" }
-      );
-      logEvent("tengu_config_auth_loss_prevented", {});
+    const prepared = prepareLockedConfigWrite(file, createDefault, mergeFn);
+    if (!prepared) {
       return false;
-    }
-
-    // Apply the merge function to get the updated config
-    const mergedConfig = mergeFn(currentConfig);
-
-    // Skip write if no changes (same reference returned)
-    if (mergedConfig === currentConfig) {
-      return false;
-    }
-
-    // Filter out any values that match the defaults
-    const filteredConfig = pickBy(
-      mergedConfig,
-      (value, key) =>
-        jsonStringify(value) !== jsonStringify(defaultConfig[key as keyof A])
-    );
-
-    // Create timestamped backup of existing config before writing
-    // We keep multiple backups to prevent data loss if a reset/corrupted config
-    // overwrites a good backup. Backups are stored in ~/.maximo/backups/ to
-    // keep the home directory clean.
-    try {
-      const fileBase = basename(file);
-      const backupDir = getConfigBackupDir();
-
-      // Ensure backup directory exists
-      try {
-        fs.mkdirSync(backupDir);
-      } catch (mkdirErr) {
-        const mkdirCode = getErrnoCode(mkdirErr);
-        if (mkdirCode !== "EEXIST") {
-          throw mkdirErr;
-        }
-      }
-
-      // Check existing backups first -- skip creating a new one if a recent
-      // backup already exists. During startup, many saveGlobalConfig calls fire
-      // within milliseconds of each other; without this check, each call
-      // creates a new backup file that accumulates on disk.
-      const MIN_BACKUP_INTERVAL_MS = 60_000;
-      const existingBackups = fs
-        .readdirStringSync(backupDir)
-        .filter((f) => f.startsWith(`${fileBase}.backup.`))
-        .sort()
-        .reverse(); // Most recent first (timestamps sort lexicographically)
-
-      const mostRecentBackup = existingBackups[0];
-      const mostRecentTimestamp = mostRecentBackup
-        ? Number(mostRecentBackup.split(".backup.").pop())
-        : 0;
-      const shouldCreateBackup =
-        Number.isNaN(mostRecentTimestamp) ||
-        Date.now() - mostRecentTimestamp >= MIN_BACKUP_INTERVAL_MS;
-
-      if (shouldCreateBackup) {
-        const backupPath = join(backupDir, `${fileBase}.backup.${Date.now()}`);
-        fs.copyFileSync(file, backupPath);
-      }
-
-      // Clean up old backups, keeping only the 5 most recent
-      const MAX_BACKUPS = 5;
-      // Re-read if we just created one; otherwise reuse the list
-      const backupsForCleanup = shouldCreateBackup
-        ? fs
-            .readdirStringSync(backupDir)
-            .filter((f) => f.startsWith(`${fileBase}.backup.`))
-            .sort()
-            .reverse()
-        : existingBackups;
-
-      for (const oldBackup of backupsForCleanup.slice(MAX_BACKUPS)) {
-        try {
-          fs.unlinkSync(join(backupDir, oldBackup));
-        } catch {
-          // Ignore cleanup errors
-        }
-      }
-    } catch (e) {
-      const code = getErrnoCode(e);
-      if (code !== "ENOENT") {
-        logForDebugging(`Failed to backup config: ${e}`, {
-          level: "error",
-        });
-      }
-      // No file to backup or backup failed, continue with write
     }
 
     // Write config file with secure permissions - mode only applies to new files
-    writeFileSyncAndFlush_DEPRECATED(
-      file,
-      jsonStringify(filteredConfig, null, 2),
-      {
-        encoding: "utf-8",
-        mode: 0o600,
-      }
-    );
+    writeFileSyncAndFlush_DEPRECATED(file, prepared.content, {
+      encoding: "utf-8",
+      mode: 0o600,
+    });
     if (file === getGlobalMaximoFile()) {
       globalConfigWriteCount++;
     }
@@ -1416,6 +1458,144 @@ function saveConfigWithLock<A extends object>(
       release();
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// Background global-config writes (opt-in: MAXIMO_SYNTAX_ASYNC_CONFIG_WRITES=1)
+//
+// saveGlobalConfig / saveCurrentProjectConfig normally take a blocking file
+// lock and write synchronously, which can freeze the screen on slow disks,
+// network home folders or Windows with antivirus. With the switch on, the
+// change is applied to the in-memory config at once (so readers see it), and
+// the file is written shortly after in the background: changes made close
+// together are merged into one write, the lock is taken asynchronously (with
+// retries) and the file is replaced atomically (temp file + rename). The same
+// guards run as for the blocking save (re-read under the lock, auth-loss
+// check, backups). Pending changes are flushed on shutdown, and synchronously
+// on process exit if shutdown was skipped.
+// ---------------------------------------------------------------------------
+
+type GlobalMerge = (current: GlobalConfig) => GlobalConfig;
+
+const ASYNC_CONFIG_FLUSH_DELAY_MS = 50;
+let pendingGlobalMerges: GlobalMerge[] = [];
+let asyncFlushTimer: ReturnType<typeof setTimeout> | null = null;
+let asyncFlushInFlight: Promise<void> | null = null;
+let asyncExitHookInstalled = false;
+
+export function isAsyncConfigWritesEnabled(): boolean {
+  return (
+    process.env.NODE_ENV !== "test" &&
+    isEnvTruthy(process.env.MAXIMO_SYNTAX_ASYNC_CONFIG_WRITES)
+  );
+}
+
+function applyMerges(config: GlobalConfig, merges: GlobalMerge[]): GlobalConfig {
+  return merges.reduce((acc, merge) => merge(acc), config);
+}
+
+function queueGlobalConfigMerge(merge: GlobalMerge): void {
+  const current = getGlobalConfig();
+  const next = merge(current);
+  // Same reference means "no change", as in the blocking path.
+  if (next === current) return;
+  pendingGlobalMerges.push(merge);
+  globalConfigCache = { config: next, mtime: Date.now() };
+  lastReadFileStats = null;
+
+  if (!asyncExitHookInstalled) {
+    asyncExitHookInstalled = true;
+    registerCleanup(flushPendingGlobalConfigWrites);
+    // Last resort if the process exits without the cleanup running.
+    process.once("exit", flushPendingGlobalConfigWritesSync);
+  }
+  if (!asyncFlushTimer) {
+    asyncFlushTimer = setTimeout(() => {
+      asyncFlushTimer = null;
+      void flushPendingGlobalConfigWrites();
+    }, ASYNC_CONFIG_FLUSH_DELAY_MS);
+    asyncFlushTimer.unref?.();
+  }
+}
+
+/** Writes any queued global-config changes now. Safe to call at any time. */
+export async function flushPendingGlobalConfigWrites(): Promise<void> {
+  if (asyncFlushTimer) {
+    clearTimeout(asyncFlushTimer);
+    asyncFlushTimer = null;
+  }
+  // One write at a time; a flush requested meanwhile picks up what is left.
+  while (asyncFlushInFlight) {
+    await asyncFlushInFlight;
+  }
+  if (pendingGlobalMerges.length === 0) return;
+  const batch = pendingGlobalMerges;
+  pendingGlobalMerges = [];
+  asyncFlushInFlight = (async () => {
+    try {
+      await writeGlobalConfigInBackground(batch);
+    } catch (error) {
+      logForDebugging(`Background config write failed, writing directly: ${error}`, {
+        level: "error",
+      });
+      writeGlobalConfigMergesSync(batch);
+    }
+  })();
+  try {
+    await asyncFlushInFlight;
+  } finally {
+    asyncFlushInFlight = null;
+  }
+}
+
+function flushPendingGlobalConfigWritesSync(): void {
+  if (pendingGlobalMerges.length === 0) return;
+  const batch = pendingGlobalMerges;
+  pendingGlobalMerges = [];
+  writeGlobalConfigMergesSync(batch);
+}
+
+function writeGlobalConfigMergesSync(batch: GlobalMerge[]): void {
+  // Same path as a save with the switch off, including its fallbacks.
+  saveGlobalConfigSync((current) => applyMerges(current, batch));
+}
+
+async function writeGlobalConfigInBackground(batch: GlobalMerge[]): Promise<void> {
+  const file = getGlobalMaximoFile();
+  const fs = getFsImplementation();
+  fs.mkdirSync(dirname(file));
+  const release = await lockfile.lock(file, {
+    lockfilePath: `${file}.lock`,
+    // The config file may not exist yet.
+    realpath: false,
+    retries: { retries: 20, minTimeout: 10, maxTimeout: 250 },
+    onCompromised: (err: Error) => {
+      logForDebugging(`Config lock compromised: ${err}`, { level: "error" });
+    },
+  });
+  try {
+    const prepared = prepareLockedConfigWrite(
+      file,
+      createDefaultGlobalConfig,
+      (current) => applyMerges(current, batch)
+    );
+    if (!prepared) return;
+    await writeFileAtomic(file, prepared.content);
+    globalConfigWriteCount++;
+    // Changes queued while this write ran stay applied on top.
+    globalConfigCache = {
+      config: applyMerges(prepared.merged, pendingGlobalMerges),
+      mtime: Date.now(),
+    };
+    lastReadFileStats = null;
+  } finally {
+    await release();
+  }
+}
+
+/** Test hook: queued merges not yet written. */
+export function _getPendingGlobalConfigWriteCountForTesting(): number {
+  return pendingGlobalMerges.length;
 }
 
 // Flag to track if config reading is allowed
@@ -1732,6 +1912,25 @@ export function saveCurrentProjectConfig(
     return;
   }
   const absolutePath = getProjectPathForConfig();
+
+  if (isAsyncConfigWritesEnabled()) {
+    queueGlobalConfigMerge((current) => {
+      const currentProjectConfig =
+        current.projects?.[absolutePath] ?? DEFAULT_PROJECT_CONFIG;
+      const newProjectConfig = updater(currentProjectConfig);
+      if (newProjectConfig === currentProjectConfig) {
+        return current;
+      }
+      return {
+        ...current,
+        projects: {
+          ...current.projects,
+          [absolutePath]: newProjectConfig,
+        },
+      };
+    });
+    return;
+  }
 
   let written: GlobalConfig | null = null;
   try {

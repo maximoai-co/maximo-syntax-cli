@@ -423,6 +423,10 @@ Long sessions can use a lot of memory. When Node's default heap ceiling is small
 - `MAXIMO_SYNTAX_HEAP_MB=<n>` asks for a different size; `0` turns the restart off.
 - A `--max-old-space-size` you set in `NODE_OPTIONS` always wins.
 
+## Settings saves
+
+Maximo Syntax saves its settings file (`~/.maximo.json`) with a file lock and a synchronous write. On slow disks, network home folders or Windows with antivirus this can make the screen stutter. Set `MAXIMO_SYNTAX_ASYNC_CONFIG_WRITES=1` to save in the background instead: a change takes effect at once, changes made close together are written as one, the file is replaced in one step (temp file, then rename, so a crash never leaves it half-written, and a symlinked file stays a symlink), and anything still waiting is written before the program exits.
+
 ## When something goes wrong
 
 If the CLI hits an unexpected error, it saves the conversation, prints what happened and stops; `maximo --continue` picks the conversation up again. Set `MAXIMO_SYNTAX_CONTINUE_ON_ERROR=1` to log such errors and keep going instead (the old behaviour).
