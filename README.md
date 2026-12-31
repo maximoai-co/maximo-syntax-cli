@@ -6,7 +6,7 @@
 <p align="center">Build, ship, and iterate from your terminal. Maximo Syntax CLI is a powerful AI-powered command-line interface that brings together advanced LLM integration with a lightning-fast developer experience.</p>
 <p align="center">
   <a href="https://maximoai.co/syntax"><img alt="Website" src="https://img.shields.io/badge/Website-maximoai.co%2Fsyntax-021027?style=flat-square&logo=google-chrome&logoColor=white" /></a>
-  <a href="https://github.com/maximoai/maximo-syntax-cli"><img alt="GitHub" src="https://img.shields.io/badge/GitHub-maximoai%2Fmaximo--syntax--cli-021027?style=flat-square&logo=github&logoColor=white" /></a>
+  <a href="https://github.com/maximoai-co/maximo-syntax-cli"><img alt="GitHub" src="https://img.shields.io/badge/GitHub-maximoai--co%2Fmaximo--syntax--cli-021027?style=flat-square&logo=github&logoColor=white" /></a>
 </p>
 
 # Maximo Syntax CLI
@@ -30,8 +30,7 @@ npm install -g @maximoai/maximo-syntax-cli
 Use Bun 1.3.11 or newer for source builds on Windows. Older Bun versions such as 1.3.4 can fail with a large batch of unresolved module errors during `bun run build`.
 
 ```bash
-# Clone from maximoai
-git clone https://github.com/maximoai/maximo-syntax-cli.git
+git clone https://github.com/maximoai-co/maximo-syntax-cli.git
 cd maximo-syntax-cli
 
 # Install dependencies
@@ -284,7 +283,7 @@ You can also update right from inside the CLI:
 /update
 ```
 
-`/update` runs `npm install -g @maximoai/maximo-syntax-cli` (always pulls the `latest` dist-tag) and tells you to restart the CLI once it finishes. Native and OS-package-manager installs are left to their own update channels.
+`/update` installs the newest version on your release channel (`latest` unless you chose `next`, see below) with npm and tells you to restart the CLI once it finishes. Native builds and OS-package-manager installs are left to their own update channels.
 
 ### Automatic updates
 
@@ -416,15 +415,37 @@ export GEMINI_API_KEY=your-key
 
 ### Amazon Bedrock
 
-See documentation: https://code.maximo.com/docs/en/amazon-bedrock
+Uses your normal AWS credentials (profile, environment or SSO).
+
+```bash
+export MAXIMO_SYNTAX_USE_BEDROCK=1
+export AWS_REGION=us-east-1          # or AWS_DEFAULT_REGION
+export ANTHROPIC_MODEL=your-bedrock-model-id
+# Optional: AWS_BEARER_TOKEN_BEDROCK for an API key, ANTHROPIC_BEDROCK_BASE_URL for a gateway
+```
 
 ### Microsoft Foundry
 
-See documentation: https://code.maximo.com/docs/en/microsoft-foundry
+```bash
+export MAXIMO_SYNTAX_USE_FOUNDRY=1
+export ANTHROPIC_FOUNDRY_RESOURCE=my-resource   # or ANTHROPIC_FOUNDRY_BASE_URL
+export ANTHROPIC_FOUNDRY_API_KEY=your-key       # leave unset to use Azure sign-in
+export ANTHROPIC_MODEL=your-deployment
+```
 
 ### Vertex AI
 
-See documentation: https://code.maximo.com/docs/en/google-vertex-ai
+Uses your normal Google Cloud credentials (`gcloud auth application-default login`).
+
+```bash
+export MAXIMO_SYNTAX_USE_VERTEX=1
+export ANTHROPIC_VERTEX_PROJECT_ID=your-gcp-project
+export CLOUD_ML_REGION=us-east5
+export ANTHROPIC_MODEL=your-vertex-model-id
+```
+
+All the variables for each provider are in
+[docs/environment.md](docs/environment.md#cloud-providers).
 
 
 ---
@@ -432,7 +453,8 @@ See documentation: https://code.maximo.com/docs/en/google-vertex-ai
 ## Documentation
 
 - [Maximo AI Documentation](https://maximoai.co/syntax)
-- [GitHub Repository](https://github.com/maximoai/maximo-syntax-cli)
+- [GitHub Repository](https://github.com/maximoai-co/maximo-syntax-cli)
+- [Environment variables](docs/environment.md)
 - [Changelog](./CHANGELOG.md)
 
 ---

@@ -10,9 +10,11 @@
     "syntax": "./bin/maximo-syntax-cli"
   },
   "files": [
-    "bin/",
+    "bin/maximo-syntax-cli",
+    "bin/heap.mjs",
     "dist/cli.mjs",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "bun run scripts/build.ts",

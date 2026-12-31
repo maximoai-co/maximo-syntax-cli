@@ -4,6 +4,48 @@ All notable changes to Maximo Syntax CLI will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## Unreleased
+
+### Added
+
+- **CI on Linux, macOS and Windows** with a unified test runner, contract and snapshot tests for the CLI's public behaviour, a headless smoke test, and a startup benchmark with a budget (`bench/startup.mjs`).
+- **Native single-file builds (optional).** `bun run build:native` makes one executable per platform that starts in about 25 ms instead of about 250 ms. A release workflow builds them for Linux, macOS and Windows, runs the contract tests on each and attaches them to GitHub releases. npm stays the recommended install.
+- **`maximo config doctor`** shows the settings files in use, each effective setting and where it comes from, the environment variables you've set that the CLI reads (secrets hidden), and notices for older (`CLAUDE_*`, `OPENCLAUDE_*`) or unknown names. `maximo config schema` prints the settings JSON schema. All variables are listed in `docs/environment.md`.
+- **Release channels and update modes.** `autoUpdatesChannel` can be `next`; `autoUpdateMode` (or `MAXIMO_SYNTAX_AUTO_UPDATE_MODE`) is `notify` (default), `on-start`, `background` or `manual`. Staged rollouts and version holds come from the published release itself.
+- **Large images are resized again** when the optional `sharp` package is available, so a big screenshot no longer fails or wastes tokens. Pasted images stay unchanged unless `MAXIMO_SYNTAX_RESIZE_PASTED_IMAGES=1`.
+- **Background settings saves (opt-in)** with `MAXIMO_SYNTAX_ASYNC_CONFIG_WRITES=1`: saves are combined and written atomically, and flushed on exit.
+
+### Changed
+
+- **No calls to Anthropic servers** for telemetry, feature flags or sign-in. Flags have local defaults, with an optional flag server of your own.
+- **Faster startup:** compile cache, parallel start-up work, and typing before the UI is ready is kept.
+- **Updates are announced, not installed in the background,** by default. Critical security releases still install. `/update` follows your release channel.
+- **ripgrep ships with the CLI** and the search fallback works without it.
+- **The CLI gets a bigger heap** when the default is small, without passing it on to the commands it runs.
+
+### Fixed
+
+- **Dead model streams no longer hang the session.** A stream that goes silent is retried after a time limit (`MAXIMO_SYNTAX_STREAM_IDLE_TIMEOUT_MS`), and `Retry-After` is respected.
+- **Unexpected errors stop the CLI with a clear message** and save the session, instead of carrying on in an unknown state. Crash reports can be mapped back to the source with `scripts/symbolicate.mjs`.
+- README links point to `github.com/maximoai-co`, and the Bedrock, Foundry and Vertex sections explain the setup instead of linking to missing pages.
+- The npm package no longer includes an unused helper and its test.
+
+## 0.2.4
+
+### Added
+
+- **Spin guard.** When the agent keeps re-reading the same files within one turn, it gets a short reminder to move on instead of spending dozens of steps on the same reads. Editing a file resets the count, so normal edit, test and read cycles aren't affected.
+
+### Changed
+
+- **Reasoning is kept across tool calls** for interleaved-thinking models (Maximo Atlas 1.7, DeepSeek, Kimi, Qwen, GLM): their reasoning is sent back with tool-call turns inside the current request, so the model doesn't lose its train of thought and loop. Strict OpenAI models don't get the extra field. `MAXIMO_SYNTAX_ECHO_REASONING` overrides the choice.
+- **Lean Context scales with large context windows.** On models with 500K tokens or more (such as 1M models) it keeps 24 recent results and waits until 160K tokens before masking, so long research tasks stop re-reading files they just read.
+- **The CLI bundle is minified**, making the package smaller and quicker to load.
+
+### Fixed
+
+- **Images through OpenAI-compatible vision gateways.** Some gateways start an image response stream and never close it. Turns with images are now read in full and passed to the agent as usual; text-only turns still stream.
+
 ## 0.2.3
 
 ### Fixed
@@ -450,4 +492,4 @@ A faster, leaner harness that learns from use. Measured against 0.1.52 on the sa
 
 ---
 
-For a complete list of changes, see the [GitHub Releases](https://github.com/maximoai/maximo-syntax-cli/releases) page.
+For a complete list of changes, see the [GitHub Releases](https://github.com/maximoai-co/maximo-syntax-cli/releases) page.

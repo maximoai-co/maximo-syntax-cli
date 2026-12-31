@@ -18,7 +18,7 @@ If you believe you have found a security vulnerability in Maximo Syntax CLI, ple
 
 **Preferred reporting channel:**
 
-- GitHub Security Advisories / private vulnerability reporting for the [maximoai/maximo-syntax-cli](https://github.com/maximoai-co/maximo-syntax-cli) repository
+- GitHub Security Advisories / private vulnerability reporting for the [maximoai-co/maximo-syntax-cli](https://github.com/maximoai-co/maximo-syntax-cli) repository
 
 **Please include:**
 
