@@ -629,6 +629,48 @@ describe("A9: what each agent did", () => {
     }
   }, T);
 
+  test("agent tracing exports over OTLP gRPC too", async () => {
+    // A bare gRPC collector: it keeps the raw request bytes, where span names
+    // appear as plain text, and answers with an empty (valid) response.
+    const grpc: any = await import("@grpc/grpc-js");
+    const requests: Buffer[] = [];
+    const server = new grpc.Server();
+    const raw = { serialize: (b: Buffer) => b, deserialize: (b: Buffer) => b };
+    server.addService(
+      {
+        Export: {
+          path: "/opentelemetry.proto.collector.trace.v1.TraceService/Export",
+          requestStream: false,
+          responseStream: false,
+          requestSerialize: raw.serialize,
+          requestDeserialize: raw.deserialize,
+          responseSerialize: raw.serialize,
+          responseDeserialize: raw.deserialize,
+        },
+      },
+      { Export: (call: any, cb: any) => { requests.push(call.request); cb(null, Buffer.alloc(0)); } }
+    );
+    const port: number = await new Promise((r, j) =>
+      server.bindAsync("127.0.0.1:0", grpc.ServerCredentials.createInsecure(), (e: any, p: number) => (e ? j(e) : r(p)))
+    );
+    const mock = await startMockModel(shellyThenAnswer);
+    try {
+      const env = mockEnv(home, mock, {
+        ...telemetryEnv(`http://127.0.0.1:${port}`),
+        OTEL_EXPORTER_OTLP_PROTOCOL: "grpc",
+        MAXIMO_SYNTAX_AGENT_TRACING: "1",
+      });
+      const r = await runPrompt("go", { env, cwd: work, timeoutMs: T });
+      expect(r.code).toBe(0);
+      const sent = Buffer.concat(requests).toString("latin1");
+      expect(sent).toContain("invoke_agent shelly");
+      expect(sent).toContain("gen_ai.agent.name");
+    } finally {
+      await mock.close();
+      server.forceShutdown();
+    }
+  }, T);
+
   test("off by default: telemetry on but no agent tracing sends no spans", async () => {
     const mock = await startMockModel(shellyThenAnswer);
     const collector = await startCollector();

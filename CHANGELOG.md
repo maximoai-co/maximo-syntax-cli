@@ -41,6 +41,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- **Trace export over OTLP gRPC works.** The gRPC trace exporter was an old version that crashed on export with the current tracing packages; it now matches them.
 - **Trace export over OTLP/HTTP JSON works.** It needed a package the CLI doesn't ship and failed at startup; a built-in exporter now sends the same format.
 - **Dead model streams no longer hang the session.** A stream that goes silent is retried after a time limit (`MAXIMO_SYNTAX_STREAM_IDLE_TIMEOUT_MS`), and `Retry-After` is respected.
 - **Plan mode no longer asks for agents that don't exist.** Its default workflow told the model to launch Explore and Plan agents even though they weren't available; it now reads the code directly unless they're turned on.
