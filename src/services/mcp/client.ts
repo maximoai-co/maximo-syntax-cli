@@ -207,9 +207,11 @@ export function isMcpSessionExpiredError(error: Error): boolean {
 }
 
 /**
- * Default timeout for MCP tool calls (effectively infinite - ~27.8 hours).
+ * Default timeout for MCP tool calls: 10 minutes. It used to be ~27.8 hours,
+ * so a stuck server could hang a session for a day. Set MCP_TOOL_TIMEOUT (ms)
+ * for servers whose tools legitimately run longer.
  */
-const DEFAULT_MCP_TOOL_TIMEOUT_MS = 100_000_000;
+const DEFAULT_MCP_TOOL_TIMEOUT_MS = 10 * 60 * 1000;
 
 /**
  * Cap on MCP tool descriptions and server instructions sent to the model.
@@ -220,7 +222,7 @@ const MAX_MCP_DESCRIPTION_LENGTH = 2048;
 
 /**
  * Gets the timeout for MCP tool calls in milliseconds.
- * Uses MCP_TOOL_TIMEOUT environment variable if set, otherwise defaults to ~27.8 hours.
+ * Uses MCP_TOOL_TIMEOUT environment variable if set, otherwise defaults to 10 minutes.
  */
 function getMcpToolTimeoutMs(): number {
   return (

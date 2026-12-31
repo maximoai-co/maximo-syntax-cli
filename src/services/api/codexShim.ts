@@ -3,6 +3,7 @@ import type {
   ResolvedProviderRequest,
 } from './providerConfig.js'
 import { anthropicUsageFromOpenAI, type OpenAICompatibleUsage } from './openaiUsage.js'
+import { readWithTimeouts } from './streamTimeouts.js'
 
 export interface AnthropicUsage {
   input_tokens: number
@@ -536,12 +537,14 @@ export async function performCodexRequest(options: {
 async function* readSseEvents(response: Response): AsyncGenerator<CodexSseEvent> {
   const reader = response.body?.getReader()
   if (!reader) return
+  // Fails instead of hanging when the server stops sending (streamTimeouts.ts).
+  const read = readWithTimeouts(reader)
 
   const decoder = new TextDecoder()
   let buffer = ''
 
   while (true) {
-    const { done, value } = await reader.read()
+    const { done, value } = await read()
     if (done) break
 
     buffer += decoder.decode(value, { stream: true })

@@ -15,6 +15,7 @@ import {
 } from "../oauth/client.js";
 import { getGlobalConfig } from "../../utils/config.js";
 import { isEnvTruthy } from "../../utils/envUtils.js";
+import { MODEL_LIST_TIMEOUT_MS } from "./streamTimeouts.js";
 
 /**
  * Get the correct base API URL for usage endpoints.
@@ -247,6 +248,7 @@ async function fetchMyTabulonCodingPlanUsage(): Promise<Utilization> {
       Authorization: `Bearer ${provider.apiKey}`,
       "User-Agent": getMaximoCodeUserAgent(),
     },
+    signal: AbortSignal.timeout(MODEL_LIST_TIMEOUT_MS),
   });
   const data = (await response.json().catch(() => null)) as
     | MyTabulonCodingUsage

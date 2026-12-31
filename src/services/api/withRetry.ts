@@ -46,6 +46,7 @@ import {
 } from "../rateLimitMocking.js";
 import { REPEATED_529_ERROR_MESSAGE } from "./errors.js";
 import { extractConnectionErrorDetails } from "./errorUtils.js";
+import { getMaxRetryAfterMs, parseRetryAfterMs } from "./streamTimeouts.js";
 
 const abortError = () => new APIUserAbortError();
 
@@ -527,7 +528,8 @@ export async function* withRetry<T>(
             getRetryDelay(
               persistentAttempt,
               retryAfter,
-              PERSISTENT_MAX_BACKOFF_MS
+              PERSISTENT_MAX_BACKOFF_MS,
+              PERSISTENT_RESET_CAP_MS
             ),
             PERSISTENT_RESET_CAP_MS
           );
@@ -540,7 +542,8 @@ export async function* withRetry<T>(
           getRetryDelay(
             persistentAttempt,
             retryAfter,
-            PERSISTENT_MAX_BACKOFF_MS
+            PERSISTENT_MAX_BACKOFF_MS,
+            PERSISTENT_RESET_CAP_MS
           ),
           PERSISTENT_RESET_CAP_MS
         );
@@ -620,13 +623,15 @@ function getRetryAfter(error: unknown): string | null {
 export function getRetryDelay(
   attempt: number,
   retryAfterHeader?: string | null,
-  maxDelayMs = 32000
+  maxDelayMs = 32000,
+  // A server's Retry-After is honoured up to this cap, so one bad header
+  // can't park an interactive session for hours. Persistent (unattended)
+  // mode passes its own, larger cap.
+  retryAfterCapMs: number = getMaxRetryAfterMs()
 ): number {
-  if (retryAfterHeader) {
-    const seconds = parseInt(retryAfterHeader, 10);
-    if (!isNaN(seconds)) {
-      return seconds * 1000;
-    }
+  const retryAfterMs = parseRetryAfterMs(retryAfterHeader);
+  if (retryAfterMs !== null) {
+    return Math.min(retryAfterMs, retryAfterCapMs);
   }
 
   const baseDelay = Math.min(
@@ -894,14 +899,7 @@ const SHORT_RETRY_THRESHOLD_MS = 20 * 1000; // 20 seconds
 const MIN_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes
 
 function getRetryAfterMs(error: APIError): number | null {
-  const retryAfter = getRetryAfter(error);
-  if (retryAfter) {
-    const seconds = parseInt(retryAfter, 10);
-    if (!isNaN(seconds)) {
-      return seconds * 1000;
-    }
-  }
-  return null;
+  return parseRetryAfterMs(getRetryAfter(error));
 }
 
 function getRateLimitResetDelayMs(error: APIError): number | null {

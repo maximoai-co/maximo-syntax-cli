@@ -22,6 +22,7 @@ import type {
   OpenAICompatibleProvider,
   OpenCodePlan,
 } from "../../utils/config.js";
+import { MODEL_LIST_TIMEOUT_MS } from "./streamTimeouts.js";
 
 // Response type from Maximo AI /v1/models endpoint
 export interface MaximoModel {
@@ -563,6 +564,7 @@ export async function fetchMaximoModels({
 
     const response = await fetch(`${baseUrl}/models`, {
       headers,
+      signal: AbortSignal.timeout(MODEL_LIST_TIMEOUT_MS),
     });
 
     if (!response.ok) {
@@ -834,6 +836,7 @@ async function fetchMyTabulonJson<T>({
       Accept: "application/json",
       Authorization: `Bearer ${apiKey}`,
     },
+    signal: AbortSignal.timeout(MODEL_LIST_TIMEOUT_MS),
   });
   const data = (await response.json().catch(() => null)) as
     | T

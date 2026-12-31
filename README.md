@@ -402,6 +402,20 @@ If you run your own collector, you can opt in by setting these in your shell or 
 
 `DISABLE_TELEMETRY=1` or `MAXIMO_SYNTAX_DISABLE_NONESSENTIAL_TRAFFIC=1` turns all of these off, even when they are set.
 
+## Timeouts
+
+A model stream that stops sending is dropped after 90 seconds of silence (5 minutes while waiting for the first token), and the request is retried without streaming. A `Retry-After` from the server is honoured up to 5 minutes. MCP tool calls time out after 10 minutes.
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `MAXIMO_SYNTAX_STREAM_IDLE_TIMEOUT_MS` | `90000` | Silence allowed between stream chunks |
+| `MAXIMO_SYNTAX_STREAM_FIRST_CHUNK_TIMEOUT_MS` | `300000` | Wait for the first chunk |
+| `MAXIMO_SYNTAX_DISABLE_STREAM_WATCHDOG` | unset | Set to `1` to turn the stream watchdog off |
+| `MAXIMO_SYNTAX_MAX_RETRY_AFTER_MS` | `300000` | Longest `Retry-After` wait honoured |
+| `MCP_TOOL_TIMEOUT` | `600000` | MCP tool call timeout |
+
+The old names `CLAUDE_ENABLE_STREAM_WATCHDOG` and `CLAUDE_STREAM_IDLE_TIMEOUT_MS` still work.
+
 ## Security
 
 If you believe you found a security issue, see [SECURITY.md](./SECURITY.md).

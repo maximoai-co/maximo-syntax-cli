@@ -21,7 +21,8 @@ export function assertBuilt() {
  *
  * `respond(body, index)` decides each chat completion. It returns either
  * `{ text }` or `{ toolCalls: [{ name, arguments }] }` (arguments is an
- * object). The default answers every call with `{ text: "smoke-ok" }`.
+ * object). `{ stall: "before" | "after-first" }` keeps a streaming response
+ * open without finishing it. The default answers every call with `{ text: "smoke-ok" }`.
  * The returned object records every request body in `requests`.
  */
 export async function startMockModel(respond = () => ({ text: "smoke-ok" })) {
@@ -85,6 +86,12 @@ export async function startMockModel(respond = () => ({ text: "smoke-ok" })) {
         return;
       }
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+      // `stall` simulates a connection that stays open but stops sending:
+      // "before" sends nothing at all, "after-first" sends one text chunk.
+      if (answer.stall === "before") {
+        res.flushHeaders?.();
+        return;
+      }
       const chunk = (delta, finishReason = null, extra = {}) =>
         res.write(
           `data: ${JSON.stringify({
@@ -95,6 +102,10 @@ export async function startMockModel(respond = () => ({ text: "smoke-ok" })) {
             ...extra,
           })}\n\n`
         );
+      if (answer.stall === "after-first") {
+        chunk({ role: "assistant", content: answer.text ?? "partial" });
+        return;
+      }
       if (answer.text) chunk({ role: "assistant", content: answer.text });
       if (toolCalls.length) chunk({ role: "assistant", tool_calls: toolCalls });
       chunk({}, finish, { usage });
@@ -108,7 +119,11 @@ export async function startMockModel(respond = () => ({ text: "smoke-ok" })) {
     origin: `http://127.0.0.1:${port}`,
     requests,
     other,
-    close: () => new Promise((resolve) => server.close(resolve)),
+    close: () =>
+      new Promise((resolve) => {
+        server.close(resolve);
+        server.closeAllConnections?.();
+      }),
   };
 }
 

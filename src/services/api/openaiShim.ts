@@ -40,6 +40,7 @@ import {
 } from "./openaiUsage.js";
 import { createHash } from "crypto";
 import { getSessionId } from "../../bootstrap/state.js";
+import { readWithTimeouts } from "./streamTimeouts.js";
 
 /**
  * Maximo Syntax 0.2.0: request settings that cut cost and time on Maximo and
@@ -611,12 +612,14 @@ async function* openaiStreamToAnthropic(
 
   const reader = response.body?.getReader();
   if (!reader) return;
+  // Fails instead of hanging when the server stops sending (streamTimeouts.ts).
+  const read = readWithTimeouts(reader);
 
   const decoder = new TextDecoder();
   let buffer = "";
 
   while (true) {
-    const { done, value } = await reader.read();
+    const { done, value } = await read();
     if (done) break;
 
     buffer += decoder.decode(value, { stream: true });

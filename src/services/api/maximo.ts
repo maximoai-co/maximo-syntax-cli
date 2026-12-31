@@ -256,6 +256,7 @@ import {
   type RetryContext,
   withRetry,
 } from "./withRetry.js";
+import { getStreamTimeouts } from "./streamTimeouts.js";
 
 // Define a type that represents valid JSON values
 type JsonValue = string | number | boolean | null | JsonObject | JsonArray;
@@ -1877,12 +1878,15 @@ async function* queryModel(
     // kill hung streams. Without this, a silently dropped connection can hang
     // the session indefinitely since the SDK's request timeout only covers the
     // initial fetch(), not the streaming body.
-    const streamWatchdogEnabled = isEnvTruthy(
-      process.env.CLAUDE_ENABLE_STREAM_WATCHDOG
-    );
-    const STREAM_IDLE_TIMEOUT_MS =
-      parseInt(process.env.CLAUDE_STREAM_IDLE_TIMEOUT_MS || "", 10) || 90_000;
-    const STREAM_IDLE_WARNING_MS = STREAM_IDLE_TIMEOUT_MS / 2;
+    //
+    // On by default for every provider (see streamTimeouts.ts). The first
+    // real chunk gets a longer limit than the gaps after it, because
+    // reasoning and local models can take a while to start.
+    const streamTimeouts = getStreamTimeouts();
+    const streamWatchdogEnabled = streamTimeouts.enabled;
+    // message_start is synthesized up front by the OpenAI-compatible shim,
+    // so it doesn't count as the first real chunk.
+    let awaitingFirstChunk = true;
     let streamIdleAborted = false;
     // performance.now() snapshot when watchdog fires, for measuring abort propagation delay
     let streamWatchdogFiredAt: number | null = null;
@@ -1903,6 +1907,10 @@ async function* queryModel(
       if (!streamWatchdogEnabled) {
         return;
       }
+      const STREAM_IDLE_TIMEOUT_MS = awaitingFirstChunk
+        ? streamTimeouts.firstChunkMs
+        : streamTimeouts.idleMs;
+      const STREAM_IDLE_WARNING_MS = STREAM_IDLE_TIMEOUT_MS / 2;
       streamIdleWarningTimer = setTimeout(
         (warnMs) => {
           logForDebugging(
@@ -1946,6 +1954,9 @@ async function* queryModel(
       let stallCount = 0;
 
       for await (const part of stream) {
+        if (part.type !== "message_start") {
+          awaitingFirstChunk = false;
+        }
         resetStreamIdleTimer();
         const now = Date.now();
 
@@ -2476,7 +2487,20 @@ async function* queryModel(
       // execution when streaming tool execution is active: the partial stream
       // starts a tool, then the non-streaming retry produces the same tool_use
       // and runs it again. See inc-4258.
+      //
+      // The idle watchdog is on by default, so it follows the same rule on its
+      // own: once a tool call has streamed in this attempt (and may already
+      // be running), a watchdog timeout surfaces as an error instead of
+      // re-asking the model, which could run that tool a second time.
+      const watchdogAfterToolUse =
+        streamIdleAborted &&
+        newMessages.some((m) =>
+          (m.message.content as Array<{ type: string }>).some(
+            (block) => block.type === "tool_use"
+          )
+        );
       const disableFallback =
+        watchdogAfterToolUse ||
         isEnvTruthy(process.env.MAXIMO_SYNTAX_DISABLE_NONSTREAMING_FALLBACK) ||
         getFeatureValue_CACHED_MAY_BE_STALE(
           "tengu_disable_streaming_to_non_streaming_fallback",
