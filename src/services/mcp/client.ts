@@ -1,3 +1,4 @@
+import { getEnv } from "../../utils/envAliases.js";
 import { mcpToolInputToAutoClassifierInput } from "./autoClassifierInput.js";
 import type {
   Base64ImageSource,
@@ -1744,7 +1745,7 @@ export const fetchToolsForClient = memoizeWithLRU(
       // Check if we should skip the mcp__ prefix for SDK MCP servers
       const skipPrefix =
         client.config.type === "sdk" &&
-        isEnvTruthy(process.env.CLAUDE_AGENT_SDK_MCP_NO_PREFIX);
+        isEnvTruthy(getEnv("MAXIMO_SYNTAX_AGENT_SDK_MCP_NO_PREFIX"));
 
       // Convert MCP tools to our Tool format
       return toolsToProcess

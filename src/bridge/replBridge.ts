@@ -1,4 +1,5 @@
 // biome-ignore-all assist/source/organizeImports: ANT-ONLY import markers must not be reordered
+import { getEnv } from "../utils/envAliases.js";
 import { randomUUID } from 'crypto'
 import {
   createBridgeApiClient,
@@ -1102,7 +1103,7 @@ export async function initBridgeCore(
       // inheritance hazard in spawn mode where the parent's orchestrator
       // var would leak into a v1 child.
       const useCcrV2 =
-        serverUseCcrV2 || isEnvTruthy(process.env.CLAUDE_BRIDGE_USE_CCR_V2)
+        serverUseCcrV2 || isEnvTruthy(getEnv("MAXIMO_SYNTAX_BRIDGE_USE_CCR_V2"))
 
       // Auth is the one place v1 and v2 diverge hard:
       //

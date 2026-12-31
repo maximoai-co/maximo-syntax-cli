@@ -1,3 +1,4 @@
+import { warnLegacyEnvOnce } from "../utils/envAliases.js";
 import {
   resolveCodexApiCredentials,
   resolveProviderRequest,
@@ -112,6 +113,10 @@ async function main(): Promise<void> {
     console.log(`${MACRO.DISPLAY_VERSION ?? MACRO.VERSION} (Maximo Syntax)`);
     return;
   }
+
+  // X6: one stderr line when older variable names (CLAUDE_*, OPENCLAUDE_*,
+  // ANTHROPIC_MODEL...) are set. They keep working.
+  warnLegacyEnvOnce();
 
   validateProviderEnvOrExit();
 

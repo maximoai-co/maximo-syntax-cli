@@ -612,7 +612,7 @@ Uses your normal AWS credentials (profile, environment or SSO).
 ```bash
 export MAXIMO_SYNTAX_USE_BEDROCK=1
 export AWS_REGION=us-east-1          # or AWS_DEFAULT_REGION
-export ANTHROPIC_MODEL=your-bedrock-model-id
+export MAXIMO_SYNTAX_MODEL=your-bedrock-model-id
 # Optional: AWS_BEARER_TOKEN_BEDROCK for an API key, ANTHROPIC_BEDROCK_BASE_URL for a gateway
 ```
 
@@ -622,7 +622,7 @@ export ANTHROPIC_MODEL=your-bedrock-model-id
 export MAXIMO_SYNTAX_USE_FOUNDRY=1
 export ANTHROPIC_FOUNDRY_RESOURCE=my-resource   # or ANTHROPIC_FOUNDRY_BASE_URL
 export ANTHROPIC_FOUNDRY_API_KEY=your-key       # leave unset to use Azure sign-in
-export ANTHROPIC_MODEL=your-deployment
+export MAXIMO_SYNTAX_MODEL=your-deployment
 ```
 
 ### Vertex AI
@@ -633,11 +633,26 @@ Uses your normal Google Cloud credentials (`gcloud auth application-default logi
 export MAXIMO_SYNTAX_USE_VERTEX=1
 export ANTHROPIC_VERTEX_PROJECT_ID=your-gcp-project
 export CLOUD_ML_REGION=us-east5
-export ANTHROPIC_MODEL=your-vertex-model-id
+export MAXIMO_SYNTAX_MODEL=your-vertex-model-id
 ```
 
 All the variables for each provider are in
 [docs/environment.md](docs/environment.md#cloud-providers).
+
+### Older variable names
+
+Some settings used the names of the projects Maximo Syntax came from. They now
+have `MAXIMO_SYNTAX_` names, for example `ANTHROPIC_MODEL` is
+`MAXIMO_SYNTAX_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL` is
+`MAXIMO_SYNTAX_DEFAULT_SONNET_MODEL` and `CLAUDE_REPL_MODE` is
+`MAXIMO_SYNTAX_REPL`. The old names still work, and Maximo Syntax prints one
+line on stderr naming the new ones when it sees them; set
+`MAXIMO_SYNTAX_LEGACY_ENV_NOTICE_SHOWN=1` to hide it. `maximo config doctor`
+lists every old name you have set. `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`,
+`ANTHROPIC_BASE_URL` and the `ANTHROPIC_BEDROCK_`, `ANTHROPIC_VERTEX_` and
+`ANTHROPIC_FOUNDRY_` names are the standard ones for those SDKs and keep their
+names. `bun run profile:init` now saves `.maximo-profile.json`; an older
+`.openclaude-profile.json` is still read.
 
 
 ---

@@ -2,10 +2,11 @@
  * HTTP utility constants and helpers
  */
 
+import { getEnv } from "./envAliases.js";
 import axios from "axios";
 import { OAUTH_BETA_HEADER } from "../constants/oauth.js";
 import {
-  getAnthropicApiKey,
+  getApiKey,
   getMaximoAIOAuthTokens,
   handleOAuth401Error,
   isMaximoAISubscriber,
@@ -16,13 +17,13 @@ import { getWorkload } from "./workloadContext.js";
 // WARNING: We rely on `maximo-syntax` in the user agent for log filtering.
 // Please do NOT change this without making sure that logging also gets updated!
 export function getUserAgent(): string {
-  const agentSdkVersion = process.env.CLAUDE_AGENT_SDK_VERSION
-    ? `, agent-sdk/${process.env.CLAUDE_AGENT_SDK_VERSION}`
+  const agentSdkVersion = getEnv("MAXIMO_SYNTAX_AGENT_SDK_VERSION")
+    ? `, agent-sdk/${getEnv("MAXIMO_SYNTAX_AGENT_SDK_VERSION")}`
     : "";
   // SDK consumers can identify their app/library via CLAUDE_AGENT_SDK_CLIENT_APP
   // e.g., "my-app/1.0.0" or "my-library/2.1"
-  const clientApp = process.env.CLAUDE_AGENT_SDK_CLIENT_APP
-    ? `, client-app/${process.env.CLAUDE_AGENT_SDK_CLIENT_APP}`
+  const clientApp = getEnv("MAXIMO_SYNTAX_AGENT_SDK_CLIENT_APP")
+    ? `, client-app/${getEnv("MAXIMO_SYNTAX_AGENT_SDK_CLIENT_APP")}`
     : "";
   // Turn-/process-scoped workload tag for cron-initiated requests. 1P-only
   // observability — proxies strip HTTP headers; QoS routing uses cc_workload
@@ -41,11 +42,11 @@ export function getMCPUserAgent(): string {
   if (process.env.MAXIMO_SYNTAX_ENTRYPOINT) {
     parts.push(process.env.MAXIMO_SYNTAX_ENTRYPOINT);
   }
-  if (process.env.CLAUDE_AGENT_SDK_VERSION) {
-    parts.push(`agent-sdk/${process.env.CLAUDE_AGENT_SDK_VERSION}`);
+  if (getEnv("MAXIMO_SYNTAX_AGENT_SDK_VERSION")) {
+    parts.push(`agent-sdk/${getEnv("MAXIMO_SYNTAX_AGENT_SDK_VERSION")}`);
   }
-  if (process.env.CLAUDE_AGENT_SDK_CLIENT_APP) {
-    parts.push(`client-app/${process.env.CLAUDE_AGENT_SDK_CLIENT_APP}`);
+  if (getEnv("MAXIMO_SYNTAX_AGENT_SDK_CLIENT_APP")) {
+    parts.push(`client-app/${getEnv("MAXIMO_SYNTAX_AGENT_SDK_CLIENT_APP")}`);
   }
   const suffix = parts.length > 0 ? ` (${parts.join(", ")})` : "";
   return `maximo-syntax/${MACRO.VERSION}${suffix}`;
@@ -86,7 +87,7 @@ export function getAuthHeaders(): AuthHeaders {
   }
   // TODO: this will fail if the API key is being set to an LLM Gateway key
   // should we try to query keychain / credentials for a valid Anthropic key?
-  const apiKey = getAnthropicApiKey();
+  const apiKey = getApiKey();
   if (!apiKey) {
     return {
       headers: {},

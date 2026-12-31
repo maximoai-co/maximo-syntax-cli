@@ -1,3 +1,4 @@
+import { getEnv } from "../../utils/envAliases.js";
 import React, { PureComponent, type ReactNode } from "react";
 import { updateLastInteractionTime } from "../../bootstrap/state.js";
 import { stopCapturingEarlyInput } from "../../utils/earlyInput.js";
@@ -166,7 +167,7 @@ export default class App extends PureComponent<Props, State> {
   // Timer for flushing incomplete escape sequences
   incompleteEscapeTimer: NodeJS.Timeout | null = null;
   stdinMode: "readable" | "data" =
-    process.env.OPENCLAUDE_USE_READABLE_STDIN === "1" ? "readable" : "data";
+    getEnv("MAXIMO_SYNTAX_USE_READABLE_STDIN") === "1" ? "readable" : "data";
   // Timeout durations for incomplete sequences (ms)
   readonly NORMAL_TIMEOUT = 50; // Short timeout for regular esc sequences
   readonly PASTE_TIMEOUT = 500; // Longer timeout for paste operations

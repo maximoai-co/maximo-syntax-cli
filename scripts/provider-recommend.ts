@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { getEnv } from "../src/utils/envAliases.ts";
 import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -40,7 +41,7 @@ function parseOptions(argv: string[]): CliOptions {
   const options: CliOptions = {
     apply: false,
     benchmark: false,
-    goal: normalizeRecommendationGoal(process.env.OPENCLAUDE_PROFILE_GOAL),
+    goal: normalizeRecommendationGoal(getEnv("MAXIMO_SYNTAX_PROFILE_GOAL")),
     json: false,
     provider: 'auto',
     baseUrl: null,
@@ -114,7 +115,7 @@ function printHumanSummary(payload: {
   }
 
   if (payload.applied) {
-    console.log('\nSaved .openclaude-profile.json with the recommended profile.')
+    console.log('\nSaved .maximo-profile.json with the recommended profile.')
     console.log('Next: bun run dev:profile')
   } else {
     console.log(
@@ -154,7 +155,7 @@ async function maybeApplyProfile(
   const profileFile = createProfileFile(profile, env)
 
   writeFileSync(
-    resolve(process.cwd(), '.openclaude-profile.json'),
+    resolve(process.cwd(), '.maximo-profile.json'),
     JSON.stringify(profileFile, null, 2),
     'utf8',
   )

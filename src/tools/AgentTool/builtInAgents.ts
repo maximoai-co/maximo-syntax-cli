@@ -1,3 +1,4 @@
+import { getEnv } from "../../utils/envAliases.js";
 import { feature } from 'bun:bundle'
 import { getIsNonInteractiveSession } from '../../bootstrap/state.js'
 import { isEnvDefinedFalsy, isEnvTruthy } from '../../utils/envUtils.js'
@@ -30,7 +31,7 @@ export function getBuiltInAgents(): AgentDefinition[] {
   // Allow disabling all built-in agents via env var (useful for SDK users who want a blank slate)
   // Only applies in noninteractive mode (SDK/API usage)
   if (
-    isEnvTruthy(process.env.CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS) &&
+    isEnvTruthy(getEnv("MAXIMO_SYNTAX_AGENT_SDK_DISABLE_BUILTIN_AGENTS")) &&
     getIsNonInteractiveSession()
   ) {
     return []

@@ -1,24 +1,13 @@
 
-// Default to prod config, override with test/staging if enabled
-type OauthConfigType = "prod" | "staging" | "local";
-
-function getOauthConfigType(): OauthConfigType {
-  return "prod";
-}
-
+// X6: Claude Code's staging and local-dev OAuth settings (Anthropic's own
+// servers and dev ports) are gone; Maximo Syntax signs in against
+// api.maximoai.co, or an approved MAXIMO_SYNTAX_CUSTOM_OAUTH_URL.
 export function fileSuffixForOauthConfig(): string {
   if (process.env.MAXIMO_SYNTAX_CUSTOM_OAUTH_URL) {
     return "-custom-oauth";
   }
-  switch (getOauthConfigType()) {
-    case "local":
-      return "-local-oauth";
-    case "staging":
-      return "-staging-oauth";
-    case "prod":
-      // No suffix for production config
-      return "";
-  }
+  // No suffix for production config
+  return "";
 }
 
 export const CLAUDE_AI_INFERENCE_SCOPE = "user:inference" as const;
@@ -99,70 +88,22 @@ const PROD_OAUTH_CONFIG = {
  * Client ID Metadata Document URL for MCP OAuth (CIMD / SEP-991).
  * When an MCP auth server advertises client_id_metadata_document_supported: true,
  * Maximo Syntax uses this URL as its client_id instead of Dynamic Client Registration.
- * The URL must point to a JSON document hosted by Anthropic.
+ * The URL must point to a JSON document that Maximo AI hosts. This address
+ * came over from the fork and may not be served yet (see the X1 notes).
  * See: https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-00
  */
 export const MCP_CLIENT_METADATA_URL =
   "https://maximo.ai/oauth/claude-code-client-metadata";
 
-// Staging OAuth configuration - only included in ant builds with staging flag
-// Uses literal check for dead code elimination
-const STAGING_OAUTH_CONFIG =
-  undefined;
-
-// Three local dev servers: :8000 api-proxy (`api dev start -g ccr`),
-// :4000 claude-ai frontend, :3000 Console frontend. Env vars let
-// scripts/claude-localhost override if your layout differs.
-function getLocalOauthConfig(): OauthConfig {
-  const api =
-    process.env.CLAUDE_LOCAL_OAUTH_API_BASE?.replace(/\/$/, "") ??
-    "http://localhost:8000";
-  const apps =
-    process.env.CLAUDE_LOCAL_OAUTH_APPS_BASE?.replace(/\/$/, "") ??
-    "http://localhost:4000";
-  const consoleBase =
-    process.env.CLAUDE_LOCAL_OAUTH_CONSOLE_BASE?.replace(/\/$/, "") ??
-    "http://localhost:3000";
-  return {
-    BASE_API_URL: api,
-    CONSOLE_AUTHORIZE_URL: `${consoleBase}/oauth/authorize`,
-    CLAUDE_AI_AUTHORIZE_URL: `${apps}/oauth/authorize`,
-    CLAUDE_AI_ORIGIN: apps,
-    TOKEN_URL: `${api}/v1/oauth/token`,
-    API_KEY_URL: `${api}/api/oauth/claude_cli/create_api_key`,
-    ROLES_URL: `${api}/api/oauth/claude_cli/roles`,
-    CONSOLE_SUCCESS_URL: `${consoleBase}/buy_credits?returnUrl=/oauth/code/success%3Fapp%3Dclaude-code`,
-    CLAUDEAI_SUCCESS_URL: `${consoleBase}/oauth/code/success?app=claude-code`,
-    MANUAL_REDIRECT_URL: `${consoleBase}/oauth/code/callback`,
-    CLIENT_ID: "22422756-60c9-4084-8eb7-27705fd5cf9a",
-    OAUTH_FILE_SUFFIX: "-local-oauth",
-    MCP_PROXY_URL: "http://localhost:8205",
-    MCP_PROXY_PATH: "/v1/toolbox/shttp/mcp/{server_id}",
-  };
-}
-
 // Allowed base URLs for MAXIMO_SYNTAX_CUSTOM_OAUTH_URL override.
-// Only FedStart/PubSec deployments are permitted to prevent OAuth tokens
-// from being sent to arbitrary endpoints.
+// Only Maximo's own API host is permitted, so OAuth tokens are never sent
+// to arbitrary endpoints.
 const ALLOWED_OAUTH_BASE_URLS = [
-  // "https://beacon.claude-ai.staging.ant.dev",
-  // "https://maximo.fedstart.com",
-  // "https://claude-staging.fedstart.com",
   "https://api.maximoai.co",
 ];
 
-// Default to prod config, override with test/staging if enabled
 export function getOauthConfig(): OauthConfig {
-  let config: OauthConfig = (() => {
-    switch (getOauthConfigType()) {
-      case "local":
-        return getLocalOauthConfig();
-      case "staging":
-        return STAGING_OAUTH_CONFIG ?? PROD_OAUTH_CONFIG;
-      case "prod":
-        return PROD_OAUTH_CONFIG;
-    }
-  })();
+  let config: OauthConfig = PROD_OAUTH_CONFIG;
 
   // Allow overriding all OAuth URLs to point to an approved FedStart deployment.
   // Only allowlisted base URLs are accepted to prevent credential leakage.

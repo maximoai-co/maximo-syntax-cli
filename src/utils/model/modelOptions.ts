@@ -1,4 +1,5 @@
 // biome-ignore-all assist/source/organizeImports: ANT-ONLY import markers must not be reordered
+import { getEnv } from "../envAliases.js";
 import { getInitialMainLoopModel } from "../../bootstrap/state.js";
 import { fetchMaximoModels } from "../../services/api/maximoModels.js";
 import {
@@ -71,19 +72,19 @@ export function getDefaultOptionForUser(fastMode = false): ModelOption {
 
 function getCustomSonnetOption(): ModelOption | undefined {
   const is3P = getAPIProvider() !== "firstParty";
-  const customSonnetModel = process.env.ANTHROPIC_DEFAULT_SONNET_MODEL;
+  const customSonnetModel = getEnv("MAXIMO_SYNTAX_DEFAULT_SONNET_MODEL");
   // When a 3P user has a custom sonnet model string, show it directly
   if (is3P && customSonnetModel) {
     const is1m = has1mContext(customSonnetModel);
     return {
       value: "sonnet",
       label:
-        process.env.ANTHROPIC_DEFAULT_SONNET_MODEL_NAME ?? customSonnetModel,
+        getEnv("MAXIMO_SYNTAX_DEFAULT_SONNET_MODEL_NAME") ?? customSonnetModel,
       description:
-        process.env.ANTHROPIC_DEFAULT_SONNET_MODEL_DESCRIPTION ??
+        getEnv("MAXIMO_SYNTAX_DEFAULT_SONNET_MODEL_DESCRIPTION") ??
         `Custom Sonnet model${is1m ? " (1M context)" : ""}`,
       descriptionForModel: `${
-        process.env.ANTHROPIC_DEFAULT_SONNET_MODEL_DESCRIPTION ??
+        getEnv("MAXIMO_SYNTAX_DEFAULT_SONNET_MODEL_DESCRIPTION") ??
         `Custom Sonnet model${is1m ? " with 1M context" : ""}`
       } (${customSonnetModel})`,
     };
@@ -107,18 +108,18 @@ function getSonnet46Option(): ModelOption {
 
 function getCustomOpusOption(): ModelOption | undefined {
   const is3P = getAPIProvider() !== "firstParty";
-  const customOpusModel = process.env.ANTHROPIC_DEFAULT_OPUS_MODEL;
+  const customOpusModel = getEnv("MAXIMO_SYNTAX_DEFAULT_OPUS_MODEL");
   // When a 3P user has a custom opus model string, show it directly
   if (is3P && customOpusModel) {
     const is1m = has1mContext(customOpusModel);
     return {
       value: "opus",
-      label: process.env.ANTHROPIC_DEFAULT_OPUS_MODEL_NAME ?? customOpusModel,
+      label: getEnv("MAXIMO_SYNTAX_DEFAULT_OPUS_MODEL_NAME") ?? customOpusModel,
       description:
-        process.env.ANTHROPIC_DEFAULT_OPUS_MODEL_DESCRIPTION ??
+        getEnv("MAXIMO_SYNTAX_DEFAULT_OPUS_MODEL_DESCRIPTION") ??
         `Custom Opus model${is1m ? " (1M context)" : ""}`,
       descriptionForModel: `${
-        process.env.ANTHROPIC_DEFAULT_OPUS_MODEL_DESCRIPTION ??
+        getEnv("MAXIMO_SYNTAX_DEFAULT_OPUS_MODEL_DESCRIPTION") ??
         `Custom Opus model${is1m ? " with 1M context" : ""}`
       } (${customOpusModel})`,
     };
@@ -174,17 +175,17 @@ export function getOpus46_1MOption(fastMode = false): ModelOption {
 
 function getCustomHaikuOption(): ModelOption | undefined {
   const is3P = getAPIProvider() !== "firstParty";
-  const customHaikuModel = process.env.ANTHROPIC_DEFAULT_HAIKU_MODEL;
+  const customHaikuModel = getEnv("MAXIMO_SYNTAX_DEFAULT_HAIKU_MODEL");
   // When a 3P user has a custom haiku model string, show it directly
   if (is3P && customHaikuModel) {
     return {
       value: "haiku",
-      label: process.env.ANTHROPIC_DEFAULT_HAIKU_MODEL_NAME ?? customHaikuModel,
+      label: getEnv("MAXIMO_SYNTAX_DEFAULT_HAIKU_MODEL_NAME") ?? customHaikuModel,
       description:
-        process.env.ANTHROPIC_DEFAULT_HAIKU_MODEL_DESCRIPTION ??
+        getEnv("MAXIMO_SYNTAX_DEFAULT_HAIKU_MODEL_DESCRIPTION") ??
         "Custom Haiku model",
       descriptionForModel: `${
-        process.env.ANTHROPIC_DEFAULT_HAIKU_MODEL_DESCRIPTION ??
+        getEnv("MAXIMO_SYNTAX_DEFAULT_HAIKU_MODEL_DESCRIPTION") ??
         "Custom Haiku model"
       } (${customHaikuModel})`,
     };
@@ -517,16 +518,16 @@ export function getModelOptions(fastMode = false): ModelOption[] {
   const options = getModelOptionsBase(fastMode);
 
   // Add the custom model from the ANTHROPIC_CUSTOM_MODEL_OPTION env var
-  const envCustomModel = process.env.ANTHROPIC_CUSTOM_MODEL_OPTION;
+  const envCustomModel = getEnv("MAXIMO_SYNTAX_CUSTOM_MODEL_OPTION");
   if (
     envCustomModel &&
     !options.some((existing) => existing.value === envCustomModel)
   ) {
     options.push({
       value: envCustomModel,
-      label: process.env.ANTHROPIC_CUSTOM_MODEL_OPTION_NAME ?? envCustomModel,
+      label: getEnv("MAXIMO_SYNTAX_CUSTOM_MODEL_OPTION_NAME") ?? envCustomModel,
       description:
-        process.env.ANTHROPIC_CUSTOM_MODEL_OPTION_DESCRIPTION ??
+        getEnv("MAXIMO_SYNTAX_CUSTOM_MODEL_OPTION_DESCRIPTION") ??
         `Custom model (${envCustomModel})`,
     });
   }

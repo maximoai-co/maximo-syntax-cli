@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { getEnv } from "../src/utils/envAliases.ts";
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -32,7 +33,7 @@ function parseLaunchOptions(argv: string[]): LaunchOptions {
   let requestedProfile: ProviderProfile | 'auto' | null = 'auto'
   const passthroughArgs: string[] = []
   let fast = false
-  let goal = normalizeRecommendationGoal(process.env.OPENCLAUDE_PROFILE_GOAL)
+  let goal = normalizeRecommendationGoal(getEnv("MAXIMO_SYNTAX_PROFILE_GOAL"))
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!
@@ -75,8 +76,15 @@ function parseLaunchOptions(argv: string[]): LaunchOptions {
 }
 
 function loadPersistedProfile(): ProfileFile | null {
-  const path = resolve(process.cwd(), '.openclaude-profile.json')
+  // X6: the profile file is .maximo-profile.json; OpenClaude's older
+  // .openclaude-profile.json is still read when there's no new one.
+  const current = resolve(process.cwd(), '.maximo-profile.json')
+  const older = resolve(process.cwd(), '.openclaude-profile.json')
+  const path = existsSync(current) ? current : older
   if (!existsSync(path)) return null
+  if (path === older) {
+    console.error('Reading .openclaude-profile.json, an older name. Rename it to .maximo-profile.json; the old name will stop working in a later version.')
+  }
   try {
     const parsed = JSON.parse(readFileSync(path, 'utf8')) as ProfileFile
     if (parsed.profile === 'openai' || parsed.profile === 'ollama' || parsed.profile === 'codex' || parsed.profile === 'gemini') {

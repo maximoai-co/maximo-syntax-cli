@@ -1,3 +1,4 @@
+import { getEnv } from "../../utils/envAliases.js";
 import axios, { type AxiosError } from 'axios'
 import type { UUID } from 'crypto'
 import { getOauthConfig } from '../../constants/oauth.js'
@@ -427,7 +428,7 @@ async function fetchSessionLogsFromUrl(
       headers,
       timeout: 20000,
       validateStatus: status => status < 500,
-      params: isEnvTruthy(process.env.CLAUDE_AFTER_LAST_COMPACT)
+      params: isEnvTruthy(getEnv("MAXIMO_SYNTAX_AFTER_LAST_COMPACT"))
         ? { after_last_compact: true }
         : undefined,
     })

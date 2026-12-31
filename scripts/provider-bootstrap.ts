@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { getEnv } from "../src/utils/envAliases.ts";
 import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import {
@@ -56,7 +57,7 @@ async function main(): Promise<void> {
   const argBaseUrl = parseArg('--base-url')
   const argApiKey = parseArg('--api-key')
   const goal = normalizeRecommendationGoal(
-    parseArg('--goal') || process.env.OPENCLAUDE_PROFILE_GOAL,
+    parseArg('--goal') || getEnv("MAXIMO_SYNTAX_PROFILE_GOAL"),
   )
 
   let selected: ProviderProfile
@@ -147,7 +148,7 @@ async function main(): Promise<void> {
 
   const profile = createProfileFile(selected, env)
 
-  const outputPath = resolve(process.cwd(), '.openclaude-profile.json')
+  const outputPath = resolve(process.cwd(), '.maximo-profile.json')
   writeFileSync(outputPath, JSON.stringify(profile, null, 2), 'utf8')
 
   console.log(`Saved profile: ${selected}`)

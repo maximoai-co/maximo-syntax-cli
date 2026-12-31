@@ -99,7 +99,7 @@ export function setupMaximoInChrome(): {
 
   const env: Record<string, string> = {};
   if (getSessionBypassPermissionsMode()) {
-    env.CLAUDE_CHROME_PERMISSION_MODE = "skip_all_permission_checks";
+    env.MAXIMO_SYNTAX_CHROME_PERMISSION_MODE = "skip_all_permission_checks";
   }
   const hasEnv = Object.keys(env).length > 0;
 

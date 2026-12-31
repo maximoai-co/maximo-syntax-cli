@@ -1,3 +1,4 @@
+import { getEnv } from "../../utils/envAliases.js";
 import { canContinueAgents } from './agentContinuation.js';
 import { isProviderQualifiedModel } from '../../utils/model/modelProviders.js';
 import { feature } from 'bun:bundle';
@@ -82,7 +83,7 @@ isEnvTruthy(process.env.MAXIMO_SYNTAX_DISABLE_BACKGROUND_TASKS);
 // Auto-background agent tasks after this many ms (0 = disabled)
 // Enabled by env var OR GrowthBook gate (checked lazily since GB may not be ready at module load)
 function getAutoBackgroundMs(): number {
-  if (isEnvTruthy(process.env.CLAUDE_AUTO_BACKGROUND_TASKS) || getFeatureValue_CACHED_MAY_BE_STALE('maximo_auto_background_agents', false)) {
+  if (isEnvTruthy(getEnv("MAXIMO_SYNTAX_AUTO_BACKGROUND_TASKS")) || getFeatureValue_CACHED_MAY_BE_STALE('maximo_auto_background_agents', false)) {
     return 120_000;
   }
   return 0;

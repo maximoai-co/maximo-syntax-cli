@@ -6,6 +6,7 @@
  * event metadata across all analytics systems (Datadog, 1P).
  */
 
+import { getEnv } from "../../utils/envAliases.js";
 import { extname } from "path";
 import memoize from "lodash-es/memoize.js";
 import { env, getHostPlatformForAnalytics } from "../../utils/env.js";
@@ -697,8 +698,8 @@ export async function getEventMetadata(
     ...(process.env.MAXIMO_SYNTAX_ENTRYPOINT && {
       entrypoint: process.env.MAXIMO_SYNTAX_ENTRYPOINT,
     }),
-    ...(process.env.CLAUDE_AGENT_SDK_VERSION && {
-      agentSdkVersion: process.env.CLAUDE_AGENT_SDK_VERSION,
+    ...(getEnv("MAXIMO_SYNTAX_AGENT_SDK_VERSION") && {
+      agentSdkVersion: getEnv("MAXIMO_SYNTAX_AGENT_SDK_VERSION"),
     }),
     isInteractive: String(getIsInteractive()),
     clientType: getClientType(),

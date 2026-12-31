@@ -623,7 +623,6 @@
   "src/utils/bash/shellQuote.ts": 2,
   "src/utils/claudeInChrome/mcpServer.ts": 3,
   "src/utils/claudeInChrome/setup.ts": 2,
-  "src/utils/cleanup.ts": 1,
   "src/utils/collapseBackgroundBashNotifications.ts": 1,
   "src/utils/collapseHookSummaries.ts": 1,
   "src/utils/collapseReadSearch.ts": 7,

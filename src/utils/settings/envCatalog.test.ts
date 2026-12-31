@@ -51,7 +51,7 @@ describe("environment catalog", () => {
       { name: "CLAUDE_CODE_DEBUG", replacement: "MAXIMO_SYNTAX_DEBUG", stillRead: false },
       { name: "CLAUDE_PID", replacement: undefined, stillRead: false },
       { name: "CLAUDE_STREAM_IDLE_TIMEOUT_MS", replacement: "MAXIMO_SYNTAX_STREAM_IDLE_TIMEOUT_MS", stillRead: true },
-      { name: "OPENCLAUDE_USE_READABLE_STDIN", replacement: undefined, stillRead: true },
+      { name: "OPENCLAUDE_USE_READABLE_STDIN", replacement: "MAXIMO_SYNTAX_USE_READABLE_STDIN", stillRead: true },
     ]);
   });
 

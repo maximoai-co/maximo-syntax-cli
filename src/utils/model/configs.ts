@@ -6,7 +6,7 @@ export type ModelConfig = Record<APIProvider, ModelName>;
 // ---------------------------------------------------------------------------
 // OpenAI-compatible model mappings
 // Maps Maximo model tiers to sensible defaults for popular providers.
-// Override with OPENAI_MODEL, ANTHROPIC_MODEL, or settings.model
+// Override with OPENAI_MODEL, MAXIMO_SYNTAX_MODEL (older name ANTHROPIC_MODEL), or settings.model
 // ---------------------------------------------------------------------------
 export const OPENAI_MODEL_DEFAULTS = {
   opus: "gpt-4o", // best reasoning - only used for actual OpenAI, not Maximo AI

@@ -12,7 +12,7 @@ import { relative } from "path";
 import { formatNumber } from "./format.js";
 import type { getGlobalConfig } from "./config.js";
 import {
-  getAnthropicApiKeyWithSource,
+  getApiKeyWithSource,
   getApiKeyFromConfigOrMacOSKeychain,
   getAuthTokenSource,
   isMaximoAISubscriber,
@@ -101,7 +101,7 @@ const apiKeyConflictNotice: StatusNoticeDefinition = {
   id: "api-key-conflict",
   type: "warning",
   isActive: () => {
-    const { source: apiKeySource } = getAnthropicApiKeyWithSource({
+    const { source: apiKeySource } = getApiKeyWithSource({
       skipRetrievingKeyFromApiKeyHelper: true,
     });
     return (
@@ -110,7 +110,7 @@ const apiKeyConflictNotice: StatusNoticeDefinition = {
     );
   },
   render: () => {
-    const { source: apiKeySource } = getAnthropicApiKeyWithSource({
+    const { source: apiKeySource } = getApiKeyWithSource({
       skipRetrievingKeyFromApiKeyHelper: true,
     });
     return (
@@ -128,7 +128,7 @@ const bothAuthMethodsNotice: StatusNoticeDefinition = {
   id: "both-auth-methods",
   type: "warning",
   isActive: () => {
-    const { source: apiKeySource } = getAnthropicApiKeyWithSource({
+    const { source: apiKeySource } = getApiKeyWithSource({
       skipRetrievingKeyFromApiKeyHelper: true,
     });
     const authTokenInfo = getAuthTokenSource();
@@ -142,7 +142,7 @@ const bothAuthMethodsNotice: StatusNoticeDefinition = {
     );
   },
   render: () => {
-    const { source: apiKeySource } = getAnthropicApiKeyWithSource({
+    const { source: apiKeySource } = getApiKeyWithSource({
       skipRetrievingKeyFromApiKeyHelper: true,
     });
     const authTokenInfo = getAuthTokenSource();

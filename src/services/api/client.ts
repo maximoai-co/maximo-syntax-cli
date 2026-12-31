@@ -1,9 +1,10 @@
+import { getEnv } from "../../utils/envAliases.js";
 import { isProviderQualifiedModel } from "../../utils/model/modelProviders.js";
 import Anthropic, { type ClientOptions } from "@anthropic-ai/sdk";
 import { randomUUID } from "crypto";
 import {
   checkAndRefreshOAuthTokenIfNeeded,
-  getAnthropicApiKey,
+  getApiKey,
   getApiKeyFromApiKeyHelper,
   getMaximoAIOAuthTokens,
   isMaximoAISubscriber,
@@ -42,7 +43,7 @@ const importRuntimeModule = new Function(
  * AWS Bedrock:
  * - AWS credentials configured via aws-sdk defaults
  * - AWS_REGION or AWS_DEFAULT_REGION: Sets the AWS region for all models (default: us-east-1)
- * - ANTHROPIC_SMALL_FAST_MODEL_AWS_REGION: Optional. Override AWS region specifically for the small fast model (Haiku)
+ * - MAXIMO_SYNTAX_SMALL_FAST_MODEL_AWS_REGION (older name ANTHROPIC_SMALL_FAST_MODEL_AWS_REGION): Optional. Override AWS region specifically for the small fast model (Haiku)
  *
  * Foundry (Azure):
  * - ANTHROPIC_FOUNDRY_RESOURCE: Your Azure resource name (e.g., 'my-resource')
@@ -104,7 +105,7 @@ export async function getAnthropicClient({
 }): Promise<Anthropic> {
   const containerId = process.env.MAXIMO_SYNTAX_CONTAINER_ID;
   const remoteSessionId = process.env.MAXIMO_SYNTAX_REMOTE_SESSION_ID;
-  const clientApp = process.env.CLAUDE_AGENT_SDK_CLIENT_APP;
+  const clientApp = getEnv("MAXIMO_SYNTAX_AGENT_SDK_CLIENT_APP");
   const customHeaders = getCustomHeaders();
   const defaultHeaders: { [key: string]: string } = {
     "x-app": "cli",
@@ -121,9 +122,9 @@ export async function getAnthropicClient({
 
   // Log API client configuration for HFI debugging
   logForDebugging(
-    `[API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: ${!!process
-      .env
-      .ANTHROPIC_CUSTOM_HEADERS}, has Authorization header: ${!!customHeaders[
+    `[API:request] Creating client, custom headers present: ${!!getEnv(
+      "MAXIMO_SYNTAX_CUSTOM_HEADERS"
+    )}, has Authorization header: ${!!customHeaders[
       "Authorization"
     ]}`
   );
@@ -174,10 +175,10 @@ export async function getAnthropicClient({
   if (isEnvTruthy(process.env.MAXIMO_SYNTAX_USE_BEDROCK)) {
     const { AnthropicBedrock } = await import("@anthropic-ai/bedrock-sdk");
     // Use region override for small fast model if specified
+    const smallFastRegion = getEnv("MAXIMO_SYNTAX_SMALL_FAST_MODEL_AWS_REGION");
     const awsRegion =
-      model === getSmallFastModel() &&
-      process.env.ANTHROPIC_SMALL_FAST_MODEL_AWS_REGION
-        ? process.env.ANTHROPIC_SMALL_FAST_MODEL_AWS_REGION
+      model === getSmallFastModel() && smallFastRegion
+        ? smallFastRegion
         : getAWSRegion();
 
     const bedrockArgs: ConstructorParameters<typeof AnthropicBedrock>[0] = {
@@ -326,7 +327,7 @@ export async function getAnthropicClient({
 
   // Determine authentication method based on available tokens
   const clientConfig: ConstructorParameters<typeof Anthropic>[0] = {
-    apiKey: isMaximoAISubscriber() ? null : apiKey || getAnthropicApiKey(),
+    apiKey: isMaximoAISubscriber() ? null : apiKey || getApiKey(),
     authToken: isMaximoAISubscriber()
       ? getMaximoAIOAuthTokens()?.accessToken
       : undefined,
@@ -352,7 +353,7 @@ async function configureApiKeyHeaders(
 
 function getCustomHeaders(): Record<string, string> {
   const customHeaders: Record<string, string> = {};
-  const customHeadersEnv = process.env.ANTHROPIC_CUSTOM_HEADERS;
+  const customHeadersEnv = getEnv("MAXIMO_SYNTAX_CUSTOM_HEADERS");
 
   if (!customHeadersEnv) return customHeaders;
 

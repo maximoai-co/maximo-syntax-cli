@@ -93,11 +93,11 @@ export function PackageManagerAutoUpdater(t0) {
   }
   const updateCommand =
     packageManager === "homebrew"
-      ? "brew upgrade claude-code"
+      ? "brew upgrade maximo-syntax-cli"
       : packageManager === "winget"
-      ? "winget upgrade Anthropic.MaximoCode"
+      ? 'winget upgrade "Maximo Syntax"'
       : packageManager === "apk"
-      ? "apk upgrade claude-code"
+      ? "apk upgrade maximo-syntax-cli"
       : "your package manager update command";
   let t4;
   if ($[3] !== verbose) {

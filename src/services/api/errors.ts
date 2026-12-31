@@ -14,7 +14,7 @@ import type {
   Message,
   UserMessage,
 } from "src/types/message.js";
-import { getAnthropicApiKeyWithSource, getMaximoAIOAuthTokens, isMaximoAISubscriber } from "src/utils/auth.js";
+import { getApiKeyWithSource, getMaximoAIOAuthTokens, isMaximoAISubscriber } from "src/utils/auth.js";
 import {
   createAssistantAPIErrorMessage,
   NO_RESPONSE_REQUESTED,
@@ -758,8 +758,8 @@ export function getAssistantMessageFromError(
     error.status === 400 &&
     error.message.toLowerCase().includes("organization has been disabled")
   ) {
-    const { source } = getAnthropicApiKeyWithSource();
-    // getAnthropicApiKeyWithSource conflates the env var with FD-passed keys
+    const { source } = getApiKeyWithSource();
+    // getApiKeyWithSource conflates the env var with FD-passed keys
     // under the same source value, and in CCR mode OAuth stays active despite
     // the env var. The three guards ensure we only blame the env var when it's
     // actually set and actually on the wire.
@@ -794,7 +794,7 @@ export function getAssistantMessageFromError(
     }
 
     // Check if the API key is from an external source
-    const { source } = getAnthropicApiKeyWithSource();
+    const { source } = getApiKeyWithSource();
     const isExternalSource =
       source === "ANTHROPIC_API_KEY" || source === "apiKeyHelper";
 

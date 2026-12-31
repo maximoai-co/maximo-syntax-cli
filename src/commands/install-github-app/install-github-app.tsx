@@ -11,8 +11,8 @@ import type { KeyboardEvent } from "../../ink/events/keyboard-event.js";
 import { Box } from "../../ink.js";
 import type { LocalJSXCommandOnDone } from "../../types/command.js";
 import {
-  getAnthropicApiKey,
-  isAnthropicAuthEnabled,
+  getApiKey,
+  isAccountAuthEnabled,
 } from "../../utils/auth.js";
 import { openBrowser } from "../../utils/browser.js";
 import { execFileNoThrow } from "../../utils/execFileNoThrow.js";
@@ -52,13 +52,13 @@ const INITIAL_STATE: State = {
 function InstallGitHubApp(props: {
   onDone: (message: string) => void;
 }): React.ReactNode {
-  const [existingApiKey] = useState(() => getAnthropicApiKey());
+  const [existingApiKey] = useState(() => getApiKey());
   const [state, setState] = useState({
     ...INITIAL_STATE,
     useExistingKey: !!existingApiKey,
     selectedApiKeyOption: (existingApiKey
       ? "existing"
-      : isAnthropicAuthEnabled()
+      : isAccountAuthEnabled()
       ? "oauth"
       : "new") as "existing" | "new" | "oauth",
   });
@@ -710,7 +710,7 @@ function InstallGitHubApp(props: {
           onToggleUseExistingKey={handleToggleUseExistingKey}
           onSubmit={handleSubmit}
           onCreateOAuthToken={
-            isAnthropicAuthEnabled() ? handleCreateOAuthToken : undefined
+            isAccountAuthEnabled() ? handleCreateOAuthToken : undefined
           }
           selectedOption={state.selectedApiKeyOption}
           onSelectOption={handleApiKeyOptionChange}

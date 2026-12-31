@@ -5,6 +5,7 @@
  * literals with process.env.USER_TYPE === 'ant' for Bun to remove the codenames
  * during dead code elimination
  */
+import { getEnv } from "../envAliases.js";
 import { getMainLoopModelOverride } from "../../bootstrap/state.js";
 import {
   getMaximoAIOAuthTokens,
@@ -101,8 +102,8 @@ export type ModelName = string;
 export type ModelSetting = ModelName | ModelAlias | null;
 
 export function getSmallFastModel(): ModelName {
-  if (process.env.ANTHROPIC_SMALL_FAST_MODEL)
-    return process.env.ANTHROPIC_SMALL_FAST_MODEL;
+  const envSmallFast = getEnv("MAXIMO_SYNTAX_SMALL_FAST_MODEL");
+  if (envSmallFast) return envSmallFast;
   // For Gemini provider, use a fast model
   if (getAPIProvider() === "gemini") {
     return process.env.GEMINI_MODEL || "gemini-2.0-flash-lite";
@@ -132,7 +133,7 @@ export function isNonCustomOpusModel(model: ModelName): boolean {
  * Priority order within this function:
  * 1. Model override during session (from /model command) - highest priority
  * 2. Model override at startup (from --model flag)
- * 3. ANTHROPIC_MODEL environment variable
+ * 3. MAXIMO_SYNTAX_MODEL environment variable (older name ANTHROPIC_MODEL)
  * 4. Settings (from user's saved settings)
  */
 export function getUserSpecifiedModelSetting(): ModelSetting | undefined {
@@ -148,10 +149,10 @@ export function getUserSpecifiedModelSetting(): ModelSetting | undefined {
     // like "maximo-pandora-3.9-nano". Treating it as a user override here
     // silently clobbers an explicit /model choice saved in settings.model on
     // every restart. Prefer the saved setting; only fall through to
-    // OPENAI_MODEL when no explicit model is configured. ANTHROPIC_MODEL and
+    // OPENAI_MODEL when no explicit model is configured. MAXIMO_SYNTAX_MODEL and
     // GEMINI_MODEL remain genuine user/env overrides with higher priority.
     specifiedModel =
-      process.env.ANTHROPIC_MODEL ||
+      getEnv("MAXIMO_SYNTAX_MODEL") ||
       process.env.GEMINI_MODEL ||
       settings.model ||
       process.env.OPENAI_MODEL ||
@@ -176,7 +177,7 @@ export function getUserSpecifiedModelSetting(): ModelSetting | undefined {
  * Model Selection Priority Order:
  * 1. Model override during session (from /model command) - highest priority
  * 2. Model override at startup (from --model flag)
- * 3. ANTHROPIC_MODEL environment variable
+ * 3. MAXIMO_SYNTAX_MODEL environment variable (older name ANTHROPIC_MODEL)
  * 4. Settings (from user's saved settings)
  * 5. Built-in default
  *
@@ -196,8 +197,9 @@ export function getBestModel(): ModelName {
 
 // @[MODEL LAUNCH]: Update the default Opus model (3P providers may lag so keep defaults unchanged).
 export function getDefaultOpusModel(): ModelName {
-  if (process.env.ANTHROPIC_DEFAULT_OPUS_MODEL) {
-    return process.env.ANTHROPIC_DEFAULT_OPUS_MODEL;
+  const envPinnedOpus = getEnv("MAXIMO_SYNTAX_DEFAULT_OPUS_MODEL");
+  if (envPinnedOpus) {
+    return envPinnedOpus;
   }
   // Gemini provider
   if (getAPIProvider() === "gemini") {
@@ -218,8 +220,9 @@ export function getDefaultOpusModel(): ModelName {
 
 // @[MODEL LAUNCH]: Update the default Sonnet model (3P providers may lag so keep defaults unchanged).
 export function getDefaultSonnetModel(): ModelName {
-  if (process.env.ANTHROPIC_DEFAULT_SONNET_MODEL) {
-    return process.env.ANTHROPIC_DEFAULT_SONNET_MODEL;
+  const envPinnedSonnet = getEnv("MAXIMO_SYNTAX_DEFAULT_SONNET_MODEL");
+  if (envPinnedSonnet) {
+    return envPinnedSonnet;
   }
   // Gemini provider
   if (getAPIProvider() === "gemini") {
@@ -238,8 +241,9 @@ export function getDefaultSonnetModel(): ModelName {
 
 // @[MODEL LAUNCH]: Update the default Haiku model (3P providers may lag so keep defaults unchanged).
 export function getDefaultHaikuModel(): ModelName {
-  if (process.env.ANTHROPIC_DEFAULT_HAIKU_MODEL) {
-    return process.env.ANTHROPIC_DEFAULT_HAIKU_MODEL;
+  const envPinnedHaiku = getEnv("MAXIMO_SYNTAX_DEFAULT_HAIKU_MODEL");
+  if (envPinnedHaiku) {
+    return envPinnedHaiku;
   }
   // Gemini provider
   if (getAPIProvider() === "gemini") {

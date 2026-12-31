@@ -1,3 +1,4 @@
+import { getEnv } from "../envAliases.js";
 import {
   type MaximoForChromeContext,
   createMaximoForChromeMcpServer,
@@ -74,7 +75,7 @@ export function createChromeContext(
   logger.info(`Bridge URL: ${chromeBridgeUrl ?? "none (using native socket)"}`);
   const rawPermissionMode =
     env?.CLAUDE_CHROME_PERMISSION_MODE ??
-    process.env.CLAUDE_CHROME_PERMISSION_MODE;
+    getEnv("MAXIMO_SYNTAX_CHROME_PERMISSION_MODE");
   let initialPermissionMode: PermissionMode | undefined;
   if (rawPermissionMode) {
     if (isPermissionMode(rawPermissionMode)) {

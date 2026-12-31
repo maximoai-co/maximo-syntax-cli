@@ -1,3 +1,4 @@
+import { getEnv } from "./envAliases.js";
 import chalk from "chalk";
 import { exec } from "child_process";
 import { execa } from "execa";
@@ -97,7 +98,7 @@ function isManagedOAuthContext(): boolean {
 
 /** Whether we are supporting direct 1P auth. */
 // this code is closely related to getAuthTokenSource
-export function isAnthropicAuthEnabled(): boolean {
+export function isAccountAuthEnabled(): boolean {
   // --bare: API-key-only, never OAuth.
   if (isBareMode()) return false;
 
@@ -108,7 +109,7 @@ export function isAnthropicAuthEnabled(): boolean {
   // ~/.maximo settings (apiKeyHelper, settings.env.ANTHROPIC_API_KEY) MUST NOT
   // flip this — they'd cause a header mismatch with the proxy and a bogus
   // "invalid x-api-key" from the API. See src/ssh/sshAuthProxy.ts.
-  if (process.env.ANTHROPIC_UNIX_SOCKET) {
+  if (getEnv("MAXIMO_SYNTAX_UNIX_SOCKET")) {
     return !!process.env.MAXIMO_SYNTAX_OAUTH_TOKEN;
   }
 
@@ -129,7 +130,7 @@ export function isAnthropicAuthEnabled(): boolean {
     process.env.MAXIMO_SYNTAX_API_KEY_FILE_DESCRIPTOR;
 
   // Check if API key is from an external source (not managed by /login)
-  const { source: apiKeySource } = getAnthropicApiKeyWithSource({
+  const { source: apiKeySource } = getApiKeyWithSource({
     skipRetrievingKeyFromApiKeyHelper: true,
   });
   const hasExternalApiKey =
@@ -151,7 +152,7 @@ export function isAnthropicAuthEnabled(): boolean {
 }
 
 /** Where the auth token is being sourced from, if any. */
-// this code is closely related to isAnthropicAuthEnabled
+// this code is closely related to isAccountAuthEnabled
 export function getAuthTokenSource() {
   // --bare: API-key-only. apiKeyHelper (from --settings) is the only
   // bearer-token-shaped source allowed. OAuth env vars, FD tokens, and
@@ -213,19 +214,19 @@ export type ApiKeySource =
   | "/login managed key"
   | "none";
 
-export function getAnthropicApiKey(): null | string {
-  const { key } = getAnthropicApiKeyWithSource();
+export function getApiKey(): null | string {
+  const { key } = getApiKeyWithSource();
   return key;
 }
 
-export function hasAnthropicApiKeyAuth(): boolean {
-  const { key, source } = getAnthropicApiKeyWithSource({
+export function hasApiKeyAuth(): boolean {
+  const { key, source } = getApiKeyWithSource({
     skipRetrievingKeyFromApiKeyHelper: true,
   });
   return key !== null && source !== "none";
 }
 
-export function getAnthropicApiKeyWithSource(
+export function getApiKeyWithSource(
   opts: { skipRetrievingKeyFromApiKeyHelper?: boolean } = {}
 ): {
   key: null | string;
@@ -1055,7 +1056,7 @@ export function prefetchAwsCredentialsAndBedRockInfoIfSafe(): void {
   getModelStrings();
 }
 
-/** @private Use {@link getAnthropicApiKey} or {@link getAnthropicApiKeyWithSource} */
+/** @private Use {@link getApiKey} or {@link getApiKeyWithSource} */
 export const getApiKeyFromConfigOrMacOSKeychain = memoize(
   (): { key: string; source: ApiKeySource } | null => {
     if (isBareMode()) return null;
@@ -1570,7 +1571,7 @@ async function checkAndRefreshOAuthTokenIfNeededImpl(
 }
 
 export function isMaximoAISubscriber(): boolean {
-  if (!isAnthropicAuthEnabled()) {
+  if (!isAccountAuthEnabled()) {
     return false;
   }
 
@@ -1688,7 +1689,7 @@ export function is1PApiCustomer(): boolean {
  * Returns undefined when using external API keys or third-party services.
  */
 export function getOauthAccountInfo(): AccountInfo | undefined {
-  return isAnthropicAuthEnabled() ? getGlobalConfig().oauthAccount : undefined;
+  return isAccountAuthEnabled() ? getGlobalConfig().oauthAccount : undefined;
 }
 
 /**
@@ -1740,7 +1741,7 @@ export function getSubscriptionType(): SubscriptionType | null {
     return getMockSubscriptionType();
   }
 
-  if (!isAnthropicAuthEnabled()) {
+  if (!isAccountAuthEnabled()) {
     return null;
   }
 
@@ -1780,7 +1781,7 @@ export function isProSubscriber(): boolean {
 }
 
 export function getRateLimitTier(): string | null {
-  if (!isAnthropicAuthEnabled()) {
+  if (!isAccountAuthEnabled()) {
     return null;
   }
   const oauthTokens = getMaximoAIOAuthTokens();
@@ -1985,7 +1986,7 @@ export function getAccountInformation() {
   } else {
     accountInfo.tokenSource = authTokenSource;
   }
-  const { key: apiKey, source: apiKeySource } = getAnthropicApiKeyWithSource();
+  const { key: apiKey, source: apiKeySource } = getApiKeyWithSource();
   if (apiKey) {
     accountInfo.apiKeySource = apiKeySource;
   }
@@ -2031,11 +2032,11 @@ export async function validateForceLoginOrg(): Promise<OrgValidationResult> {
   // `maximo ssh` remote: real auth lives on the local machine and is injected
   // by the proxy. The placeholder token can't be validated against the profile
   // endpoint. The local side already ran this check before establishing the session.
-  if (process.env.ANTHROPIC_UNIX_SOCKET) {
+  if (getEnv("MAXIMO_SYNTAX_UNIX_SOCKET")) {
     return { valid: true };
   }
 
-  if (!isAnthropicAuthEnabled()) {
+  if (!isAccountAuthEnabled()) {
     return { valid: true };
   }
 

@@ -1,3 +1,4 @@
+import { getEnv } from "../utils/envAliases.js";
 import { coerce } from "semver";
 import type { Writable } from "stream";
 import { env } from "../utils/env.js";
@@ -168,7 +169,7 @@ export function supportsExtendedKeys(): boolean {
   // Maximo Syntax defaults this off because some real terminals render the UI
   // but stop delivering normal typing once kitty/modifyOtherKeys negotiation
   // is enabled. Power users can opt back in explicitly.
-  if (process.env.OPENCLAUDE_ENABLE_EXTENDED_KEYS !== "1") {
+  if (getEnv("MAXIMO_SYNTAX_ENABLE_EXTENDED_KEYS") !== "1") {
     return false;
   }
   return EXTENDED_KEYS_TERMINALS.includes(env.terminal ?? "");

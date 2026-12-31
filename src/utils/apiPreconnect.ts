@@ -23,12 +23,13 @@
  * - Bedrock/Vertex/Foundry (different endpoints, different auth)
  */
 
+import { getEnv } from "./envAliases.js";
 import { getOauthConfig } from '../constants/oauth.js'
 import { isEnvTruthy } from './envUtils.js'
 
 let fired = false
 
-export function preconnectAnthropicApi(): void {
+export function preconnectApi(): void {
   if (fired) return
   fired = true
 
@@ -46,15 +47,15 @@ export function preconnectAnthropicApi(): void {
     process.env.https_proxy ||
     process.env.HTTP_PROXY ||
     process.env.http_proxy ||
-    process.env.ANTHROPIC_UNIX_SOCKET ||
+    getEnv("MAXIMO_SYNTAX_UNIX_SOCKET") ||
     process.env.MAXIMO_SYNTAX_CLIENT_CERT ||
     process.env.MAXIMO_SYNTAX_CLIENT_KEY
   ) {
     return
   }
 
-  // Use configured base URL (staging, local, or custom gateway). Covers
-  // ANTHROPIC_BASE_URL env + USE_STAGING_OAUTH + USE_LOCAL_OAUTH in one lookup.
+  // Use the configured base URL (ANTHROPIC_BASE_URL, a custom gateway, or the
+  // OAuth config's API host).
   // NODE_EXTRA_CA_CERTS no longer a skip — init.ts applied it before this fires.
   const baseUrl =
     process.env.ANTHROPIC_BASE_URL || getOauthConfig().BASE_API_URL

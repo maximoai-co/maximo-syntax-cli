@@ -1,3 +1,4 @@
+import { getEnv } from "../../utils/envAliases.js";
 import { isEnvDefinedFalsy, isEnvTruthy } from "../../utils/envUtils.js";
 import { AGENT_TOOL_NAME } from "../AgentTool/constants.js";
 import { BASH_TOOL_NAME } from "../BashTool/toolName.js";
@@ -22,7 +23,7 @@ export const REPL_TOOL_NAME = "REPL";
  */
 export function isReplModeEnabled(): boolean {
   if (isEnvDefinedFalsy(process.env.MAXIMO_SYNTAX_REPL)) return false;
-  if (isEnvTruthy(process.env.CLAUDE_REPL_MODE)) return true;
+  if (isEnvTruthy(getEnv("MAXIMO_SYNTAX_REPL"))) return true;
   return false;
 }
 

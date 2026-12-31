@@ -1,3 +1,4 @@
+import { getEnv } from "../../utils/envAliases.js";
 import { APIError } from '@anthropic-ai/sdk'
 import type {
   BetaStopReason,
@@ -136,7 +137,7 @@ function detectGateway({
   return undefined
 }
 
-function getAnthropicEnvMetadata() {
+function getModelEnvMetadata() {
   return {
     ...(process.env.ANTHROPIC_BASE_URL
       ? {
@@ -144,16 +145,14 @@ function getAnthropicEnvMetadata() {
             .ANTHROPIC_BASE_URL as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         }
       : {}),
-    ...(process.env.ANTHROPIC_MODEL
+    ...(getEnv("MAXIMO_SYNTAX_MODEL")
       ? {
-          envModel: process.env
-            .ANTHROPIC_MODEL as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+          envModel: getEnv("MAXIMO_SYNTAX_MODEL") as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         }
       : {}),
-    ...(process.env.ANTHROPIC_SMALL_FAST_MODEL
+    ...(getEnv("MAXIMO_SYNTAX_SMALL_FAST_MODEL")
       ? {
-          envSmallFastModel: process.env
-            .ANTHROPIC_SMALL_FAST_MODEL as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+          envSmallFastModel: getEnv("MAXIMO_SYNTAX_SMALL_FAST_MODEL") as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         }
       : {}),
   }
@@ -226,7 +225,7 @@ export function logAPIQuery({
             previousRequestId as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         }
       : {}),
-    ...getAnthropicEnvMetadata(),
+    ...getModelEnvMetadata(),
   })
 }
 
@@ -359,7 +358,7 @@ export function logAPIError({
             previousRequestId as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         }
       : {}),
-    ...getAnthropicEnvMetadata(),
+    ...getModelEnvMetadata(),
   })
 
   // Log API error event for OTLP
@@ -560,7 +559,7 @@ function logAPISuccess({
         }
       : {}),
     ...(isPostCompaction ? { isPostCompaction } : {}),
-    ...getAnthropicEnvMetadata(),
+    ...getModelEnvMetadata(),
     timeSinceLastApiCallMs,
   })
 

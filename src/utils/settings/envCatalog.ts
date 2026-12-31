@@ -7,6 +7,7 @@
  * variable can't go undocumented. Descriptions here are hand-written for the
  * variables people set most; the rest are grouped by name.
  */
+import { LEGACY_ENV_RENAMES } from '../envAliases.js'
 import { ENV_NAMES, ENV_READ_IN } from './envCatalog.generated.js'
 
 export { ENV_NAMES, ENV_READ_IN }
@@ -72,7 +73,8 @@ export const ENV_DESCRIPTIONS: Record<string, string> = {
   OPENAI_BASE_URL: 'Base URL of the OpenAI-compatible provider.',
   OPENAI_MODEL: 'Model name for the OpenAI-compatible provider.',
   GEMINI_API_KEY: 'API key for Google Gemini.',
-  ANTHROPIC_MODEL: 'Model to use (also read for Bedrock, Vertex and Foundry).',
+  MAXIMO_SYNTAX_MODEL: 'Model to use (also read for Bedrock, Vertex and Foundry). Older name: ANTHROPIC_MODEL.',
+  MAXIMO_SYNTAX_LEGACY_ENV_NOTICE_SHOWN: 'Set to 1 to hide the one-line notice about older variable names (CLAUDE_*, OPENCLAUDE_*, ANTHROPIC_MODEL and the like); set for you once it has been shown.',
   MAXIMO_SYNTAX_DISABLE_NONESSENTIAL_TRAFFIC: 'Turn off update checks, telemetry, error reporting and other non-essential network calls.',
   DISABLE_AUTOUPDATER: 'Turn off update checks and installs.',
   DISABLE_TELEMETRY: 'Turn off usage telemetry.',
@@ -131,13 +133,19 @@ export type LegacyNotice = {
 }
 
 /**
- * Notices for set variables that use an older prefix. Notices only: nothing
- * here changes behaviour.
+ * Notices for set variables that use an older name: the renamed ones in
+ * LEGACY_ENV_RENAMES (still read, see envAliases.ts) and anything else with
+ * an older prefix. Notices only: nothing here changes behaviour.
  */
 export function getLegacyEnvNotices(env: NodeJS.ProcessEnv, known: ReadonlySet<string> = new Set(ENV_NAMES)): LegacyNotice[] {
   const out: LegacyNotice[] = []
   for (const name of Object.keys(env).sort()) {
     if (env[name] === undefined) continue
+    const renamed = LEGACY_ENV_RENAMES[name]
+    if (renamed) {
+      out.push({ name, replacement: renamed, stillRead: true })
+      continue
+    }
     const rule = LEGACY_PREFIXES.find(([re]) => re.test(name))
     if (!rule) continue
     const candidate = name.replace(rule[0], rule[1])

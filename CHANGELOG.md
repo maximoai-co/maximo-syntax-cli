@@ -34,6 +34,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Updates are announced, not installed in the background,** by default. Critical security releases still install. `/update` follows your release channel.
 - **ripgrep ships with the CLI** and the search fallback works without it.
 - **The CLI gets a bigger heap** when the default is small, without passing it on to the commands it runs.
+- **Maximo names for settings that had Claude Code's or OpenClaude's names.** `ANTHROPIC_MODEL` is now `MAXIMO_SYNTAX_MODEL`, and the same goes for the small-fast and tier model settings (`ANTHROPIC_DEFAULT_SONNET_MODEL` and the like), `ANTHROPIC_CUSTOM_HEADERS`, `ANTHROPIC_BETAS`, `ANTHROPIC_CUSTOM_MODEL_OPTION`, the `CLAUDE_*` settings (`CLAUDE_REPL_MODE` is `MAXIMO_SYNTAX_REPL`) and the `OPENCLAUDE_*` ones. The old names still work; when one is set, the CLI prints one line on stderr naming the new name (`MAXIMO_SYNTAX_LEGACY_ENV_NOTICE_SHOWN=1` hides it), and `maximo config doctor` lists them. Names an Agent SDK sets (`CLAUDE_AGENT_SDK_*`) work without a notice. `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL` and the Bedrock, Vertex and Foundry names keep their names, since those SDKs read them. `bun run profile:init` saves `.maximo-profile.json`; an older `.openclaude-profile.json` is still read. Internal helpers such as `getAnthropicApiKey` are renamed (`getApiKey`), and the package manager update hints name Maximo Syntax's packages.
 
 ### Removed
 
@@ -45,6 +46,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Code that only ran for Anthropic staff** (`USER_TYPE=ant`): 183 files lose about 4,700 lines of internal-only branches, commands, logs and hints, and 31 internal environment variables are no longer read. Setting `USER_TYPE=ant` no longer changes anything.
 - **The GrowthBook flag client and the optional flag server.** Feature flags now come only from the values built into the CLI, and `MAXIMO_SYNTAX_FLAG_OVERRIDES` can still change one for a run. `MAXIMO_SYNTAX_FLAGS_URL`, `MAXIMO_SYNTAX_GB_BASE_URL` and `MAXIMO_SYNTAX_FLAGS_CLIENT_KEY` no longer do anything. Internal event and flag names now start with `maximo_` instead of `tengu_`; overrides written with the old prefix still work.
 - Repo cleanup: the 544 source files no longer carry embedded source maps left over from the upstream code (about 12 MB), and the unused Python router files and `bin/import-specifier.mjs` are gone. The built CLI is unchanged.
+- **Claude Code's staging and local-dev sign-in settings** (Anthropic's staging servers, `CLAUDE_LOCAL_OAUTH_*`) and an unused npm cache cleanup for Anthropic's packages.
 
 ### Fixed
 

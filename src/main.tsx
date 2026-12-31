@@ -28,6 +28,7 @@ import {
   Option,
 } from "@commander-js/extra-typings";
 import chalk from "chalk";
+import { getEnv } from "./utils/envAliases.js";
 import { readFileSync } from "fs";
 import mapValues from "lodash-es/mapValues.js";
 import pickBy from "lodash-es/pickBy.js";
@@ -2417,7 +2418,7 @@ async function run(): Promise<CommanderCommand> {
       //  - explicit model via --model or ANTHROPIC_MODEL (both feed alias resolution)
       //  - no env override (which short-circuits _CACHED_MAY_BE_STALE before disk)
       //  - flag absent from disk (== null also catches pre-#22279 poisoned null)
-      const explicitModel = options.model || process.env.ANTHROPIC_MODEL;
+      const explicitModel = options.model || getEnv("MAXIMO_SYNTAX_MODEL");
 
       // Special case the default model with the null keyword
       // NOTE: Model resolution happens after setup() to ensure trust is established before AWS auth
@@ -3401,8 +3402,7 @@ async function run(): Promise<CommanderCommand> {
       logEvent("maximo_startup_manual_model_config", {
         cli_flag:
           options.model as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-        env_var: process.env
-          .ANTHROPIC_MODEL as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+        env_var: getEnv("MAXIMO_SYNTAX_MODEL") as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         settings_file: (getInitialSettings() || {})
           .model as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         subscriptionType:

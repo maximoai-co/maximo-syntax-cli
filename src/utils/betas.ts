@@ -1,3 +1,4 @@
+import { getEnv } from "./envAliases.js";
 import { feature } from "bun:bundle";
 import memoize from "lodash-es/memoize.js";
 import {
@@ -326,9 +327,10 @@ export const getAllModelBetas = memoize((model: string): string[] => {
 
   // If ANTHROPIC_BETAS is set, split it by commas and add to betaHeaders.
   // This is an explicit user opt-in, so honor it regardless of model.
-  if (process.env.ANTHROPIC_BETAS) {
+  const extraBetas = getEnv("MAXIMO_SYNTAX_BETAS");
+  if (extraBetas) {
     betaHeaders.push(
-      ...process.env.ANTHROPIC_BETAS.split(",")
+      ...extraBetas.split(",")
         .map((_) => _.trim())
         .filter(Boolean)
     );

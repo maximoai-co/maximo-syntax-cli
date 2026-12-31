@@ -164,7 +164,7 @@ export async function update() {
         writeToStdout("\n");
         writeToStdout("To update, run:\n");
         writeToStdout(
-          chalk.bold("  winget upgrade Anthropic.MaximoCode") + "\n"
+          chalk.bold('  winget upgrade "Maximo Syntax"') + "\n"
         );
       } else {
         writeToStdout("Maximo is up to date!\n");

@@ -11,7 +11,7 @@ import {
   logEvent,
 } from "../services/analytics/index.js";
 import {
-  getAnthropicApiKey,
+  getApiKey,
   getMaximoAIOAuthTokens,
   handleOAuth401Error,
   hasProfileScope,
@@ -97,7 +97,7 @@ export function getFastModeUnavailableReason(): string | null {
     !isInBundledMode() &&
     getFeatureValue_CACHED_MAY_BE_STALE("maximo_marble_sandcastle", false)
   ) {
-    return "Fast mode requires the native binary · Install from: https://maximo.com/product/claude-code";
+    return "Fast mode requires the native binary · Install from: https://maximoai.co/syntax/";
   }
 
   // Not available in the SDK unless explicitly opted in via --settings.
@@ -428,7 +428,7 @@ export async function prefetchFastModeStatus(): Promise<void> {
   // Service key OAuth sessions lack user:profile scope → endpoint 403s.
   // Resolve orgStatus from cache and bail before burning the throttle window.
   // API key auth is unaffected.
-  const apiKey = getAnthropicApiKey();
+  const apiKey = getApiKey();
   const hasUsableOAuth =
     getMaximoAIOAuthTokens()?.accessToken && hasProfileScope();
   if (!hasUsableOAuth && !apiKey) {
