@@ -170,8 +170,9 @@ export function mockEnv(home, mock, extra = {}) {
 export const netguardPath = path.join(repoRoot, "tests", "helpers", "netguard.mjs");
 
 /** Runtime flags that load `file` before the CLI, for Bun or Node. */
-export function preloadArgs(file) {
-  return process.versions.bun ? ["--preload", file] : ["--import", pathToFileURL(file).href];
+export function preloadArgs(file, runtime = process.execPath) {
+  const isBun = runtime === process.execPath ? !!process.versions.bun : /bun(\.exe)?$/i.test(runtime);
+  return isBun ? ["--preload", file] : ["--import", pathToFileURL(file).href];
 }
 
 /** Reads what tests/helpers/netguard.mjs recorded. */
@@ -184,9 +185,10 @@ export function readNetLog(file) {
     .map((l) => JSON.parse(l));
 }
 
-export function runCli(args, { env, cwd = repoRoot, timeoutMs = 120_000, input, preload } = {}) {
+/** `runtime` picks the program that runs the CLI (default: the one running the tests). */
+export function runCli(args, { env, cwd = repoRoot, timeoutMs = 120_000, input, preload, runtime = process.execPath } = {}) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [...(preload ? preloadArgs(preload) : []), cliPath, ...args], {
+    const child = spawn(runtime, [...(preload ? preloadArgs(preload, runtime) : []), cliPath, ...args], {
       env,
       cwd,
       stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
@@ -220,10 +222,10 @@ export function parseEvents(out) {
 }
 
 /** Headless -p run in stream-json mode. */
-export async function runPrompt(prompt, { env, cwd, extraArgs = [], timeoutMs, preload } = {}) {
+export async function runPrompt(prompt, { env, cwd, extraArgs = [], timeoutMs, preload, runtime } = {}) {
   const r = await runCli(
     ["-p", prompt, "--output-format", "stream-json", "--verbose", ...extraArgs],
-    { env, cwd, timeoutMs, preload }
+    { env, cwd, timeoutMs, preload, runtime }
   );
   return { ...r, events: parseEvents(r.out) };
 }

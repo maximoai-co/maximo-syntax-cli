@@ -315,6 +315,13 @@ You can attach images to a prompt by **copy-paste** or by **dragging and droppin
 
 In both cases the image is previewed with a `[Image #N]` reference before you send, and the original bytes are preserved (no silent resize or recompress). Up to 10 images can be attached per prompt.
 
+### Image resizing
+
+Images that Maximo Syntax reads itself (the Read tool, screenshots, MCP tool results) are shrunk to at most 2000×2000 pixels before they are sent, which makes requests smaller and cheaper. This uses the optional [`sharp`](https://www.npmjs.com/package/sharp) package, which npm installs with Maximo Syntax where it's supported. If `sharp` isn't installed or can't load, images are sent unchanged, as in earlier versions.
+
+- `MAXIMO_SYNTAX_DISABLE_IMAGE_RESIZE=1` turns resizing off.
+- `MAXIMO_SYNTAX_RESIZE_PASTED_IMAGES=1` also shrinks oversized pasted and dropped images. Without it they're sent byte for byte.
+
 ---
 
 ## Quick Start

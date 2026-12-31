@@ -186,7 +186,6 @@ export function feature(name) { return FLAGS[name] === true; }`,
           "modifiers-napi",
           "url-handler-napi",
           "color-diff-napi",
-          "sharp",
           "@anthropic-ai/mcpb",
           "@ant/claude-for-chrome-mcp",
           "@anthropic-ai/sandbox-runtime",
@@ -277,6 +276,9 @@ export const SeverityNumber = {};
     },
   ],
   external: isStandaloneBuild ? [
+    // Optional image resizer (optionalDependency). Loaded at runtime when
+    // installed; without it, images go through unresized as before.
+    "sharp",
     // Optional provider/telemetry adapters are loaded only when explicitly
     // configured and are not installed in the public checkout by default.
     "@aws-sdk/client-bedrock",
@@ -291,6 +293,9 @@ export const SeverityNumber = {};
     "@opentelemetry/exporter-metrics-otlp-http",
     "@opentelemetry/exporter-prometheus",
   ] : [
+    // Optional image resizer (optionalDependency). Loaded at runtime when
+    // installed; without it, images go through unresized as before.
+    "sharp",
     // OpenTelemetry — too many named exports to stub, kept external
     "@opentelemetry/api",
     "@opentelemetry/api-logs",

@@ -48,6 +48,7 @@ import {
   maybeResizeAndDownsampleImageBlock,
 } from "../imageResizer.js";
 import { storeImages } from "../imageStore.js";
+import { isEnvTruthy } from "../envUtils.js";
 import {
   createCommandInputMessage,
   createSystemMessage,
@@ -366,12 +367,17 @@ async function processUserInputBase(
     ? await storeImages(pastedContents)
     : new Map<number, string>();
 
-  // Preserve pasted images byte-for-byte. Clipboard and drag/drop attachments
-  // must reach the model exactly as the user supplied them.
+  // Preserve pasted images byte-for-byte by default. Clipboard and drag/drop
+  // attachments reach the model exactly as the user supplied them, unless
+  // MAXIMO_SYNTAX_RESIZE_PASTED_IMAGES=1 asks for oversized ones to be shrunk
+  // like tool images (needs the optional sharp package; otherwise unchanged).
+  const resizePasted = isEnvTruthy(
+    process.env.MAXIMO_SYNTAX_RESIZE_PASTED_IMAGES
+  );
   queryCheckpoint("query_pasted_image_processing_start");
   const imageProcessingResults = await Promise.all(
     imageContents.map(async (pastedImage) => {
-      const imageBlock: ImageBlockParam = {
+      let imageBlock: ImageBlockParam = {
         type: "image",
         source: {
           type: "base64",
@@ -380,6 +386,14 @@ async function processUserInputBase(
           data: pastedImage.content,
         },
       };
+      if (resizePasted) {
+        try {
+          imageBlock = (await maybeResizeAndDownsampleImageBlock(imageBlock))
+            .block;
+        } catch {
+          // Keep the original bytes if resizing fails.
+        }
+      }
       return {
         imageBlock,
         originalDimensions: pastedImage.dimensions,

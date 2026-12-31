@@ -11,6 +11,7 @@ import {
 import { logEvent } from '../services/analytics/index.js'
 import {
   getImageProcessor,
+  isImageResizeAvailable,
   type SharpFunction,
   type SharpInstance,
 } from '../tools/FileReadTool/imageProcessor.js'
@@ -180,14 +181,25 @@ export async function maybeResizeAndDownsampleImageBuffer(
   }
 
   // The API already accepts and resizes valid images within its encoded-size
-  // limit. Avoid invoking optional native processors for this common path;
-  // release builds intentionally stub those modules, and a missing processor
-  // must not prevent a valid image from reaching a vision model.
+  // limit. Send such an image as it is when it is already small enough, or
+  // when no image processor is installed (sharp is optional): a missing
+  // processor must not prevent a valid image from reaching a vision model.
+  // When sharp is available, shrink oversized images first, which cuts
+  // upload size and image tokens.
   const base64SizeBeforeProcessing = Math.ceil((originalSize * 4) / 3)
-  if (base64SizeBeforeProcessing <= API_IMAGE_MAX_BASE64_SIZE) {
+  const headerDimensions = detectImageDimensionsFromBuffer(imageBuffer)
+  const alreadySmall =
+    headerDimensions !== null &&
+    headerDimensions.width <= IMAGE_MAX_WIDTH &&
+    headerDimensions.height <= IMAGE_MAX_HEIGHT &&
+    originalSize <= IMAGE_TARGET_RAW_SIZE
+  if (
+    base64SizeBeforeProcessing <= API_IMAGE_MAX_BASE64_SIZE &&
+    (alreadySmall || !(await isImageResizeAvailable()))
+  ) {
     const detected = detectImageFormatFromBuffer(imageBuffer)
     const detectedFormat = detected.slice(6)
-    const dimensions = detectImageDimensionsFromBuffer(imageBuffer)
+    const dimensions = headerDimensions
     return {
       buffer: imageBuffer,
       mediaType: detectedFormat === 'jpg' ? 'jpeg' : detectedFormat,
