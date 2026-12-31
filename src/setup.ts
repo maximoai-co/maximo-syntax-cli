@@ -388,8 +388,12 @@ export async function setup(
   // --bare / SIMPLE: skip — release notes are interactive-UI display data,
   // and getRecentActivity() reads up to 10 session JSONL files.
   if (!isBareMode()) {
-    await checkForReleaseNotes(getGlobalConfig().lastReleaseNotesSeen);
-    await getRecentActivity();
+    // Independent reads (release-notes cache, recent session files), so run
+    // them together instead of one after the other.
+    await Promise.all([
+      checkForReleaseNotes(getGlobalConfig().lastReleaseNotesSeen),
+      getRecentActivity(),
+    ]);
   }
 
   // If permission mode is set to bypass, verify we're in a safe environment

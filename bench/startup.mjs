@@ -12,6 +12,8 @@
 //   node bench/startup.mjs --runs 20       # more runs
 //   node bench/startup.mjs --json out.json # also write the numbers
 //   node bench/startup.mjs --check         # fail if a median is over budget
+//   node bench/startup.mjs --via-bin       # start through bin/maximo-syntax-cli
+//                                          # (what users run; uses the compile cache)
 //
 // Budgets live in bench/startup-budget.json. They are deliberately loose
 // (shared CI machines are noisy) and exist to catch large regressions, such
@@ -28,6 +30,9 @@ const probe = path.join(here, "lib", "rss-probe.mjs");
 const budgetPath = path.join(here, "startup-budget.json");
 
 const args = process.argv.slice(2);
+const entry = args.includes("--via-bin")
+  ? fileURLToPath(new URL("../bin/maximo-syntax-cli", import.meta.url))
+  : cliPath;
 const opt = (name, fallback) => {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : fallback;
@@ -90,7 +95,7 @@ try {
 
   results.push(
     await measure("version", async () => ({
-      ms: await timed(process.execPath, ["--import", probe, cliPath, "--version"], baseEnv),
+      ms: await timed(process.execPath, ["--import", probe, entry, "--version"], baseEnv),
       rssMb: readRssMb(),
     }))
   );
@@ -100,7 +105,7 @@ try {
     const env = { ...mockEnv(home, mock), MAXIMO_BENCH_RSS_FILE: rssFile };
     results.push(
       await measure("print", async () => ({
-        ms: await timed(process.execPath, ["--import", probe, cliPath, "-p", "hi"], env),
+        ms: await timed(process.execPath, ["--import", probe, entry, "-p", "hi"], env),
         rssMb: readRssMb(),
       }))
     );
@@ -114,7 +119,7 @@ try {
         MAXIMO_SYNTAX_FIRST_RENDER_REPORT: report,
         TERM: "xterm-256color",
       };
-      const cmd = `"${process.execPath}" "${cliPath}"`;
+      const cmd = `"${process.execPath}" "${entry}"`;
       // util-linux and BSD `script` take different arguments.
       const scriptArgs = process.platform === "darwin" ? ["-q", "/dev/null", "sh", "-c", cmd] : ["-qec", cmd, "/dev/null"];
       results.push(

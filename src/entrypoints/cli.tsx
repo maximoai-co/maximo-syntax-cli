@@ -385,7 +385,8 @@ async function main(): Promise<void> {
   }
 
   // No special flags detected, load and run the full CLI
-  if (process.env.OPENCLAUDE_ENABLE_EARLY_INPUT === "1") {
+  const { shouldCaptureEarlyInput } = await import("../utils/earlyInputGate.js");
+  if (shouldCaptureEarlyInput(args)) {
     const { startCapturingEarlyInput } = await import("../utils/earlyInput.js");
     startCapturingEarlyInput();
   }
