@@ -35,6 +35,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **ripgrep ships with the CLI** and the search fallback works without it.
 - **The CLI gets a bigger heap** when the default is small, without passing it on to the commands it runs.
 
+### Removed
+
+- Repo cleanup: the 544 source files no longer carry embedded source maps left over from the upstream code (about 12 MB), and the unused Python router files and `bin/import-specifier.mjs` are gone. The built CLI is unchanged.
+
 ### Fixed
 
 - **Trace export over OTLP/HTTP JSON works.** It needed a package the CLI doesn't ship and failed at startup; a built-in exporter now sends the same format.

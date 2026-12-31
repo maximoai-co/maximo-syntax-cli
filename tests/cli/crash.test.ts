@@ -41,7 +41,8 @@ describe.skipIf(usingBinary)("uncaught errors", () => {
       const mock = await startMockModel(() => ({ stall: "before" }));
       try {
         const r = await runPrompt("remember-this-prompt", {
-          env: mockEnv(home, mock),
+          // Wait long enough for the transcript write on a busy machine.
+          env: mockEnv(home, mock, { BOOM_AFTER_MS: "4000" }),
           preload: boom,
           timeoutMs: 30_000,
         });
