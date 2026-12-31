@@ -28,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 
 - **Dead model streams no longer hang the session.** A stream that goes silent is retried after a time limit (`MAXIMO_SYNTAX_STREAM_IDLE_TIMEOUT_MS`), and `Retry-After` is respected.
+- **A sub-agent can no longer get more permissions than its parent.** An agent file asking for `bypassPermissions` or `acceptEdits` used to get it even when you were in `default` or `plan` mode; it now runs in your mode. Agents can still narrow it (for example to `plan`).
 - **A Code Mode script that times out no longer leaves sub-agents running.** Calls it started and didn't wait for are stopped when the script ends.
 - **Unexpected errors stop the CLI with a clear message** and save the session, instead of carrying on in an unknown state. Crash reports can be mapped back to the source with `scripts/symbolicate.mjs`.
 - README links point to `github.com/maximoai-co`, and the Bedrock, Foundry and Vertex sections explain the setup instead of linking to missing pages.

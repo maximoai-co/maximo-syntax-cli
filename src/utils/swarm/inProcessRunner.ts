@@ -1191,6 +1191,8 @@ export async function runInProcessTeammate(
               },
             ),
             isAsync: true,
+            // The user sets a teammate's mode (Shift+Tab); A3's cap doesn't apply.
+            capPermissionModeToParent: false,
             canShowPermissionPrompts: allowPermissionPrompts ?? true,
             forkContextMessages,
             querySource: 'agent:custom',

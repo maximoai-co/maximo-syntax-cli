@@ -1,6 +1,11 @@
 import { feature } from "bun:bundle";
 import { markMaxTurnsReached } from "./agentOutcome.js";
 import {
+  effectiveAgentPermissionMode,
+  isPermissionModeCapped,
+  uncappedAgentPermissionMode,
+} from "./agentPermissions.js";
+import {
   agentSlots,
   BudgetTracker,
   describeBudgetStop,
@@ -283,6 +288,7 @@ export async function* runAgent({
   transcriptSubdir,
   onQueryProgress,
   applyAgentLimits,
+  capPermissionModeToParent = true,
 }: {
   agentDefinition: AgentDefinition;
   promptMessages: Message[];
@@ -349,6 +355,10 @@ export async function* runAgent({
    * budgets). Set by the Agent tool and resume; other callers (skills,
    * teammates, background helpers) keep their own behaviour. */
   applyAgentLimits?: boolean;
+  /** A3: keep the agent's permissionMode at or below its parent's. On by
+   * default; in-process teammates turn it off because the user sets their
+   * mode directly. */
+  capPermissionModeToParent?: boolean;
 }): AsyncGenerator<Message, void> {
   // Track subagent usage for feature discovery
 
@@ -434,27 +444,38 @@ export async function* runAgent({
       ? systemContextNoGit
       : baseSystemContext;
 
-  // Override permission mode if agent defines one
-  // However, don't override if parent is in bypassPermissions or acceptEdits mode - those should always take precedence
+  // Override permission mode if agent defines one.
+  // A parent in bypassPermissions, acceptEdits or auto keeps its mode. Under
+  // any other parent mode the agent may narrow it but never widen it (A3):
+  // an agent asking for bypassPermissions under a default-mode parent runs in
+  // default mode.
   // For async agents, also set shouldAvoidPermissionPrompts since they can't show UI
   const agentPermissionMode = agentDefinition.permissionMode;
+  if (
+    capPermissionModeToParent &&
+    isPermissionModeCapped(permissionMode, agentPermissionMode)
+  ) {
+    logForDebugging(
+      `[Agent: ${agentDefinition.agentType}] asked for permissionMode '${agentPermissionMode}', above its parent's '${permissionMode}'; running in '${permissionMode}'`
+    );
+  }
   const agentGetAppState = () => {
     const state = toolUseContext.getAppState();
     let toolPermissionContext = state.toolPermissionContext;
 
-    // Override permission mode if agent defines one (unless parent is bypassPermissions, acceptEdits, or auto)
-    if (
-      agentPermissionMode &&
-      state.toolPermissionContext.mode !== "bypassPermissions" &&
-      state.toolPermissionContext.mode !== "acceptEdits" &&
-      !(
-        feature("TRANSCRIPT_CLASSIFIER") &&
-        state.toolPermissionContext.mode === "auto"
-      )
-    ) {
+    const mode = capPermissionModeToParent
+      ? effectiveAgentPermissionMode(
+          state.toolPermissionContext.mode,
+          agentPermissionMode
+        )
+      : uncappedAgentPermissionMode(
+          state.toolPermissionContext.mode,
+          agentPermissionMode
+        );
+    if (mode !== state.toolPermissionContext.mode) {
       toolPermissionContext = {
         ...toolPermissionContext,
-        mode: agentPermissionMode,
+        mode,
       };
     }
 

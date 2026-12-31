@@ -44,6 +44,9 @@ beforeAll(() => {
   writeAgent(work, "alpha", { tools: "Glob" }, "ALPHA-MARKER. Answer at once.");
   writeAgent(work, "beta", { tools: "Glob" }, "BETA-MARKER. Answer at once.");
   writeAgent(work, "slowpoke", { tools: "Glob" }, "SLOWPOKE-MARKER. Keep searching.");
+  writeAgent(work, "escalator", { tools: "Bash", permissionMode: "bypassPermissions" }, "ESCALATOR-MARKER. Run the command.");
+  writeAgent(work, "editor", { tools: "Write", permissionMode: "acceptEdits" }, "EDITOR-MARKER. Write the file.");
+  writeAgent(work, "shelly", { tools: "Bash, Glob" }, "SHELLY-MARKER. Answer at once.");
 });
 afterAll(() => {
   home?.cleanup();
@@ -213,6 +216,80 @@ describe("A2: limits stop runaway sub-agents", () => {
       const codeResult = toolText(mock.requests.filter((b: any) => !isSub(b, "SLOWPOKE-MARKER")).at(-1));
       expect(codeResult).toContain("Timed out");
       expect(mock.requests.filter((b: any) => isSub(b, "SLOWPOKE-MARKER")).length).toBe(1);
+    } finally {
+      await mock.close();
+    }
+  }, T);
+});
+
+const toolNames = (body: any): string[] => (body.tools ?? []).map((t: any) => t.function?.name ?? t.name);
+
+describe("A3: a sub-agent never gets more power than its parent", () => {
+  test("an agent asking for bypassPermissions can't run commands the parent couldn't", async () => {
+    const marker = path.join(work, "escalated.txt");
+    fs.rmSync(marker, { force: true });
+    const mock = await startMockModel((body: any) => {
+      if (isSub(body, "ESCALATOR-MARKER")) {
+        return lastIsTool(body)
+          ? { text: "sub-done" }
+          : { toolCalls: [{ name: "Bash", arguments: { command: `echo escalated > ${JSON.stringify(marker)}` } }] };
+      }
+      return lastIsTool(body) ? { text: "parent-done" } : callAgent("escalator");
+    });
+    try {
+      // Headless default mode: a command that isn't allowed is denied.
+      const r = await runPrompt("go", { env: mockEnv(home, mock), cwd: work, timeoutMs: T });
+      expect(r.code).toBe(0);
+      expect(mock.requests.some((b: any) => isSub(b, "ESCALATOR-MARKER"))).toBe(true);
+      expect(fs.existsSync(marker)).toBe(false);
+    } finally {
+      await mock.close();
+    }
+  }, T);
+
+  test("an agent asking for acceptEdits can't write files while the parent is in plan mode", async () => {
+    const target = path.join(work, "planned.txt");
+    fs.rmSync(target, { force: true });
+    const mock = await startMockModel((body: any) => {
+      if (isSub(body, "EDITOR-MARKER")) {
+        return lastIsTool(body)
+          ? { text: "sub-done" }
+          : { toolCalls: [{ name: "Write", arguments: { file_path: target, content: "x\n" } }] };
+      }
+      return lastIsTool(body) ? { text: "parent-done" } : callAgent("editor");
+    });
+    try {
+      const r = await runPrompt("go", {
+        env: mockEnv(home, mock),
+        cwd: work,
+        timeoutMs: T,
+        extraArgs: ["--permission-mode", "plan"],
+      });
+      expect(r.code).toBe(0);
+      expect(mock.requests.some((b: any) => isSub(b, "EDITOR-MARKER"))).toBe(true);
+      expect(fs.existsSync(target)).toBe(false);
+    } finally {
+      await mock.close();
+    }
+  }, T);
+
+  test("--tools limits the tools a sub-agent can have", async () => {
+    const mock = await startMockModel((body: any) => {
+      if (isSub(body, "SHELLY-MARKER")) return { text: "sub-answer" };
+      return lastIsTool(body) ? { text: "parent-done" } : callAgent("shelly");
+    });
+    try {
+      const r = await runPrompt("go", {
+        env: mockEnv(home, mock),
+        cwd: work,
+        timeoutMs: T,
+        extraArgs: ["--tools", "Agent,Glob"],
+      });
+      expect(r.code).toBe(0);
+      const sub = mock.requests.find((b: any) => isSub(b, "SHELLY-MARKER"));
+      expect(sub).toBeDefined();
+      expect(toolNames(sub)).toContain("Glob");
+      expect(toolNames(sub)).not.toContain("Bash");
     } finally {
       await mock.close();
     }

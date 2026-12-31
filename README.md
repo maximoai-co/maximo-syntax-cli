@@ -241,6 +241,16 @@ generous and every one can be changed:
 - When a Code Mode script ends or times out, sub-agents and other calls it
   started without waiting for them are stopped. Background agents are not.
 
+### Permissions
+
+A sub-agent never gets more power than the agent that started it. An agent
+file's `permissionMode` can narrow the parent's mode (for example `plan` for a
+read-only agent) but not widen it: an agent asking for `bypassPermissions`
+while you're in `default` mode runs in `default` mode, and one asking for
+`acceptEdits` while you're in `plan` mode stays in `plan`. When you're already
+in `acceptEdits`, `auto` or `bypassPermissions`, your mode applies to the
+agent. Tools left out with `--tools` stay out for sub-agents too.
+
 ## Skills and cross-CLI compatibility
 
 Maximo Syntax reads the shared `SKILL.md` format and normalizes skills from
