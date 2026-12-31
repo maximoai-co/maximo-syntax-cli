@@ -16,6 +16,13 @@ import { freshConfigDir, runSyntax, syntaxEnv } from "../lib/runcli.mjs";
 import { buildJudgeMessages, callJudge } from "./judge.mjs";
 import { checkTask, setupTask, TASKS } from "./tasks.mjs";
 
+// Windows can still hold a folder just after the CLI exits; cleanup is best effort.
+function removeDir(dir) {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  } catch {}
+}
+
 function parseArgs(argv) {
   const o = { builds: [], runs: 1, only: null, dryRun: false, model: "maximo-atlas-1.5", baseUrl: "", apiKey: process.env.BENCH_API_KEY ?? "bench-key", judgeModel: "", judgeBaseUrl: "", out: "" };
   for (let i = 0; i < argv.length; i++) {
@@ -121,7 +128,9 @@ export async function main(argv = process.argv.slice(2)) {
   for (let r = 0; r < o.runs; r++) {
     for (const task of tasks) {
       for (const build of o.builds) {
-        const work = fs.mkdtempSync(path.join(os.tmpdir(), `msc-agents-${task.id}-`));
+        // The real path: on Windows os.tmpdir() can be a short 8.3 path, which
+        // the CLI treats as suspicious.
+        const work = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), `msc-agents-${task.id}-`)));
         setupTask(task, work);
         const scripted = o.dryRun ? await startScriptedModel(task) : null;
         const configDir = freshConfigDir(`agents-${task.id}`);
@@ -138,8 +147,8 @@ export async function main(argv = process.argv.slice(2)) {
         }
         rows.push({ run: r + 1, task: task.id, kind: task.kind, build: build.label, check: check === true ? "pass" : check, judge, ...stats });
         console.log(`${build.label} ${task.id}: ${check === true ? "pass" : check}${judge?.score !== undefined ? ` judge ${judge.score}` : ""} (${stats.subAgents} agents, ${stats.toolUses} tools, $${stats.costUSD ?? "?"})`);
-        fs.rmSync(work, { recursive: true, force: true });
-        fs.rmSync(configDir, { recursive: true, force: true });
+        removeDir(work);
+        removeDir(configDir);
       }
     }
   }
