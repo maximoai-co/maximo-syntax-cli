@@ -1,3 +1,4 @@
+import { isProviderQualifiedModel } from '../../utils/model/modelProviders.js';
 import { feature } from 'bun:bundle';
 import * as React from 'react';
 import { buildTool, type ToolDef, toolMatchesName } from 'src/Tool.js';
@@ -32,6 +33,7 @@ import { isModelAllowed } from '../../utils/model/modelAllowlist.js';
 import {
   formatSubagentModelList,
   isAccountCatalogModel,
+  listAccountCatalogSlugs,
   listSubagentModelSlugs,
   normalizeAgentToolInput,
   normalizeEffortInput,
@@ -438,7 +440,9 @@ export const AgentTool = buildTool({
     }
 
     // Resolve agent params for logging (these are already resolved in runAgent)
-    if (model && !isInheritAgentModel(model) && !isAccountCatalogModel(model)) {
+    // A5: `provider:model` names its own endpoint, and a provider with no
+    // catalog (empty list) can't be checked against one.
+    if (model && !isInheritAgentModel(model) && !isProviderQualifiedModel(model) && listAccountCatalogSlugs().length > 0 && !isAccountCatalogModel(model)) {
       throw new Error(`Model '${model}' is not in the logged-in account catalog. Use inherit or one of: ${formatSubagentModelList(listSubagentModelSlugs())}.`);
     }
     const resolvedAgentModel = getAgentModel(selectedAgent.model, toolUseContext.options.mainLoopModel, isForkPath ? undefined : model, permissionMode);

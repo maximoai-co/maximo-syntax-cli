@@ -336,6 +336,21 @@ export const SettingsSchema = lazySchema(() =>
         .describe(
           "Turn on the built-in read-only Explore (code search) and Plan (design) sub-agents (default: false). Plan mode uses them when on."
         ),
+      modelProviders: z
+        .record(
+          z.string(),
+          z.object({
+            baseURL: z.string().describe("OpenAI-compatible endpoint, e.g. https://llm.example.com/v1"),
+            apiKeyEnv: z
+              .string()
+              .optional()
+              .describe("Name of the environment variable that holds the API key (the key itself is never stored here)"),
+          })
+        )
+        .optional()
+        .describe(
+          "Extra providers that agents can name as provider:model (built in: maximo, ollama, openrouter, gemini)."
+        ),
       agentLimits: z
         .object({
           maxConcurrent: z

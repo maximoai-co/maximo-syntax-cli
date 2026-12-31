@@ -224,6 +224,37 @@ They use the main model. With them on, plan mode uses its five-phase workflow
 (explore, design, review, write, approve); with them off it reads the code
 directly.
 
+### Models per agent
+
+An agent uses the main model unless its file sets `model`. To send one agent to
+a different provider, name the provider with the model:
+
+```yaml
+---
+name: searcher
+description: Fast local code search
+model: ollama:qwen2.5-coder
+tools: Glob, Grep, Read
+---
+```
+
+Built-in providers are `maximo` (`MAXIMO_API_KEY`, or your Maximo sign-in),
+`ollama` (`OLLAMA_BASE_URL`, default `http://localhost:11434/v1`), `openrouter`
+(`OPENROUTER_API_KEY`) and `gemini` (`GEMINI_API_KEY`). Add others in settings:
+
+```json
+"modelProviders": {
+  "work": { "baseURL": "https://llm.example.com/v1", "apiKeyEnv": "WORK_LLM_KEY" }
+}
+```
+
+Each provider gets only its own key, never the main one. A model name that has
+its own colon, like `qwen2.5:7b`, is sent to the main endpoint as it is; only a
+known provider name before the first colon picks another endpoint. When the
+main provider has no model catalog, any model name is accepted. An
+`availableModels` list in settings still applies, with the full
+`provider:model` name.
+
 ### Limits
 
 Limits keep a runaway sub-agent from running up cost. The defaults are

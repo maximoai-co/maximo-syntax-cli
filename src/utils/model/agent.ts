@@ -1,3 +1,4 @@
+import { isProviderQualifiedModel } from './modelProviders.js'
 import type { PermissionMode } from '../permissions/PermissionMode.js'
 import { capitalize } from '../stringUtils.js'
 import { MODEL_ALIASES } from './aliases.js'
@@ -49,7 +50,10 @@ export function getAgentModel(
   permissionMode?: PermissionMode,
 ): string {
   if (process.env.MAXIMO_SYNTAX_SUBAGENT_MODEL) {
-    return parseUserSpecifiedModel(process.env.MAXIMO_SYNTAX_SUBAGENT_MODEL)
+    const forced = process.env.MAXIMO_SYNTAX_SUBAGENT_MODEL
+    // A5: `provider:model` is passed through as written.
+    if (isProviderQualifiedModel(forced)) return forced.trim()
+    return parseUserSpecifiedModel(forced)
   }
 
   // Extract Bedrock region prefix from parent model to inherit for subagents.
@@ -77,6 +81,7 @@ export function getAgentModel(
   // Prioritize tool-specified model if provided. Treat inherit/parent/same
   // (and empty sentinels) as "use the parent", matching Grok Build.
   if (toolSpecifiedModel && !isInheritAgentModel(toolSpecifiedModel)) {
+    if (isProviderQualifiedModel(toolSpecifiedModel)) return toolSpecifiedModel.trim()
     if (aliasMatchesParentTier(toolSpecifiedModel, parentModel)) {
       return parentModel
     }
@@ -96,6 +101,7 @@ export function getAgentModel(
     })
   }
 
+  if (isProviderQualifiedModel(agentModelWithExp)) return agentModelWithExp.trim()
   if (aliasMatchesParentTier(agentModelWithExp, parentModel)) {
     return parentModel
   }

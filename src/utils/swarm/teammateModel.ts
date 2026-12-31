@@ -1,10 +1,16 @@
 import { CLAUDE_OPUS_4_6_CONFIG } from '../model/configs.js'
+import { getMainLoopModel } from '../model/model.js'
 import { getAPIProvider } from '../model/providers.js'
 
-// @[MODEL LAUNCH]: Update the fallback model below.
 // When the user has never set teammateDefaultModel in /config, new teammates
-// use Opus 4.6. Must be provider-aware so Bedrock/Vertex/Foundry customers get
-// the correct model ID.
+// use this. On OpenAI-compatible endpoints (Maximo, OpenRouter, Ollama...) and
+// Gemini, teammates use the session's own model: the old fixed fallbacks
+// (gpt-4o, an expired Gemini preview) often don't exist on those endpoints.
+// Bedrock/Vertex/Foundry keep their provider-specific Opus id.
 export function getHardcodedTeammateModelFallback(): string {
-  return CLAUDE_OPUS_4_6_CONFIG[getAPIProvider()]
+  const provider = getAPIProvider()
+  if (provider === 'openai' || provider === 'gemini') {
+    return getMainLoopModel()
+  }
+  return CLAUDE_OPUS_4_6_CONFIG[provider]
 }

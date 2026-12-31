@@ -47,6 +47,8 @@ beforeAll(() => {
   writeAgent(work, "escalator", { tools: "Bash", permissionMode: "bypassPermissions" }, "ESCALATOR-MARKER. Run the command.");
   writeAgent(work, "editor", { tools: "Write", permissionMode: "acceptEdits" }, "EDITOR-MARKER. Write the file.");
   writeAgent(work, "shelly", { tools: "Bash, Glob" }, "SHELLY-MARKER. Answer at once.");
+  writeAgent(work, "localsearch", { tools: "Glob", model: "ollama:qwen2.5:7b" }, "LOCAL-MARKER. Answer at once.");
+  writeAgent(work, "plain", { tools: "Glob" }, "PLAIN-MARKER. Answer at once.");
 });
 afterAll(() => {
   home?.cleanup();
@@ -337,6 +339,72 @@ describe("A4: built-in Explore and Plan agents behind a setting", () => {
       expect(toolText(mock.requests.at(-1))).toContain("explore-answer");
     } finally {
       await mock.close();
+    }
+  }, T);
+});
+
+describe("A5: an agent can name its own provider and model", () => {
+  test("an agent with model ollama:<model> sends its requests to Ollama, not the main endpoint", async () => {
+    const main = await startMockModel((body: any) => (lastIsTool(body) ? { text: "parent-done" } : callAgent("localsearch")));
+    const local = await startMockModel(() => ({ text: "local-answer" }));
+    try {
+      const env = { ...mockEnv(home, main), OLLAMA_BASE_URL: local.url };
+      const r = await runPrompt("go", { env, cwd: work, timeoutMs: T });
+      expect(r.code).toBe(0);
+      // Only the sub-agent went to the local server, with the bare model name.
+      expect(local.requests.length).toBeGreaterThan(0);
+      expect(local.requests.every((b: any) => isSub(b, "LOCAL-MARKER"))).toBe(true);
+      expect(local.requests.every((b: any) => b.model === "qwen2.5:7b")).toBe(true);
+      // The main key never reaches the other server.
+      expect(local.headers.some((h: any) => String(h.authorization ?? "").includes("smoke-key"))).toBe(false);
+      // The parent stayed on the main endpoint and model, and got the answer.
+      expect(main.requests.some((b: any) => isSub(b, "LOCAL-MARKER"))).toBe(false);
+      expect(main.requests.every((b: any) => b.model === "smoke-model")).toBe(true);
+      expect(toolText(main.requests.at(-1))).toContain("local-answer");
+    } finally {
+      await main.close();
+      await local.close();
+    }
+  }, T);
+
+  test("a provider from settings, named per call, uses its own key", async () => {
+    const callWithModel = {
+      toolCalls: [{ name: "Agent", arguments: { description: "test run", prompt: "do it", subagent_type: "plain", model: "work:big-model" } }],
+    };
+    const main = await startMockModel((body: any) => (lastIsTool(body) ? { text: "parent-done" } : callWithModel));
+    const other = await startMockModel(() => ({ text: "work-answer" }));
+    try {
+      const env = { ...mockEnv(home, main), WORK_LLM_KEY: "work-secret" };
+      const settings = JSON.stringify({ modelProviders: { work: { baseURL: other.url, apiKeyEnv: "WORK_LLM_KEY" } } });
+      const r = await runPrompt("go", { env, cwd: work, timeoutMs: T, extraArgs: ["--settings", settings] });
+      expect(r.code).toBe(0);
+      expect(other.requests.length).toBeGreaterThan(0);
+      expect(other.requests.every((b: any) => b.model === "big-model" && isSub(b, "PLAIN-MARKER"))).toBe(true);
+      expect(other.headers.every((h: any) => h.authorization === "Bearer work-secret")).toBe(true);
+      expect(toolText(main.requests.at(-1))).toContain("work-answer");
+    } finally {
+      await main.close();
+      await other.close();
+    }
+  }, T);
+
+  test("a model id with its own colon is not taken for a provider", async () => {
+    const callWithModel = {
+      toolCalls: [{ name: "Agent", arguments: { description: "test run", prompt: "do it", subagent_type: "plain", model: "qwen2.5:7b" } }],
+    };
+    const main = await startMockModel((body: any) => {
+      if (isSub(body, "PLAIN-MARKER")) return { text: "same-endpoint" };
+      return lastIsTool(body) ? { text: "parent-done" } : callWithModel;
+    });
+    try {
+      // No account catalog here, so any model name is accepted and sent as is.
+      const r = await runPrompt("go", { env: mockEnv(home, main), cwd: work, timeoutMs: T });
+      expect(r.code).toBe(0);
+      const sub = main.requests.find((b: any) => isSub(b, "PLAIN-MARKER"));
+      expect(sub?.model).toBe("qwen2.5:7b");
+      expect(toolText(main.requests.at(-1))).toContain("same-endpoint");
+    } finally {
+      await main.close();
     }
   }, T);
 });

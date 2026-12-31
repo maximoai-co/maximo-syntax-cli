@@ -55,6 +55,30 @@
       "description": "Turn on the built-in read-only Explore (code search) and Plan (design) sub-agents (default: false). Plan mode uses them when on.",
       "type": "boolean"
     },
+    "modelProviders": {
+      "description": "Extra providers that agents can name as provider:model (built in: maximo, ollama, openrouter, gemini).",
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "baseURL": {
+            "description": "OpenAI-compatible endpoint, e.g. https://llm.example.com/v1",
+            "type": "string"
+          },
+          "apiKeyEnv": {
+            "description": "Name of the environment variable that holds the API key (the key itself is never stored here)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "baseURL"
+        ],
+        "additionalProperties": false
+      }
+    },
     "agentLimits": {
       "description": "Limits on sub-agents. An agent file's own maxTurns, timeoutMinutes, maxTokens and maxCostUSD win over these.",
       "type": "object",

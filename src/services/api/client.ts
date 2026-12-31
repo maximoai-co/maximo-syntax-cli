@@ -1,3 +1,4 @@
+import { isProviderQualifiedModel } from "../../utils/model/modelProviders.js";
 import Anthropic, { type ClientOptions } from "@anthropic-ai/sdk";
 import { randomUUID } from "crypto";
 import {
@@ -158,7 +159,12 @@ export async function getAnthropicClient({
       fetch: resolvedFetch,
     }),
   };
-  if (isEnvTruthy(process.env.MAXIMO_SYNTAX_USE_OPENAI)) {
+  // A5: a `provider:model` always goes through the OpenAI-compatible client,
+  // whatever the main provider is.
+  if (
+    isEnvTruthy(process.env.MAXIMO_SYNTAX_USE_OPENAI) ||
+    isProviderQualifiedModel(model)
+  ) {
     const { createOpenAIShimClient } = await import("./openaiShim.js");
     return createOpenAIShimClient({
       defaultHeaders,

@@ -39,10 +39,12 @@ export function assertBuilt() {
  * `{ text }` or `{ toolCalls: [{ name, arguments }] }` (arguments is an
  * object). `{ stall: "before" | "after-first" }` keeps a streaming response
  * open without finishing it. The default answers every call with `{ text: "smoke-ok" }`.
- * The returned object records every request body in `requests`.
+ * The returned object records every request body in `requests` and its
+ * headers, at the same index, in `headers`.
  */
 export async function startMockModel(respond = () => ({ text: "smoke-ok" })) {
   const requests = [];
+  const headers = [];
   const other = [];
   const server = http.createServer((req, res) => {
     let raw = "";
@@ -72,6 +74,7 @@ export async function startMockModel(respond = () => ({ text: "smoke-ok" })) {
       } catch {}
       const index = requests.length;
       requests.push(body);
+      headers.push(req.headers);
       let answer;
       try {
         // respond may return a promise, to hold a reply back for a while.
@@ -135,6 +138,7 @@ export async function startMockModel(respond = () => ({ text: "smoke-ok" })) {
     url: `http://127.0.0.1:${port}/v1`,
     origin: `http://127.0.0.1:${port}`,
     requests,
+    headers,
     other,
     close: () =>
       new Promise((resolve) => {

@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Background settings saves (opt-in)** with `MAXIMO_SYNTAX_ASYNC_CONFIG_WRITES=1`: saves are combined and written atomically, and flushed on exit.
 - **Sub-agent results say how the run ended** (`completed`, `partial_max_turns`, `partial_budget`, `error` or `cancelled`), with turns, total tokens and an estimated cost. A run that stopped early is no longer presented as finished.
 - **Built-in Explore and Plan agents (opt-in)** with `explorePlanAgents` or `MAXIMO_SYNTAX_EXPLORE_PLAN_AGENTS=1`: read-only helpers for code search and planning.
+- **Each agent can use its own provider and model** by naming it as `provider:model`, for example `ollama:qwen2.5-coder` for search and `maximo:maximo-atlas` for planning. Built-in providers are `maximo`, `ollama`, `openrouter` and `gemini`; add your own with `modelProviders` in settings (an endpoint and the name of the variable that holds its key). The default is still `inherit`.
 - **Limits on sub-agents.** At most 20 run at once by default (foreground, background and Code Mode together), agents that set no turn limit stop after 200 turns, and optional time, token and cost budgets stop a run with its work so far. Set them with `agentLimits` or `MAXIMO_SYNTAX_MAX_CONCURRENT_AGENTS`, `MAXIMO_SYNTAX_AGENT_DEFAULT_MAX_TURNS`, `MAXIMO_SYNTAX_AGENT_TIMEOUT_MINUTES`, `MAXIMO_SYNTAX_AGENT_MAX_TOKENS` and `MAXIMO_SYNTAX_AGENT_MAX_COST_USD`; an agent file can set `timeoutMinutes`, `maxTokens` and `maxCostUSD`.
 
 ### Changed
@@ -31,6 +32,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Dead model streams no longer hang the session.** A stream that goes silent is retried after a time limit (`MAXIMO_SYNTAX_STREAM_IDLE_TIMEOUT_MS`), and `Retry-After` is respected.
 - **Plan mode no longer asks for agents that don't exist.** Its default workflow told the model to launch Explore and Plan agents even though they weren't available; it now reads the code directly unless they're turned on.
 - **A sub-agent can no longer get more permissions than its parent.** An agent file asking for `bypassPermissions` or `acceptEdits` used to get it even when you were in `default` or `plan` mode; it now runs in your mode. Agents can still narrow it (for example to `plan`).
+- **A per-call agent model is accepted when the provider has no model catalog** (for example a plain OpenAI-compatible endpoint or Ollama), instead of being refused.
+- **Teammates no longer fall back to `gpt-4o` or an expired Gemini preview** on OpenAI-compatible endpoints and Gemini; they use the session's model unless you pick one in `/config`.
 - **A Code Mode script that times out no longer leaves sub-agents running.** Calls it started and didn't wait for are stopped when the script ends.
 - **Unexpected errors stop the CLI with a clear message** and save the session, instead of carrying on in an unknown state. Crash reports can be mapped back to the source with `scripts/symbolicate.mjs`.
 - README links point to `github.com/maximoai-co`, and the Bedrock, Foundry and Vertex sections explain the setup instead of linking to missing pages.
