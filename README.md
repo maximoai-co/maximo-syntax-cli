@@ -223,6 +223,18 @@ if another folder has an agent with the same name, it is still available as
 before `.claude`. Turn this off with `"loadOtherToolAgents": false` or
 `MAXIMO_SYNTAX_OTHER_TOOL_AGENTS=0`.
 
+### Checking agent files
+
+When an agent file has a value Maximo can't use (for example `maxTurns: zero`),
+names a tool that doesn't exist, has an empty prompt or can't be loaded at
+all, you now see it: a notice in the terminal, or one `Warning: agent file …`
+line on stderr in print mode. Each file is reported once per session, and the
+agent still runs with the bad values left out. `maximo agents doctor` lists
+every problem, plus agents not used because another has the same name; it
+exits with 1 when there are problems, and `--json` prints the report as JSON.
+Tools from MCP servers aren't checked, because the servers may not be
+connected yet.
+
 ### Built-in Explore and Plan agents
 
 Two read-only helpers can be turned on: **Explore** searches the code and

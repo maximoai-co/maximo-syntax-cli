@@ -6,7 +6,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { assertBuilt, makeHome, mockEnv, runPrompt, startMockModel } from "../helpers/cliHarness.mjs";
+import { assertBuilt, makeHome, mockEnv, runCli, runPrompt, startMockModel } from "../helpers/cliHarness.mjs";
 
 const T = 90_000;
 let home: ReturnType<typeof makeHome>;
@@ -753,5 +753,60 @@ describe("A10: agents from other tools' folders", () => {
     } finally {
       await mock.close();
     }
+  }, T);
+});
+
+describe("A11: warnings for broken agent files", () => {
+  let dir: string;
+  let clean: string;
+  let wHome: ReturnType<typeof makeHome>;
+  beforeAll(() => {
+    wHome = makeHome();
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "msc-a11-"));
+    clean = fs.mkdtempSync(path.join(os.tmpdir(), "msc-a11-clean-"));
+    writeAgent(dir, "rev", { tools: "Read, Bashh", maxTurns: "zero" }, "Review the code.");
+    writeAgent(dir, "good", { tools: "Read" }, "All fine here.");
+    fs.writeFileSync(path.join(dir, ".maximo", "agents", "nodesc.md"), "---\nname: nodesc\n---\nx\n");
+    writeAgent(clean, "good", { tools: "Read" }, "All fine here.");
+  });
+  afterAll(() => {
+    wHome?.cleanup();
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(clean, { recursive: true, force: true });
+  });
+
+  test("print mode writes one warning line per broken file to stderr and still runs", async () => {
+    const mock = await startMockModel(() => ({ text: "done" }));
+    try {
+      const r = await runPrompt("go", { env: mockEnv(wHome, mock), cwd: dir, timeoutMs: T });
+      expect(r.code).toBe(0);
+      const lines = r.err.split("\n").filter((l: string) => l.startsWith("Warning: agent file"));
+      expect(lines.length).toBe(2);
+      const rev = lines.find((l: string) => l.includes("rev.md"))!;
+      expect(rev).toContain("has invalid maxTurns 'zero'");
+      expect(rev).toContain("names unknown tools 'Bashh' (ignored)");
+      expect(lines.find((l: string) => l.includes("nodesc.md"))).toContain('was not loaded: Missing required "description"');
+      expect(r.err).not.toContain("good.md");
+      // The broken agent still loads, without the unknown tool.
+      expect(JSON.stringify(mock.requests[0].tools ?? [])).toContain("rev: rev test agent");
+    } finally {
+      await mock.close();
+    }
+  }, T);
+
+  test("agents doctor lists every problem and exits 1", async () => {
+    const r = await runCli(["agents", "doctor", "--json"], { env: mockEnv(wHome, { url: "http://127.0.0.1:9" } as any), cwd: dir, timeoutMs: 60_000 });
+    expect(r.code).toBe(1);
+    const report = JSON.parse(r.out);
+    const byName = Object.fromEntries(report.files.map((f: any) => [path.basename(f.path), f.problems]));
+    expect(byName["rev.md"]).toEqual(["has invalid maxTurns 'zero'. Must be a positive integer.", "names unknown tools 'Bashh' (ignored)"]);
+    expect(byName["nodesc.md"][0]).toContain("was not loaded");
+    expect(byName["good.md"]).toBeUndefined();
+  }, T);
+
+  test("agents doctor on clean files says so and exits 0", async () => {
+    const r = await runCli(["agents", "doctor"], { env: mockEnv(wHome, { url: "http://127.0.0.1:9" } as any), cwd: clean, timeoutMs: 60_000 });
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("No problems found.");
   }, T);
 });

@@ -534,6 +534,7 @@ import { useDeprecationWarningNotification } from "src/hooks/notifs/useDeprecati
 import { useNpmDeprecationNotification } from "src/hooks/notifs/useNpmDeprecationNotification.js";
 import { useIDEStatusIndicator } from "src/hooks/notifs/useIDEStatusIndicator.js";
 import { useModelMigrationNotifications } from "src/hooks/notifs/useModelMigrationNotifications.js";
+import { useAgentFileWarningsNotification } from "src/hooks/notifs/useAgentFileWarningsNotification.js";
 import { useCanSwitchToExistingSubscription } from "src/hooks/notifs/useCanSwitchToExistingSubscription.js";
 import { useTeammateLifecycleNotification } from "src/hooks/notifs/useTeammateShutdownNotification.js";
 import { useFastModeNotification } from "src/hooks/notifs/useFastModeNotification.js";
@@ -1165,6 +1166,7 @@ export function REPL({
   );
   // notifications
   useModelMigrationNotifications();
+  useAgentFileWarningsNotification();
   useCanSwitchToExistingSubscription();
   useIDEStatusIndicator({
     ideSelection,

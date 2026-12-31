@@ -74,7 +74,12 @@ import {
   createSyntheticOutputTool,
   isSyntheticOutputToolEnabled,
 } from "./tools/SyntheticOutputTool/SyntheticOutputTool.js";
-import { getTools } from "./tools.js";
+import { getAllBaseTools, getTools } from "./tools.js";
+import {
+  checkAgentToolNames,
+  formatAgentFileWarnings,
+  takeUnshownAgentFileWarnings,
+} from "./tools/AgentTool/agentFileWarnings.js";
 import {
   canUserConfigureAdvisor,
   getInitialAdvisorSetting,
@@ -3076,6 +3081,20 @@ async function run(): Promise<CommanderCommand> {
         allAgents,
         activeAgents: getActiveAgentsFromList(allAgents),
       };
+
+      // A11: problems in agent files are shown once per file per session.
+      // In print mode they go to stderr; the terminal UI shows a notice.
+      checkAgentToolNames(
+        allAgents.filter((a) => a.source !== "built-in"),
+        getAllBaseTools().flatMap((t) => [t.name, ...(t.aliases ?? [])])
+      );
+      if (getIsNonInteractiveSession()) {
+        for (const line of formatAgentFileWarnings(
+          takeUnshownAgentFileWarnings()
+        )) {
+          process.stderr.write(`Warning: agent file ${line}\n`);
+        }
+      }
 
       // Look up main thread agent from CLI flag or settings
       const agentSetting = agentCli ?? getInitialSettings().agent;
@@ -6286,7 +6305,7 @@ async function run(): Promise<CommanderCommand> {
     });
 
   // Agents command - list configured agents
-  program
+  const agentsCmd = program
     .command("agents")
     .description("List configured agents")
     .option(
@@ -6297,6 +6316,22 @@ async function run(): Promise<CommanderCommand> {
       const { agentsHandler } = await import("./cli/handlers/agents.js");
       await agentsHandler();
       process.exit(0);
+    });
+  // maximo agents doctor (A11)
+  agentsCmd
+    .command("doctor")
+    .description(
+      "Check agent files for unknown tools, invalid fields and agents that could not be loaded"
+    )
+    .option(
+      "--setting-sources <sources>",
+      "Comma-separated list of setting sources to load (user, project, local)."
+    )
+    .option("--json", "Print the report as JSON")
+    .action(async (options: { json?: boolean }) => {
+      const { agentsDoctorHandler } = await import("./cli/handlers/agents.js");
+      const code = await agentsDoctorHandler(options);
+      process.exit(code);
     });
   // maximo config doctor / schema (C11)
   const configCmd = program

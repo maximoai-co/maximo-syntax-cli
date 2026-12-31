@@ -1,4 +1,5 @@
 import { feature } from "bun:bundle";
+import { warnAgentFile } from "./agentFileWarnings.js";
 import {
   loadOtherToolAgentFiles,
   nameForOtherToolAgent,
@@ -342,6 +343,7 @@ export const getAgentDefinitionsWithOverrides = memoize(
             }
             const errorMsg = getParseError(frontmatter);
             failedFiles.push({ path: filePath, error: errorMsg });
+            warnAgentFile(filePath, `was not loaded: ${errorMsg}`);
             logForDebugging(
               `Failed to parse agent from ${filePath}: ${errorMsg}`
             );
@@ -390,10 +392,9 @@ export const getAgentDefinitionsWithOverrides = memoize(
         );
         if (!parsed) {
           if (file.frontmatter["name"]) {
-            failedFiles.push({
-              path: file.filePath,
-              error: getParseError(file.frontmatter),
-            });
+            const error = getParseError(file.frontmatter);
+            failedFiles.push({ path: file.filePath, error });
+            warnAgentFile(file.filePath, `was not loaded: ${error}`);
           }
           continue;
         }
@@ -619,8 +620,7 @@ export function parseAgentFromMarkdown(
       return null;
     }
     if (!whenToUse || typeof whenToUse !== "string") {
-      logForDebugging(
-        `Agent file ${filePath} is missing required 'description' in frontmatter`
+      logForDebugging(`Agent file ${filePath} is missing required 'description' in frontmatter`
       );
       return null;
     }
@@ -646,8 +646,7 @@ export function parseAgentFromMarkdown(
       backgroundRaw !== true &&
       backgroundRaw !== false
     ) {
-      logForDebugging(
-        `Agent file ${filePath} has invalid background value '${backgroundRaw}'. Must be 'true', 'false', or omitted.`
+      warnAgentFile(filePath, `has invalid background value '${backgroundRaw}'. Must be 'true', 'false', or omitted.`
       );
     }
 
@@ -666,8 +665,7 @@ export function parseAgentFromMarkdown(
       if (VALID_MEMORY_SCOPES.includes(memoryRaw as AgentMemoryScope)) {
         memory = memoryRaw as AgentMemoryScope;
       } else {
-        logForDebugging(
-          `Agent file ${filePath} has invalid memory value '${memoryRaw}'. Valid options: ${VALID_MEMORY_SCOPES.join(
+        warnAgentFile(filePath, `has invalid memory value '${memoryRaw}'. Valid options: ${VALID_MEMORY_SCOPES.join(
             ", "
           )}`
         );
@@ -684,8 +682,7 @@ export function parseAgentFromMarkdown(
       if (VALID_ISOLATION_MODES.includes(isolationRaw as IsolationMode)) {
         isolation = isolationRaw as IsolationMode;
       } else {
-        logForDebugging(
-          `Agent file ${filePath} has invalid isolation value '${isolationRaw}'. Valid options: ${VALID_ISOLATION_MODES.join(
+        warnAgentFile(filePath, `has invalid isolation value '${isolationRaw}'. Valid options: ${VALID_ISOLATION_MODES.join(
             ", "
           )}`
         );
@@ -698,8 +695,7 @@ export function parseAgentFromMarkdown(
       effortRaw !== undefined ? parseEffortValue(effortRaw) : undefined;
 
     if (effortRaw !== undefined && parsedEffort === undefined) {
-      logForDebugging(
-        `Agent file ${filePath} has invalid effort '${effortRaw}'. Valid options: ${EFFORT_LEVELS.join(
+      warnAgentFile(filePath, `has invalid effort '${effortRaw}'. Valid options: ${EFFORT_LEVELS.join(
           ", "
         )} or an integer`
       );
@@ -714,18 +710,19 @@ export function parseAgentFromMarkdown(
       (PERMISSION_MODES as readonly string[]).includes(permissionModeRaw);
 
     if (permissionModeRaw && !isValidPermissionMode) {
-      const errorMsg = `Agent file ${filePath} has invalid permissionMode '${permissionModeRaw}'. Valid options: ${PERMISSION_MODES.join(
-        ", "
-      )}`;
-      logForDebugging(errorMsg);
+      warnAgentFile(
+        filePath,
+        `has invalid permissionMode '${permissionModeRaw}'. Valid options: ${PERMISSION_MODES.join(
+          ", "
+        )}`
+      );
     }
 
     // Parse maxTurns from frontmatter
     const maxTurnsRaw = frontmatter["maxTurns"];
     const maxTurns = parsePositiveIntFromFrontmatter(maxTurnsRaw);
     if (maxTurnsRaw !== undefined && maxTurns === undefined) {
-      logForDebugging(
-        `Agent file ${filePath} has invalid maxTurns '${maxTurnsRaw}'. Must be a positive integer.`
+      warnAgentFile(filePath, `has invalid maxTurns '${maxTurnsRaw}'. Must be a positive integer.`
       );
     }
 
@@ -735,8 +732,7 @@ export function parseAgentFromMarkdown(
       if (raw === undefined || raw === null || raw === "") return undefined;
       const n = typeof raw === "number" ? raw : Number(String(raw).trim());
       if (Number.isFinite(n) && n > 0 && (!int || Number.isInteger(n))) return n;
-      logForDebugging(
-        `Agent file ${filePath} has invalid ${key} '${raw}'. Must be a positive ${int ? "integer" : "number"}.`
+      warnAgentFile(filePath, `has invalid ${key} '${raw}'. Must be a positive ${int ? "integer" : "number"}.`
       );
       return undefined;
     };
@@ -790,8 +786,7 @@ export function parseAgentFromMarkdown(
           if (result.success) {
             return result.data;
           }
-          logForDebugging(
-            `Agent file ${filePath} has invalid mcpServers item: ${jsonStringify(
+          warnAgentFile(filePath, `has invalid mcpServers item: ${jsonStringify(
               item
             )}. Error: ${result.error.message}`
           );
@@ -804,6 +799,12 @@ export function parseAgentFromMarkdown(
     const hooks = parseHooksFromFrontmatter(frontmatter, agentType);
 
     const systemPrompt = content.trim();
+    if (!systemPrompt) {
+      warnAgentFile(
+        filePath,
+        "has an empty prompt (write the agent's instructions below the frontmatter)"
+      );
+    }
     const agentDef: CustomAgentDefinition = {
       baseDir,
       agentType: agentType,
