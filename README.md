@@ -416,6 +416,13 @@ A model stream that stops sending is dropped after 90 seconds of silence (5 minu
 
 The old names `CLAUDE_ENABLE_STREAM_WATCHDOG` and `CLAUDE_STREAM_IDLE_TIMEOUT_MS` still work.
 
+## Memory
+
+Long sessions can use a lot of memory. When Node's default heap ceiling is small (often about 2 GB), the `maximo-syntax` command restarts Node once with a bigger heap for itself: 6 GB, or half your machine's memory if that is less. Commands you run from the CLI, MCP servers and other child processes are not affected.
+
+- `MAXIMO_SYNTAX_HEAP_MB=<n>` asks for a different size; `0` turns the restart off.
+- A `--max-old-space-size` you set in `NODE_OPTIONS` always wins.
+
 ## Security
 
 If you believe you found a security issue, see [SECURITY.md](./SECURITY.md).

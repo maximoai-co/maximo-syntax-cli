@@ -68,7 +68,17 @@ function timed(command, argv, env, timeoutMs = 60_000) {
 const home = makeHome();
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "msc-bench-"));
 const rssFile = path.join(tmp, "rss");
-const readRssMb = () => Math.round(Number(fs.readFileSync(rssFile, "utf8")) / 1024);
+const readRssMb = () => {
+  // One line per process (see bench/lib/rss-probe.mjs); report the largest,
+  // then clear the file for the next run.
+  let text = "";
+  try {
+    text = fs.readFileSync(rssFile, "utf8");
+  } catch {}
+  fs.rmSync(rssFile, { force: true });
+  const kb = text.split("\n").filter(Boolean).map(Number).filter(Number.isFinite);
+  return kb.length ? Math.round(Math.max(...kb) / 1024) : null;
+};
 
 async function measure(name, once) {
   // One warm-up run so disk caches don't skew the first sample.

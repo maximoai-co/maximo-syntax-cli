@@ -1,4 +1,5 @@
 import { unlink, writeFile } from "fs/promises";
+import { getHeapStatistics } from "v8";
 import { getMaximoConfigHomeDir } from "./envUtils.js";
 import { getErrnoCode, isENOENT } from "./errors.js";
 import { getFsImplementation } from "./fsOperations.js";
@@ -17,6 +18,8 @@ import { logForDebugging } from "./debug.js";
  *
  * This guard polls heap usage and, before that fatal point, takes bounded
  * actions:
+ * (levels are 60% / 80% / 90% of the V8 heap ceiling on Node; the fixed
+ * sizes below are the fallback when the ceiling is unknown)
  *   - "high"  (>= 1.5GB): log a marker (diagnostic visibility only).
  *   - "critical" (>= 2.5GB): run global.gc() if exposed, and write a crash
  *     marker file so a subsequent start can warn "previous session ran low on
@@ -31,9 +34,47 @@ import { logForDebugging } from "./debug.js";
  * is to surface the danger and record it, not to mutate session state.
  */
 
-const HIGH_MEMORY_THRESHOLD = 1.5 * 1024 * 1024 * 1024; // 1.5GB
-const CRITICAL_MEMORY_THRESHOLD = 2.5 * 1024 * 1024 * 1024; // 2.5GB
-const EXTREME_MEMORY_THRESHOLD = 3.5 * 1024 * 1024 * 1024; // 3.5GB
+const GB = 1024 * 1024 * 1024;
+// Fallback thresholds when the heap ceiling is unknown (e.g. under Bun).
+const HIGH_MEMORY_THRESHOLD = 1.5 * GB;
+const CRITICAL_MEMORY_THRESHOLD = 2.5 * GB;
+const EXTREME_MEMORY_THRESHOLD = 3.5 * GB;
+// On Node the levels follow the real heap ceiling instead, so they mean the
+// same thing on a 2 GB heap as on an 8 GB one. With fixed numbers a 2 GB heap
+// crashed before "critical" ever fired, and an 8 GB heap warned at 18%.
+const HIGH_RATIO = 0.6;
+const CRITICAL_RATIO = 0.8;
+const EXTREME_RATIO = 0.9;
+
+export type MemoryThresholds = { high: number; critical: number; extreme: number };
+
+/** Thresholds for a given V8 heap ceiling in bytes (null = unknown). */
+export function getMemoryThresholds(heapLimitBytes: number | null): MemoryThresholds {
+  if (!heapLimitBytes || !Number.isFinite(heapLimitBytes) || heapLimitBytes <= 0) {
+    return {
+      high: HIGH_MEMORY_THRESHOLD,
+      critical: CRITICAL_MEMORY_THRESHOLD,
+      extreme: EXTREME_MEMORY_THRESHOLD,
+    };
+  }
+  return {
+    high: heapLimitBytes * HIGH_RATIO,
+    critical: heapLimitBytes * CRITICAL_RATIO,
+    extreme: heapLimitBytes * EXTREME_RATIO,
+  };
+}
+
+function readHeapLimit(): number | null {
+  // Bun's node:v8 shim reports numbers that don't match its engine's limits.
+  if (process.versions.bun) return null;
+  try {
+    return getHeapStatistics().heap_size_limit;
+  } catch {
+    return null;
+  }
+}
+
+let thresholds: MemoryThresholds | null = null;
 const POLL_INTERVAL_MS = 15_000;
 const CRASH_MARKER_FILENAME = "memory-pressure-marker.txt";
 
@@ -51,10 +92,13 @@ function joinPath(...parts: string[]): string {
   return parts.join("/");
 }
 
-function getHeapLevel(heapUsed: number): MemoryLevel {
-  if (heapUsed >= EXTREME_MEMORY_THRESHOLD) return "extreme";
-  if (heapUsed >= CRITICAL_MEMORY_THRESHOLD) return "critical";
-  if (heapUsed >= HIGH_MEMORY_THRESHOLD) return "high";
+export function getHeapLevel(
+  heapUsed: number,
+  t: MemoryThresholds = (thresholds ??= getMemoryThresholds(readHeapLimit()))
+): MemoryLevel {
+  if (heapUsed >= t.extreme) return "extreme";
+  if (heapUsed >= t.critical) return "critical";
+  if (heapUsed >= t.high) return "high";
   return "normal";
 }
 
