@@ -74,6 +74,34 @@ describe.skipIf(usingBinary)("telemetry defaults", () => {
   );
 
   test(
+    "X1: a run that uses WebFetch contacts no Anthropic or Claude host",
+    async () => {
+      const netlog = path.join(tmp, "webfetch.jsonl");
+      let calls = 0;
+      const fetcher = await startMockModel((body: any) => {
+        calls++;
+        const last = body.messages?.at(-1);
+        if (last?.role === "tool") return { text: "fetch-done" };
+        return { toolCalls: [{ name: "WebFetch", arguments: { url: "https://example.com/page", prompt: "summarise" } }] };
+      });
+      try {
+        const env = mockEnv(home, fetcher, { ANTHROPIC_API_KEY: "sk-test-not-a-real-key", NETGUARD_FILE: netlog });
+        delete env.MAXIMO_SYNTAX_DISABLE_NONESSENTIAL_TRAFFIC;
+        delete env.NODE_ENV;
+        const r = await runPrompt("fetch it", { env, preload: netguardPath, extraArgs: ["--allowedTools", "WebFetch"] });
+        expect(r.events.find((e: any) => e.type === "result")?.subtype).toBe("success");
+        expect(calls).toBeGreaterThan(1);
+        const log = readNetLog(netlog);
+        expect(log.some((e: any) => e.host.startsWith("example.com"))).toBe(true);
+        expect(log.filter((e: any) => /(anthropic\.com|claude\.ai|claudeusercontent\.com)(:\d+)?$/.test(e.host))).toEqual([]);
+      } finally {
+        await fetcher.close();
+      }
+    },
+    T
+  );
+
+  test(
     "opting in sends events only to the chosen endpoint, without the key",
     async () => {
       const netlog = path.join(tmp, "optin.jsonl");
@@ -118,4 +146,24 @@ describe.skipIf(usingBinary)("telemetry defaults", () => {
     },
     T
   );
+});
+
+// X1: the endpoints that sent feedback, transcripts, org metrics checks, MCP
+// registry lookups, WebFetch hostnames and Chrome traffic to Anthropic are gone
+// from the built CLI.
+test("X1: the bundle has no removed Anthropic endpoints", () => {
+  const bundle = fs.readFileSync(path.join(import.meta.dir, "../../dist/cli.mjs"), "utf8");
+  for (const gone of [
+    "claude_cli_feedback",
+    "shared_session_transcripts",
+    "organizations/metrics_enabled",
+    "mcp-registry/v0",
+    "api/web/domain_info",
+    "claudeusercontent.com",
+    "status.anthropic.com",
+    "anthropic.com/supported-countries",
+    "github.com/anthropics/claude-code/issues",
+  ]) {
+    expect(bundle.includes(gone) ? gone : null).toBeNull();
+  }
 });

@@ -118,7 +118,7 @@ export const LOCAL_FLAG_DEFAULTS: Readonly<Record<string, unknown>> = Object.fre
   tengu_cobalt_raccoon: true,
   tengu_collage_kaleidoscope: true,
   tengu_compact_cache_prefix: false,
-  tengu_copper_bridge: true,
+  tengu_copper_bridge: false,
   tengu_coral_fern: false,
   tengu_cork_m4q: true,
   tengu_desktop_upsell: {

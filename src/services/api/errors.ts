@@ -557,7 +557,7 @@ export function getAssistantMessageFromError(
     return createAssistantAPIErrorMessage({
       content: `${API_ERROR_MESSAGE_PREFIX}: Request rejected (429) · ${
         detail ||
-        "this may be a temporary capacity issue — check status.anthropic.com"
+        "this may be a temporary capacity issue at your model provider; try again shortly"
       }`,
       error: "rate_limit",
     });

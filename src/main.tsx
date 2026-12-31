@@ -46,14 +46,7 @@ import {
   refreshGrowthBookAfterAuthChange,
 } from "./services/analytics/growthbook.js";
 import { fetchBootstrapData } from "./services/api/bootstrap.js";
-import {
-  type DownloadResult,
-  downloadSessionFiles,
-  type FilesApiConfig,
-  parseFileSpecs,
-} from "./services/api/filesApi.js";
 import { prefetchPassesEligibility } from "./services/api/referral.js";
-import { prefetchOfficialMcpUrls } from "./services/mcp/officialRegistry.js";
 import type {
   McpSdkServerConfig,
   McpServerConfig,
@@ -88,7 +81,7 @@ import {
   modelSupportsAdvisor,
 } from "./utils/advisor.js";
 import { isAgentSwarmsEnabled } from "./utils/agentSwarmsEnabled.js";
-import { count, uniq } from "./utils/array.js";
+import { uniq } from "./utils/array.js";
 import { installAsciicastRecorder } from "./utils/asciicast.js";
 import {
   getSubscriptionType,
@@ -116,7 +109,6 @@ import { applyConfigEnvironmentVariables } from "./utils/managedEnv.js";
 import { createSystemMessage, createUserMessage } from "./utils/messages.js";
 import { getPlatform } from "./utils/platform.js";
 import { getBaseRenderOptions } from "./utils/renderOptions.js";
-import { getSessionIngressAuthToken } from "./utils/sessionIngressAuth.js";
 import { settingsChangeDetector } from "./utils/settings/changeDetector.js";
 import { skillChangeDetector } from "./utils/skills/skillChangeDetector.js";
 import { jsonParse, writeFileSync_DEPRECATED } from "./utils/slowOperations.js";
@@ -653,7 +645,6 @@ export function startDeferredPrefetches(): void {
 
   // Analytics and feature flag initialization
   void initializeAnalyticsGates();
-  void prefetchOfficialMcpUrls();
   void refreshModelCapabilities();
   prefetchMaximoModels();
 
@@ -1711,10 +1702,6 @@ async function run(): Promise<CommanderCommand> {
     .option("--disable-slash-commands", "Disable all skills", () => true)
     .option("--chrome", "Enable Maximo in Chrome integration")
     .option("--no-chrome", "Disable Maximo in Chrome integration")
-    .option(
-      "--file <specs...>",
-      "File resources to download at startup. Format: file_id:relative_path (e.g., --file file_abc:doc.txt file_def:img.png)"
-    )
     .action(async (prompt, options) => {
       profileCheckpoint("action_handler_start");
 
@@ -1901,8 +1888,6 @@ async function run(): Promise<CommanderCommand> {
         seedEarlyInput(options.prefill);
       }
 
-      // Promise for file downloads - started early, awaited before REPL renders
-      let fileDownloadPromise: Promise<DownloadResult[]> | undefined;
       const agentsJson = options.agents;
       const agentCli = options.agent;
       if (feature("BG_SESSIONS") && agentCli) {
@@ -2161,43 +2146,6 @@ async function run(): Promise<CommanderCommand> {
             );
             process.exit(1);
           }
-        }
-      }
-
-      // Download file resources if specified via --file flag
-      const fileSpecs = (
-        options as {
-          file?: string[];
-        }
-      ).file;
-      if (fileSpecs && fileSpecs.length > 0) {
-        // Get session ingress token (provided by EnvManager via MAXIMO_SYNTAX_SESSION_ACCESS_TOKEN)
-        const sessionToken = getSessionIngressAuthToken();
-        if (!sessionToken) {
-          process.stderr.write(
-            chalk.red(
-              "Error: Session token required for file downloads. MAXIMO_SYNTAX_SESSION_ACCESS_TOKEN must be set.\n"
-            )
-          );
-          process.exit(1);
-        }
-
-        // Resolve session ID: prefer remote session ID, fall back to internal session ID
-        const fileSessionId =
-          process.env.MAXIMO_SYNTAX_REMOTE_SESSION_ID || getSessionId();
-        const files = parseFileSpecs(fileSpecs);
-        if (files.length > 0) {
-          // Use ANTHROPIC_BASE_URL if set (by EnvManager), otherwise use OAuth config
-          // This ensures consistency with session ingress API in all environments
-          const config: FilesApiConfig = {
-            baseUrl:
-              process.env.ANTHROPIC_BASE_URL || getOauthConfig().BASE_API_URL,
-            oauthToken: sessionToken,
-            sessionId: fileSessionId,
-          };
-
-          // Start download without blocking startup - await before REPL renders
-          fileDownloadPromise = downloadSessionFiles(files, config);
         }
       }
 
@@ -5265,26 +5213,6 @@ async function run(): Promise<CommanderCommand> {
             });
             logError(error);
             await exitWithError(root, `Failed to resume session ${sessionId}`);
-          }
-        }
-
-        // Await file downloads before rendering REPL (files must be available)
-        if (fileDownloadPromise) {
-          try {
-            const results = await fileDownloadPromise;
-            const failedCount = count(results, (r) => !r.success);
-            if (failedCount > 0) {
-              process.stderr.write(
-                chalk.yellow(
-                  `Warning: ${failedCount}/${results.length} file(s) failed to download.\n`
-                )
-              );
-            }
-          } catch (error) {
-            return await exitWithError(
-              root,
-              `Error downloading files: ${errorMessage(error)}`
-            );
           }
         }
 

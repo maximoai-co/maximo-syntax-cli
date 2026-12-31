@@ -37,6 +37,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Removed
 
+- **The last calls to Anthropic's servers.** `/bug` now drafts a GitHub issue on the Maximo Syntax repo in your browser instead of uploading the session to Anthropic, and it no longer sends the transcript anywhere. WebFetch no longer sends each hostname to Anthropic for a blocklist check (`skipWebFetchPreflight` is no longer needed). Survey transcript sharing, the MCP registry lookup, the hosted Chrome bridge, the remote-session proxy and the org metrics check are gone. "What's new" reads Maximo Syntax's own changelog instead of Claude Code's.
+- The `--file` flag, which downloaded files only inside Anthropic's hosted sessions.
 - Repo cleanup: the 544 source files no longer carry embedded source maps left over from the upstream code (about 12 MB), and the unused Python router files and `bin/import-specifier.mjs` are gone. The built CLI is unchanged.
 
 ### Fixed

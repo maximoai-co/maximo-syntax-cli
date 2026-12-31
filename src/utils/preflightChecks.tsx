@@ -149,26 +149,16 @@ export function PreflightStep(t0) {
         !result?.success &&
         !isChecking && (
           <Box flexDirection="column" gap={1}>
-            <Text color="error">Unable to connect to Anthropic services</Text>
+            <Text color="error">Unable to connect to Maximo services</Text>
             <Text color="error">{result?.error}</Text>
             {result?.sslHint ? (
               <Box flexDirection="column" gap={1}>
                 <Text>{result.sslHint}</Text>
-                <Text color="suggestion">
-                  See https://code.maximo.com/docs/en/network-config
-                </Text>
               </Box>
             ) : (
               <Box flexDirection="column" gap={1}>
                 <Text>
                   Please check your internet connection and network settings.
-                </Text>
-                <Text>
-                  Note: Maximo Syntax might not be available in your country.
-                  Check supported countries at{" "}
-                  <Text color="suggestion">
-                    https://anthropic.com/supported-countries
-                  </Text>
                 </Text>
               </Box>
             )}

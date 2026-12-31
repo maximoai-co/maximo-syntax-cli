@@ -1,17 +1,5 @@
-import axios from "axios";
-import { readFile, stat } from "fs/promises";
 import * as React from "react";
 import { useCallback, useEffect, useState } from "react";
-import { getLastAPIRequest } from "src/bootstrap/state.js";
-import { logEventTo1P } from "src/services/analytics/firstPartyEventLogger.js";
-import {
-  type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-  logEvent,
-} from "src/services/analytics/index.js";
-import {
-  getLastAssistantMessage,
-  normalizeMessagesForAPI,
-} from "src/utils/messages.js";
 import type { CommandResultDisplay } from "../commands.js";
 import { useTerminalSize } from "../hooks/useTerminalSize.js";
 import { Box, Text, useInput } from "../ink.js";
@@ -19,20 +7,11 @@ import { useKeybinding } from "../keybindings/useKeybinding.js";
 import { queryHaiku } from "../services/api/maximo.js";
 import { startsWithApiErrorPrefix } from "../services/api/errors.js";
 import type { Message } from "../types/message.js";
-import { checkAndRefreshOAuthTokenIfNeeded } from "../utils/auth.js";
 import { openBrowser } from "../utils/browser.js";
 import { logForDebugging } from "../utils/debug.js";
 import { env } from "../utils/env.js";
 import { type GitRepoState, getGitState, getIsGit } from "../utils/git.js";
-import { getAuthHeaders, getUserAgent } from "../utils/http.js";
 import { getInMemoryErrors, logError } from "../utils/log.js";
-import { isEssentialTrafficOnly } from "../utils/privacyLevel.js";
-import {
-  extractTeammateTranscriptsFromTasks,
-  getTranscriptPath,
-  loadAllSubagentTranscriptsFromDisk,
-  MAX_TRANSCRIPT_READ_BYTES,
-} from "../utils/sessionStorage.js";
 import { jsonStringify } from "../utils/slowOperations.js";
 import { asSystemPrompt } from "../utils/systemPromptType.js";
 import { ConfigurableShortcutHint } from "./ConfigurableShortcutHint.js";
@@ -43,10 +22,10 @@ import TextInput from "./TextInput.js";
 
 // This value was determined experimentally by testing the URL length limit
 const GITHUB_URL_LIMIT = 7250;
+// X1: reports become GitHub issues on the Maximo Syntax repo; nothing is
+// uploaded from the CLI.
 const GITHUB_ISSUES_REPO_URL =
-  "external" === "ant"
-    ? "https://github.com/anthropics/claude-cli-internal/issues"
-    : "https://github.com/anthropics/claude-code/issues";
+  "https://github.com/maximoai-co/maximo-syntax-cli/issues";
 type Props = {
   abortSignal: AbortSignal;
   messages: Message[];
@@ -178,24 +157,6 @@ function getSanitizedErrorLogs(): Array<{
     return errorCopy;
   });
 }
-async function loadRawTranscriptJsonl(): Promise<string | null> {
-  try {
-    const transcriptPath = getTranscriptPath();
-    const { size } = await stat(transcriptPath);
-    if (size > MAX_TRANSCRIPT_READ_BYTES) {
-      logForDebugging(
-        `Skipping raw transcript read: file too large (${size} bytes)`,
-        {
-          level: "warn",
-        }
-      );
-      return null;
-    }
-    return await readFile(transcriptPath, "utf-8");
-  } catch {
-    return null;
-  }
-}
 export function Feedback({
   abortSignal,
   messages,
@@ -206,7 +167,6 @@ export function Feedback({
   const [step, setStep] = useState<Step>("userInput");
   const [cursorOffset, setCursorOffset] = useState(0);
   const [description, setDescription] = useState(initialDescription ?? "");
-  const [feedbackId, setFeedbackId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [envInfo, setEnvInfo] = useState<{
     isGit: boolean;
@@ -232,81 +192,14 @@ export function Feedback({
     void loadEnvInfo();
   }, []);
   const submitReport = useCallback(async () => {
+    // X1: nothing is sent from here. The report is drafted as a GitHub issue
+    // that the user reviews and posts in their browser.
     setStep("submitting");
     setError(null);
-    setFeedbackId(null);
-
-    // Get sanitized errors for the report
-    const sanitizedErrors = getSanitizedErrorLogs();
-
-    // Extract last assistant message ID from messages array
-    const lastAssistantMessage = getLastAssistantMessage(messages);
-    const lastAssistantMessageId = lastAssistantMessage?.requestId ?? null;
-    const [diskTranscripts, rawTranscriptJsonl] = await Promise.all([
-      loadAllSubagentTranscriptsFromDisk(),
-      loadRawTranscriptJsonl(),
-    ]);
-    const teammateTranscripts =
-      extractTeammateTranscriptsFromTasks(backgroundTasks);
-    const subagentTranscripts = {
-      ...diskTranscripts,
-      ...teammateTranscripts,
-    };
-    const reportData = {
-      latestAssistantMessageId: lastAssistantMessageId,
-      message_count: messages.length,
-      datetime: new Date().toISOString(),
-      description,
-      platform: env.platform,
-      gitRepo: envInfo.isGit,
-      terminal: env.terminal,
-      version: MACRO.VERSION,
-      transcript: normalizeMessagesForAPI(messages),
-      errors: sanitizedErrors,
-      lastApiRequest: getLastAPIRequest(),
-      ...(Object.keys(subagentTranscripts).length > 0 && {
-        subagentTranscripts,
-      }),
-      ...(rawTranscriptJsonl && {
-        rawTranscriptJsonl,
-      }),
-    };
-    const [result, t] = await Promise.all([
-      submitFeedback(reportData, abortSignal),
-      generateTitle(description, abortSignal),
-    ]);
+    const t = await generateTitle(description, abortSignal);
     setTitle(t);
-    if (result.success) {
-      if (result.feedbackId) {
-        setFeedbackId(result.feedbackId);
-        logEvent("tengu_bug_report_submitted", {
-          feedback_id:
-            result.feedbackId as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-          last_assistant_message_id:
-            lastAssistantMessageId as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-        });
-        // 1P-only: freeform text approved for BQ. Join on feedback_id.
-        logEventTo1P("tengu_bug_report_description", {
-          feedback_id:
-            result.feedbackId as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-          description: redactSensitiveInfo(
-            description
-          ) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-        });
-      }
-      setStep("done");
-    } else {
-      if (result.isZdrOrg) {
-        setError(
-          "Feedback collection is not available for organizations with custom data retention policies."
-        );
-      } else {
-        setError("Could not submit feedback. Please try again later.");
-      }
-      // Stay on userInput step so user can retry with their content preserved
-      setStep("userInput");
-    }
-  }, [description, envInfo.isGit, messages]);
+    setStep("done");
+  }, [description, abortSignal]);
 
   // Handle cancel - this will be called by Dialog's automatic Esc handling
   const handleCancel = useCallback(() => {
@@ -317,7 +210,7 @@ export function Feedback({
           display: "system",
         });
       } else {
-        onDone("Feedback / bug report submitted", {
+        onDone("Bug report drafted", {
           display: "system",
         });
       }
@@ -340,7 +233,6 @@ export function Feedback({
       if (key.return && title) {
         // Open GitHub issue URL when Enter is pressed
         const issueUrl = createGitHubIssueUrl(
-          feedbackId ?? "",
           title,
           description,
           getSanitizedErrorLogs()
@@ -352,7 +244,7 @@ export function Feedback({
           display: "system",
         });
       } else {
-        onDone("Feedback / bug report submitted", {
+        onDone("Bug report drafted", {
           display: "system",
         });
       }
@@ -438,7 +330,10 @@ export function Feedback({
 
       {step === "consent" && (
         <Box flexDirection="column">
-          <Text>This report will include:</Text>
+          <Text>
+            Nothing is sent from here. Enter drafts a GitHub issue that you
+            can review and post in your browser, with:
+          </Text>
           <Box marginLeft={2} flexDirection="column">
             <Text>
               - Your feedback / bug description:{" "}
@@ -466,18 +361,11 @@ export function Feedback({
                 </Text>
               </Text>
             )}
-            <Text>- Current session transcript</Text>
-          </Box>
-          <Box marginTop={1}>
-            <Text wrap="wrap" dimColor>
-              We will use your feedback to debug related issues or to improve{" "}
-              Maximo Syntax&apos;s functionality (eg. to reduce the risk of bugs
-              occurring in the future).
-            </Text>
+            <Text>- Recent errors, with keys and tokens removed</Text>
           </Box>
           <Box marginTop={1}>
             <Text>
-              Press <Text bold>Enter</Text> to confirm and submit.
+              Press <Text bold>Enter</Text> to continue.
             </Text>
           </Box>
         </Box>
@@ -485,7 +373,7 @@ export function Feedback({
 
       {step === "submitting" && (
         <Box flexDirection="row" gap={1}>
-          <Text>Submitting report…</Text>
+          <Text>Preparing the issue…</Text>
         </Box>
       )}
 
@@ -494,14 +382,13 @@ export function Feedback({
           {error ? (
             <Text color="error">{error}</Text>
           ) : (
-            <Text color="success">Thank you for your report!</Text>
+            <Text color="success">Your report is ready.</Text>
           )}
-          {feedbackId && <Text dimColor>Feedback ID: {feedbackId}</Text>}
           <Box marginTop={1}>
             <Text>Press </Text>
             <Text bold>Enter </Text>
             <Text>
-              to open your browser and draft a GitHub issue, or any other key to
+              to open the GitHub issue in your browser, or any other key to
               close.
             </Text>
           </Box>
@@ -511,7 +398,6 @@ export function Feedback({
   );
 }
 export function createGitHubIssueUrl(
-  feedbackId: string,
   title: string,
   description: string,
   errors: Array<{
@@ -527,7 +413,6 @@ export function createGitHubIssueUrl(
     `- Platform: ${env.platform}\n` +
     `- Terminal: ${env.terminal}\n` +
     `- Version: ${MACRO.VERSION || "unknown"}\n` +
-    `- Feedback ID: ${feedbackId}\n` +
     `\n**Errors**\n\`\`\`json\n`;
   const errorSuffix = `\n\`\`\`\n`;
   const errorsJson = jsonStringify(errors);
@@ -669,116 +554,4 @@ function createFallbackTitle(description: string): string {
     truncated += "...";
   }
   return truncated.length < 10 ? "Bug Report" : truncated;
-}
-
-// Helper function to sanitize and log errors without exposing API keys
-function sanitizeAndLogError(err: unknown): void {
-  if (err instanceof Error) {
-    // Create a copy with potentially sensitive info redacted
-    const safeError = new Error(redactSensitiveInfo(err.message));
-
-    // Also redact the stack trace if present
-    if (err.stack) {
-      safeError.stack = redactSensitiveInfo(err.stack);
-    }
-    logError(safeError);
-  } else {
-    // For non-Error objects, convert to string and redact sensitive info
-    const errorString = redactSensitiveInfo(String(err));
-    logError(new Error(errorString));
-  }
-}
-async function submitFeedback(
-  data: FeedbackData,
-  signal?: AbortSignal
-): Promise<{
-  success: boolean;
-  feedbackId?: string;
-  isZdrOrg?: boolean;
-}> {
-  if (isEssentialTrafficOnly()) {
-    return {
-      success: false,
-    };
-  }
-  try {
-    // Ensure OAuth token is fresh before getting auth headers
-    // This prevents 401 errors from stale cached tokens
-    await checkAndRefreshOAuthTokenIfNeeded();
-    const authResult = getAuthHeaders();
-    if (authResult.error) {
-      return {
-        success: false,
-      };
-    }
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-      "User-Agent": getUserAgent(),
-      ...authResult.headers,
-    };
-    const response = await axios.post(
-      "https://api.anthropic.com/api/claude_cli_feedback",
-      {
-        content: jsonStringify(data),
-      },
-      {
-        headers,
-        timeout: 30000,
-        // 30 second timeout to prevent hanging
-        signal,
-      }
-    );
-    if (response.status === 200) {
-      const result = response.data;
-      if (result?.feedback_id) {
-        return {
-          success: true,
-          feedbackId: result.feedback_id,
-        };
-      }
-      sanitizeAndLogError(
-        new Error(
-          "Failed to submit feedback: request did not return feedback_id"
-        )
-      );
-      return {
-        success: false,
-      };
-    }
-    sanitizeAndLogError(
-      new Error("Failed to submit feedback:" + response.status)
-    );
-    return {
-      success: false,
-    };
-  } catch (err) {
-    // Handle cancellation/abort - don't log as error
-    if (axios.isCancel(err)) {
-      return {
-        success: false,
-      };
-    }
-    if (axios.isAxiosError(err) && err.response?.status === 403) {
-      const errorData = err.response.data;
-      if (
-        errorData?.error?.type === "permission_error" &&
-        errorData?.error?.message?.includes("Custom data retention settings")
-      ) {
-        sanitizeAndLogError(
-          new Error(
-            "Cannot submit feedback because custom data retention settings are enabled"
-          )
-        );
-        return {
-          success: false,
-          isZdrOrg: true,
-        };
-      }
-    }
-    // Use our safe error logging function to avoid leaking API keys
-    sanitizeAndLogError(err);
-    return {
-      success: false,
-    };
-  }
 }

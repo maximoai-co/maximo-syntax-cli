@@ -29,7 +29,6 @@ Options:
   --effort <level>                                  Effort level for the current session (minimal, low, medium, high, xhigh, max, ultra)
   --enable-auto-mode                                Opt in to classifier auto mode (uses extra usage; Maximo AI / MyTabulon login required). Prefer /auto in the TUI.
   --fallback-model <model>                          Enable automatic fallback to specified model when default model is overloaded (only works with --print)
-  --file <specs...>                                 File resources to download at startup. Format: file_id:relative_path (e.g., --file file_abc:doc.txt file_def:img.png)
   --fork-session                                    When resuming, create a new session ID instead of reusing the original (use with --resume or --continue)
   --from-pr [value]                                 Resume a session linked to a PR by PR number/URL, or open interactive picker with optional search term
   -h, --help                                        Display help for command

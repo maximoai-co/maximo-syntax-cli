@@ -2038,7 +2038,7 @@
       "type": "string"
     },
     "skipWebFetchPreflight": {
-      "description": "Skip the WebFetch blocklist check for enterprise environments with restrictive security policies",
+      "description": "No longer used: WebFetch makes no remote blocklist check. Kept so existing settings files stay valid.",
       "type": "boolean"
     },
     "sandbox": {

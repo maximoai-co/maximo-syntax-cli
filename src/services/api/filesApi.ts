@@ -29,12 +29,15 @@ const ANTHROPIC_VERSION = "2023-06-01";
 
 // API base URL - uses ANTHROPIC_BASE_URL set by env-manager for the appropriate environment
 // Falls back to public API for standalone usage
+// X1: no built-in default host. This client is only used by switched-off
+// remote-session code, and the default was Anthropic's API.
 function getDefaultApiBaseUrl(): string {
-  return (
-    process.env.ANTHROPIC_BASE_URL ||
-    process.env.MAXIMO_SYNTAX_API_BASE_URL ||
-    "https://api.anthropic.com"
-  );
+  const base =
+    process.env.ANTHROPIC_BASE_URL || process.env.MAXIMO_SYNTAX_API_BASE_URL;
+  if (!base) {
+    throw new Error("No Files API host is configured");
+  }
+  return base;
 }
 
 function logDebugError(message: string): void {
@@ -60,7 +63,7 @@ export type File = {
 export type FilesApiConfig = {
   /** OAuth token for authentication (from session JWT) */
   oauthToken: string;
-  /** Base URL for the API (default: https://api.anthropic.com) */
+  /** Base URL for the API (no default) */
   baseUrl?: string;
   /** Session ID for creating session-specific directories */
   sessionId: string;

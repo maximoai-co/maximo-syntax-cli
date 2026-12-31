@@ -8,7 +8,6 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { format } from "util";
 import { shutdownDatadog } from "../../services/analytics/datadog.js";
 import { shutdown1PEventLogging } from "../../services/analytics/firstPartyEventLogger.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/growthbook.js";
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
@@ -23,7 +22,7 @@ import { getAllSocketPaths, getSecureSocketPath } from "./common.js";
 
 const EXTENSION_DOWNLOAD_URL = "https://maximo.ai/chrome";
 const BUG_REPORT_URL =
-  "https://github.com/anthropics/claude-code/issues/new?labels=bug,claude-in-chrome";
+  "https://github.com/maximoai-co/maximo-syntax-cli/issues/new?labels=bug,chrome";
 
 // String metadata keys safe to forward to analytics. Keys like error_message
 // are excluded because they could contain page content or user data.
@@ -44,31 +43,18 @@ function isPermissionMode(raw: string): raw is PermissionMode {
 }
 
 /**
- * Resolves the Chrome bridge URL based on environment and feature flag.
- * Bridge is used when the feature flag is enabled; ant users always get
- * bridge. API key / 3P users fall back to native messaging.
+ * Resolves the Chrome bridge URL. X1: the hosted bridge was Anthropic's
+ * (claudeusercontent.com), so only a local bridge is used; otherwise the
+ * extension talks to the CLI through native messaging.
  */
 function getChromeBridgeUrl(): string | undefined {
-  const bridgeEnabled =
-    process.env.USER_TYPE === "ant" ||
-    getFeatureValue_CACHED_MAY_BE_STALE("tengu_copper_bridge", false);
-
-  if (!bridgeEnabled) {
-    return undefined;
-  }
-
   if (
     isEnvTruthy(process.env.USE_LOCAL_OAUTH) ||
     isEnvTruthy(process.env.LOCAL_BRIDGE)
   ) {
     return "ws://localhost:8765";
   }
-
-  if (isEnvTruthy(process.env.USE_STAGING_OAUTH)) {
-    return "wss://bridge-staging.claudeusercontent.com";
-  }
-
-  return "wss://bridge.claudeusercontent.com";
+  return undefined;
 }
 
 function isLocalBridge(): boolean {

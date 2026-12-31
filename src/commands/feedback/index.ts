@@ -7,17 +7,13 @@ const feedback = {
   aliases: ["bug"],
   type: "local-jsx",
   name: "feedback",
-  description: `Submit feedback about Maximo Syntax`,
+  description: `Draft a GitHub issue about Maximo Syntax`,
   argumentHint: "[report]",
   isEnabled: () =>
     !(
-      isEnvTruthy(process.env.MAXIMO_SYNTAX_USE_BEDROCK) ||
-      isEnvTruthy(process.env.MAXIMO_SYNTAX_USE_VERTEX) ||
-      isEnvTruthy(process.env.MAXIMO_SYNTAX_USE_FOUNDRY) ||
       isEnvTruthy(process.env.DISABLE_FEEDBACK_COMMAND) ||
       isEnvTruthy(process.env.DISABLE_BUG_COMMAND) ||
       isEssentialTrafficOnly() ||
-      process.env.USER_TYPE === "ant" ||
       !isPolicyAllowed("allow_product_feedback")
     ),
   load: () => import("./feedback.js"),
