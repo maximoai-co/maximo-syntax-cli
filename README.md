@@ -423,6 +423,14 @@ Long sessions can use a lot of memory. When Node's default heap ceiling is small
 - `MAXIMO_SYNTAX_HEAP_MB=<n>` asks for a different size; `0` turns the restart off.
 - A `--max-old-space-size` you set in `NODE_OPTIONS` always wins.
 
+## When something goes wrong
+
+If the CLI hits an unexpected error, it saves the conversation, prints what happened and stops; `maximo --continue` picks the conversation up again. Set `MAXIMO_SYNTAX_CONTINUE_ON_ERROR=1` to log such errors and keep going instead (the old behaviour).
+
+To profile or debug the CLI, run it under `node --inspect`.
+
+For maintainers: each CI build keeps `dist/cli.mjs.map` as the `cli-sourcemap-<commit>` artifact. `node scripts/symbolicate.mjs cli.mjs.map < crash.txt` turns a reported stack trace into `src/` file and line numbers.
+
 ## Security
 
 If you believe you found a security issue, see [SECURITY.md](./SECURITY.md).

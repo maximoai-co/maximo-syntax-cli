@@ -36,6 +36,16 @@ jobs:
         run: bun run test
       - name: Build
         run: bun run build
+      # The published package has no source map (it is ~50 MB). Keep the one
+      # from each build so crash reports can be mapped back to src/ with
+      # `node scripts/symbolicate.mjs cli.mjs.map < crash.txt`.
+      - name: Keep the source map
+        if: matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-sourcemap-${{ github.sha }}
+          path: dist/cli.mjs.map
+          retention-days: 90
       - name: CLI contract tests
         run: node scripts/run-tests.mjs --cli
       - name: Headless smoke test

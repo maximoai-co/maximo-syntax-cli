@@ -307,6 +307,15 @@ export const setupGracefulShutdown = memoize(() => {
       error_name:
         error.name as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     })
+    // Carrying on after an uncaught error leaves the CLI in an unknown
+    // state. Save the transcript, flush, and stop with a clear message
+    // instead (gracefulShutdown flushes the session first, so --resume
+    // picks up where it stopped).
+    if (shouldExitOnUncaughtException(error)) {
+      void gracefulShutdown(1, 'other', {
+        finalMessage: formatCrashMessage(error),
+      })
+    }
   })
 
   // Log unhandled promise rejections for container observability and analytics
@@ -332,6 +341,51 @@ export const setupGracefulShutdown = memoize(() => {
     })
   })
 })
+
+// Inlined by the build (scripts/build.ts `define`).
+declare const MACRO: { VERSION: string; DISPLAY_VERSION?: string }
+
+// Errors on a pipe or socket the other side already closed: the process
+// state is fine, so these are logged but don't stop the session.
+const NON_FATAL_UNCAUGHT_CODES = new Set(['EPIPE', 'ECONNRESET'])
+
+/**
+ * Whether an uncaught exception should stop the CLI.
+ * MAXIMO_SYNTAX_CONTINUE_ON_ERROR=1 restores the old log-and-continue behaviour.
+ */
+export function shouldExitOnUncaughtException(
+  error: unknown,
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  if (isEnvTruthy(env.MAXIMO_SYNTAX_CONTINUE_ON_ERROR)) return false
+  const code = (error as { code?: unknown } | null)?.code
+  if (typeof code === 'string' && NON_FATAL_UNCAUGHT_CODES.has(code)) {
+    return false
+  }
+  return true
+}
+
+/** The message printed to stderr when an uncaught error stops the CLI. */
+export function formatCrashMessage(error: unknown): string {
+  const err =
+    error instanceof Error ? error : new Error(String(error ?? 'unknown'))
+  const stack = (err.stack ?? `${err.name}: ${err.message}`)
+    .split('\n')
+    .slice(0, 12)
+    .join('\n')
+  return [
+    '',
+    chalk.red(
+      `Maximo Syntax ${MACRO.DISPLAY_VERSION ?? MACRO.VERSION} hit an unexpected error and stopped: ${err.name}: ${err.message}`,
+    ),
+    'Your conversation was saved. Run `maximo --continue` to pick it up again.',
+    'If this keeps happening, please report it with the details below at',
+    'https://github.com/maximoai-co/maximo-syntax-cli/issues',
+    '',
+    chalk.dim(stack),
+    '',
+  ].join('\n')
+}
 
 export function gracefulShutdownSync(
   exitCode = 0,

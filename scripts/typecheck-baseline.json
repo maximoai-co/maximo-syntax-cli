@@ -520,7 +520,7 @@
   "src/keybindings/useKeybinding.ts": 1,
   "src/keybindings/useShortcutDisplay.ts": 1,
   "src/keybindings/validate.ts": 3,
-  "src/main.tsx": 61,
+  "src/main.tsx": 60,
   "src/memdir/findRelevantMemories.ts": 1,
   "src/native-ts/color-diff/index.ts": 3,
   "src/query.ts": 18,
