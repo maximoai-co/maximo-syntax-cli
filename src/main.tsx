@@ -451,26 +451,45 @@ async function logStartupTelemetry(): Promise<void> {
 const CURRENT_MIGRATION_VERSION = 11;
 function runMigrations(): void {
   if (getGlobalConfig().migrationVersion !== CURRENT_MIGRATION_VERSION) {
-    migrateAutoUpdatesToSettings();
-    migrateBypassPermissionsAcceptedToSettings();
-    migrateEnableAllProjectMcpServersToSettings();
-    resetProToOpusDefault();
-    migrateSonnet1mToSonnet45();
-    migrateLegacyOpusToCurrent();
-    migrateSonnet45ToSonnet46();
-    migrateOpusToOpus1m();
-    migrateReplBridgeEnabledToRemoteControlAtStartup();
+    // Run each migration on its own: one that throws (for example, an auth
+    // check in CI with no key set) must not stop the command the user ran.
+    // A failed migration leaves migrationVersion as it was, so it runs again
+    // next time.
+    const migrations: Array<() => void> = [
+      migrateAutoUpdatesToSettings,
+      migrateBypassPermissionsAcceptedToSettings,
+      migrateEnableAllProjectMcpServersToSettings,
+      resetProToOpusDefault,
+      migrateSonnet1mToSonnet45,
+      migrateLegacyOpusToCurrent,
+      migrateSonnet45ToSonnet46,
+      migrateOpusToOpus1m,
+      migrateReplBridgeEnabledToRemoteControlAtStartup,
+    ];
     if (feature("TRANSCRIPT_CLASSIFIER")) {
-      resetAutoModeOptInForDefaultOffer();
+      migrations.push(resetAutoModeOptInForDefaultOffer);
     }
-    saveGlobalConfig((prev) =>
-      prev.migrationVersion === CURRENT_MIGRATION_VERSION
-        ? prev
-        : {
-            ...prev,
-            migrationVersion: CURRENT_MIGRATION_VERSION,
-          }
-    );
+    let allDone = true;
+    for (const migrate of migrations) {
+      try {
+        migrate();
+      } catch (error) {
+        allDone = false;
+        logForDebugging(
+          `Migration ${migrate.name || "(unnamed)"} failed: ${error instanceof Error ? error.message : String(error)}`
+        );
+      }
+    }
+    if (allDone) {
+      saveGlobalConfig((prev) =>
+        prev.migrationVersion === CURRENT_MIGRATION_VERSION
+          ? prev
+          : {
+              ...prev,
+              migrationVersion: CURRENT_MIGRATION_VERSION,
+            }
+      );
+    }
   }
   // Async migration - fire and forget since it's non-blocking
   migrateChangelogFromConfig().catch(() => {

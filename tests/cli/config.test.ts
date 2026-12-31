@@ -60,4 +60,24 @@ describe("config doctor", () => {
     expect(schema.properties.model).toBeDefined();
     expect(schema.properties.autoUpdateMode).toBeDefined();
   }, 90_000);
+
+  test("works in CI with no API key set", async () => {
+    // CI=true with no key made a startup migration throw, which stopped the
+    // command before it ran: no output, exit 0.
+    const ciHome = makeHome();
+    try {
+      const ciEnv = cleanEnv({
+        HOME: ciHome.home,
+        USERPROFILE: ciHome.home,
+        MAXIMO_CONFIG_DIR: ciHome.configDir,
+        CI: "true",
+        NO_COLOR: "1",
+      });
+      const r = await runCli(["config", "schema"], { env: ciEnv, cwd: project, timeoutMs: 60_000 });
+      expect(r.code).toBe(0);
+      expect(JSON.parse(r.out).properties.model).toBeDefined();
+    } finally {
+      ciHome.cleanup();
+    }
+  }, 90_000);
 });
