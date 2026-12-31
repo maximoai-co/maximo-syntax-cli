@@ -1,3 +1,4 @@
+import { escapeNotificationText } from "../../utils/xml.js";
 import { getSdkAgentProgressSummariesEnabled } from "../../bootstrap/state.js";
 import {
   OUTPUT_FILE_TAG,
@@ -313,6 +314,9 @@ export function enqueueAgentNotification({
   // results may reference stale task output. The prompt suggestion text is
   // preserved; only the pre-computed response is discarded.
   abortSpeculation(setAppState);
+  // A6: text from the agent (or its description) can't break the block.
+  description = escapeNotificationText(description);
+  error = error ? escapeNotificationText(error) : error;
   const summary =
     status === "completed" && outcome === "partial_budget"
       ? `Agent "${description}" stopped at ${budgetStop ? describeBudgetStop(budgetStop) : "its budget"} before finishing; the result is partial. Continue it with SendMessage to: '${taskId}'`
@@ -331,7 +335,7 @@ export function enqueueAgentNotification({
     ? `\n<${TOOL_USE_ID_TAG}>${toolUseId}</${TOOL_USE_ID_TAG}>`
     : "";
   const resultSection = finalMessage
-    ? `\n<result>${finalMessage}</result>`
+    ? `\n<result>${escapeNotificationText(finalMessage)}</result>`
     : "";
   const usageSection = usage
     ? `\n<usage><total_tokens>${usage.totalTokens}</total_tokens><tool_uses>${usage.toolUses}</tool_uses><duration_ms>${usage.durationMs}</duration_ms>${

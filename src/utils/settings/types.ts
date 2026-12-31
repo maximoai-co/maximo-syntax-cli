@@ -336,6 +336,14 @@ export const SettingsSchema = lazySchema(() =>
         .describe(
           "Turn on the built-in read-only Explore (code search) and Plan (design) sub-agents (default: false). Plan mode uses them when on."
         ),
+      agentResultFileThreshold: z
+        .number()
+        .int()
+        .nonnegative()
+        .optional()
+        .describe(
+          "Sub-agent reports longer than this many characters are saved to a file and the parent gets an excerpt and the path (default: 20000; 0 turns this off)."
+        ),
       modelProviders: z
         .record(
           z.string(),

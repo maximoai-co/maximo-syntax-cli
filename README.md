@@ -255,6 +255,14 @@ main provider has no model catalog, any model name is accepted. An
 `availableModels` list in settings still applies, with the full
 `provider:model` name.
 
+### Long results
+
+When a sub-agent's report is longer than 20,000 characters, the whole report is
+saved in the session's temp folder and the parent gets its start, its end and
+the file's path. The parent reads the file when it needs the rest. Set
+`"agentResultFileThreshold"` (characters) or
+`MAXIMO_SYNTAX_AGENT_RESULT_FILE_THRESHOLD`; `0` always returns the whole text.
+
 ### Limits
 
 Limits keep a runaway sub-agent from running up cost. The defaults are

@@ -77,6 +77,7 @@ export const ENV_DESCRIPTIONS: Record<string, string> = {
   DISABLE_AUTOUPDATER: 'Turn off update checks and installs.',
   DISABLE_TELEMETRY: 'Turn off usage telemetry.',
   MAXIMO_SYNTAX_AUTO_UPDATE_MODE: 'notify (default), on-start or background.',
+  MAXIMO_SYNTAX_AGENT_RESULT_FILE_THRESHOLD: 'Save sub-agent reports longer than this many characters to a file and hand back an excerpt and the path (default 20000; 0 turns it off). Setting: agentResultFileThreshold.',
   MAXIMO_API_KEY: 'Maximo API key for agents that name the maximo provider (maximo:<model>). Defaults to the saved Maximo sign-in.',
   MAXIMO_BASE_URL: 'Endpoint for the maximo provider in maximo:<model> (default https://api.maximoai.co/v1).',
   MAXIMO_SYNTAX_EXPLORE_PLAN_AGENTS: 'Turn the built-in read-only Explore and Plan sub-agents on (1) or off (0). Setting: explorePlanAgents.',

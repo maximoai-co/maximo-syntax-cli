@@ -8,6 +8,7 @@ import {
   textLength,
 } from './agentOutcome.js'
 import { takeBudgetStop } from './agentLimits.js'
+import { handBackLongText } from './agentResultFile.js'
 import { z } from 'zod/v4'
 import { clearInvokedSkillsForAgent } from '../../bootstrap/state.js'
 import {
@@ -254,6 +255,9 @@ export const agentToolResultSchema = lazySchema(() =>
       .optional(),
     turns: z.number().optional(),
     maxTurns: z.number().optional(),
+    // A6: where a long report was saved, and its full length.
+    resultFile: z.string().optional(),
+    resultChars: z.number().optional(),
     totalUsage: z
       .object({
         input_tokens: z.number(),
@@ -391,10 +395,20 @@ export function finalizeAgentTool(
     })
   }
 
+  // A6: a long report is saved to a file; the parent gets an excerpt and the path.
+  const fullText = content.map((b: { text: string }) => b.text).join('\n')
+  const handedBack = handBackLongText(fullText, agentId)
+  const returnedContent = handedBack.resultFile
+    ? [{ type: 'text' as const, text: handedBack.text }]
+    : content
+
   return {
     agentId,
     agentType,
-    content,
+    content: returnedContent,
+    ...(handedBack.resultFile
+      ? { resultFile: handedBack.resultFile, resultChars: handedBack.resultChars }
+      : {}),
     totalDurationMs: Date.now() - startTime,
     totalTokens,
     totalToolUseCount,
@@ -713,7 +727,9 @@ export async function runAsyncAgentLifecycle({
           'user_kill_async' as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       })
       const worktreeResult = await getWorktreeResult()
-      const partialResult = extractPartialResult(agentMessages)
+      const partial = extractPartialResult(agentMessages)
+      const partialResult =
+        partial !== undefined ? handBackLongText(partial, taskId).text : partial
       enqueueAgentNotification({
         taskId,
         description,
