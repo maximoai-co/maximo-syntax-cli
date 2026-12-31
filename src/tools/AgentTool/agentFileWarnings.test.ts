@@ -1,3 +1,4 @@
+import { join } from 'path'
 import { beforeEach, describe, expect, test } from 'bun:test'
 import {
   agentFilePath,
@@ -50,7 +51,7 @@ describe('A11: agent file warnings', () => {
     checkAgentToolNames([agent], ['Read', 'Bash', 'Agent', 'Write'])
     expect(getAgentFileWarnings()).toEqual([
       {
-        filePath: '/p/.maximo/agents/rev.md',
+        filePath: join('/p/.maximo/agents', 'rev.md'),
         messages: [
           "names unknown tools 'Bashh' (ignored)",
           "names unknown disallowedTools 'Writ' (ignored)",

@@ -8,6 +8,7 @@
  * notice in the terminal, a stderr line in print mode) and listed in full by
  * `maximo agents doctor`.
  */
+import { join } from 'path'
 import { logForDebugging } from '../../utils/debug.js'
 import { permissionRuleValueFromString } from '../../utils/permissions/permissionRuleParser.js'
 
@@ -64,7 +65,8 @@ type CheckableAgent = {
 /** Where an agent's file is, when it came from one. */
 export function agentFilePath(agent: CheckableAgent): string | undefined {
   if (!agent.baseDir || !agent.filename) return undefined
-  return `${agent.baseDir.replace(/[\\/]+$/, '')}/${agent.filename}.md`
+  // path.join, like the loader, so a file's warnings share one key on Windows too.
+  return join(agent.baseDir, `${agent.filename}.md`)
 }
 
 /**

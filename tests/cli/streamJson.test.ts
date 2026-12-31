@@ -3,15 +3,8 @@
 // first (`bun run test:cli` does both).
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import {
-  assertBuilt,
-  makeHome,
-  mockEnv,
-  runPrompt,
-  startMockModel,
-} from "../helpers/cliHarness.mjs";
+import { assertBuilt, makeHome, mockEnv, runPrompt, startMockModel, tempDir, removeDir } from "../helpers/cliHarness.mjs";
 import { requestText, shapeOf } from "../helpers/shape.mjs";
 
 const T = 60_000;
@@ -21,7 +14,7 @@ let work: string;
 beforeAll(() => {
   assertBuilt();
   home = makeHome();
-  work = fs.mkdtempSync(path.join(os.tmpdir(), "msc-work-"));
+  work = tempDir("msc-work-");
   fs.writeFileSync(path.join(work, "alpha.txt"), "needle here\n");
   fs.mkdirSync(path.join(work, "sub"));
   fs.writeFileSync(path.join(work, "sub", "beta.md"), "# beta\nneedle\n");
@@ -30,7 +23,7 @@ beforeAll(() => {
 
 afterAll(() => {
   home?.cleanup();
-  fs.rmSync(work, { recursive: true, force: true });
+  removeDir(work);
 });
 
 /** Mock that makes one tool call, then answers "done" after the tool result. */

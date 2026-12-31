@@ -157,16 +157,34 @@ export function cleanEnv(extra = {}) {
   return { ...env, ...extra };
 }
 
+/**
+ * A new temp folder, by its full path. On Windows, os.tmpdir() can be a
+ * short 8.3 path (C:\\Users\\RUNNER~1\\...), which the CLI treats as a
+ * suspicious path; the real path avoids that.
+ */
+export function tempDir(prefix) {
+  return fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
+}
+
+/** Removes a temp folder. Windows can hold it briefly after a child exits. */
+export function removeDir(dir) {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  } catch {
+    // Best effort: a leftover temp folder doesn't change any result.
+  }
+}
+
 /** A throwaway HOME with a config folder that has finished onboarding. */
 export function makeHome() {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "msc-test-"));
+  const home = tempDir("msc-test-");
   const configDir = path.join(home, ".maximo");
   fs.mkdirSync(configDir, { recursive: true });
   fs.writeFileSync(
     path.join(configDir, ".maximo.json"),
     JSON.stringify({ hasCompletedOnboarding: true, lastOnboardingVersion: "99.0.0", numStartups: 5 })
   );
-  return { home, configDir, cleanup: () => fs.rmSync(home, { recursive: true, force: true }) };
+  return { home, configDir, cleanup: () => removeDir(home) };
 }
 
 /** Env for a headless run against the mock model. */

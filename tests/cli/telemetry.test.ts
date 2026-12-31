@@ -4,18 +4,8 @@
 // request through tests/helpers/netguard.mjs, which also keeps them offline.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import {
-  assertBuilt,
-  makeHome,
-  mockEnv,
-  netguardPath,
-  readNetLog,
-  runPrompt,
-  startMockModel,
-  usingBinary,
-} from "../helpers/cliHarness.mjs";
+import { assertBuilt, makeHome, mockEnv, netguardPath, readNetLog, runPrompt, startMockModel, usingBinary, tempDir, removeDir } from "../helpers/cliHarness.mjs";
 
 const T = 90_000;
 let home: ReturnType<typeof makeHome>;
@@ -26,13 +16,13 @@ beforeAll(async () => {
   assertBuilt();
   home = makeHome();
   mock = await startMockModel(() => ({ text: "telemetry-ok" }));
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), "msc-net-"));
+  tmp = tempDir("msc-net-");
 });
 
 afterAll(async () => {
   await mock?.close();
   home?.cleanup();
-  fs.rmSync(tmp, { recursive: true, force: true });
+  removeDir(tmp);
 });
 
 function defaultTelemetryEnv(extra: Record<string, string> = {}) {
@@ -177,7 +167,8 @@ test("X4: no staff-only branches are left in the source", () => {
       const p = path.join(dir, e.name);
       if (e.isDirectory()) walk(p);
       else if (/\.tsx?$/.test(e.name)) {
-        fs.readFileSync(p, "utf8").split("\n").forEach((line, i) => {
+        // Split on CRLF too: a Windows checkout may have it, and "." stops at "\r".
+        fs.readFileSync(p, "utf8").split(/\r?\n/).forEach((line, i) => {
           const code = line.replace(/\/\/.*$/, "");
           if (!/^\s*\*/.test(line) && check.test(code)) hits.push(`${path.relative(root, p)}:${i + 1}`);
         });
@@ -210,7 +201,7 @@ test("X3: only the four build flags still in use appear in the source", () => {
       const p = path.join(dir, e.name);
       if (e.isDirectory()) walk(p);
       else if (/\.tsx?$/.test(e.name)) {
-        const code = fs.readFileSync(p, "utf8").split("\n").filter((l) => !/^\s*(\*|\/\*|\/\/)/.test(l)).map((l) => l.replace(/\/\/.*$/, "")).join("\n");
+        const code = fs.readFileSync(p, "utf8").split(/\r?\n/).filter((l) => !/^\s*(\*|\/\*|\/\/)/.test(l)).map((l) => l.replace(/\/\/.*$/, "")).join("\n");
         for (const m of code.matchAll(/\bfeature\(\s*['"]([A-Z0-9_]+)['"]\s*\)/g)) {
           if (!on.has(m[1]!)) off.push(`${path.relative(root, p)}: ${m[1]}`);
         }

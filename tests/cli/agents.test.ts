@@ -4,9 +4,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import fs from "node:fs";
 import http from "node:http";
-import os from "node:os";
 import path from "node:path";
-import { assertBuilt, makeHome, mockEnv, runCli, runPrompt, startMockModel } from "../helpers/cliHarness.mjs";
+import { assertBuilt, makeHome, mockEnv, runCli, runPrompt, startMockModel, tempDir, removeDir } from "../helpers/cliHarness.mjs";
 
 const T = 90_000;
 let home: ReturnType<typeof makeHome>;
@@ -36,7 +35,7 @@ const toolText = (body: any) => {
 beforeAll(() => {
   assertBuilt();
   home = makeHome();
-  work = fs.mkdtempSync(path.join(os.tmpdir(), "msc-agents-"));
+  work = tempDir("msc-agents-");
   fs.writeFileSync(path.join(work, "a.txt"), "x\n");
   writeAgent(work, "looper", { maxTurns: 2, tools: "Glob" }, "LOOPER-MARKER. Keep searching.");
   writeAgent(work, "finisher", { tools: "Glob" }, "FINISHER-MARKER. Answer at once.");
@@ -53,7 +52,7 @@ beforeAll(() => {
 });
 afterAll(() => {
   home?.cleanup();
-  fs.rmSync(work, { recursive: true, force: true });
+  removeDir(work);
 });
 
 function callAgent(type: string) {
@@ -735,7 +734,7 @@ describe("A10: agents from other tools' folders", () => {
   };
   beforeAll(() => {
     otherHome = makeHome();
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), "msc-a10-"));
+    dir = tempDir("msc-a10-");
     writeIn(dir, ".maximo", "reviewer", "MAXIMO-REVIEWER");
     writeIn(dir, ".claude", "reviewer", "CLAUDE-REVIEWER");
     writeIn(dir, ".claude", "helper", "CLAUDE-HELPER");
@@ -744,7 +743,7 @@ describe("A10: agents from other tools' folders", () => {
   });
   afterAll(() => {
     otherHome?.cleanup();
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeDir(dir);
   });
 
   test("they are offered; Maximo's own agent keeps its name and the other one gets claude:", async () => {
@@ -804,8 +803,8 @@ describe("A11: warnings for broken agent files", () => {
   let wHome: ReturnType<typeof makeHome>;
   beforeAll(() => {
     wHome = makeHome();
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), "msc-a11-"));
-    clean = fs.mkdtempSync(path.join(os.tmpdir(), "msc-a11-clean-"));
+    dir = tempDir("msc-a11-");
+    clean = tempDir("msc-a11-clean-");
     writeAgent(dir, "rev", { tools: "Read, Bashh", maxTurns: "zero" }, "Review the code.");
     writeAgent(dir, "good", { tools: "Read" }, "All fine here.");
     fs.writeFileSync(path.join(dir, ".maximo", "agents", "nodesc.md"), "---\nname: nodesc\n---\nx\n");
@@ -813,8 +812,8 @@ describe("A11: warnings for broken agent files", () => {
   });
   afterAll(() => {
     wHome?.cleanup();
-    fs.rmSync(dir, { recursive: true, force: true });
-    fs.rmSync(clean, { recursive: true, force: true });
+    removeDir(dir);
+    removeDir(clean);
   });
 
   test("print mode writes one warning line per broken file to stderr and still runs", async () => {
@@ -858,14 +857,14 @@ describe("A12: optional thinking for sub-agents", () => {
   let tHome: ReturnType<typeof makeHome>;
   beforeAll(() => {
     tHome = makeHome();
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), "msc-a12-"));
+    dir = tempDir("msc-a12-");
     writeAgent(dir, "planner", { tools: "Read", thinking: "true", effort: "high" }, "Plan carefully.");
     writeAgent(dir, "budgeted", { tools: "Read", thinking: 12000 }, "Plan carefully.");
     writeAgent(dir, "confused", { tools: "Read", thinking: "maybe" }, "Plan carefully.");
   });
   afterAll(() => {
     tHome?.cleanup();
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeDir(dir);
   });
 
   test("the Agent tool offers a thinking switch", async () => {
@@ -897,14 +896,14 @@ describe("A13: nested sub-agents with a depth limit", () => {
   const agentDesc = (body: any) => JSON.stringify((body.tools ?? []).find((t: any) => (t.function?.name ?? t.name) === "Agent") ?? {});
   beforeAll(() => {
     nHome = makeHome();
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), "msc-a13-"));
+    dir = tempDir("msc-a13-");
     writeAgent(dir, "lead", { tools: "Glob, Agent(helper)" }, "LEAD-MARKER. Delegate.");
     writeAgent(dir, "helper", { tools: "Glob, Agent" }, "HELPER-MARKER. Answer at once.");
     writeAgent(dir, "other", { tools: "Glob" }, "OTHER-MARKER. Answer at once.");
   });
   afterAll(() => {
     nHome?.cleanup();
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeDir(dir);
   });
 
   const respond = (body: any) => {
@@ -955,12 +954,12 @@ describe("A14: orchestrator mode (opt-in)", () => {
   let oHome: ReturnType<typeof makeHome>;
   beforeAll(() => {
     oHome = makeHome();
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), "msc-a14-"));
+    dir = tempDir("msc-a14-");
     fs.writeFileSync(path.join(dir, "a.txt"), "x\n");
   });
   afterAll(() => {
     oHome?.cleanup();
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeDir(dir);
   });
 
   test("off by default: the usual tools and agents", async () => {

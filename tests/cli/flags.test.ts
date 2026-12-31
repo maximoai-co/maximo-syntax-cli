@@ -1,9 +1,8 @@
 // Contract tests for flags, help and settings layering in the built CLI.
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { assertBuilt, cleanEnv, makeHome, mockEnv, runCli, runPrompt, startMockModel } from "../helpers/cliHarness.mjs";
+import { assertBuilt, cleanEnv, makeHome, mockEnv, runCli, runPrompt, startMockModel, tempDir, removeDir } from "../helpers/cliHarness.mjs";
 
 const T = 60_000;
 let home: ReturnType<typeof makeHome>;
@@ -50,7 +49,7 @@ test(
 test(
   "settings layer user < project < local < --settings",
   async () => {
-    const work = fs.mkdtempSync(path.join(os.tmpdir(), "msc-work-"));
+    const work = tempDir("msc-work-");
     try {
       fs.writeFileSync(
         path.join(home.configDir, "settings.json"),
@@ -92,7 +91,7 @@ test(
       }
     } finally {
       fs.rmSync(path.join(home.configDir, "settings.json"), { force: true });
-      fs.rmSync(work, { recursive: true, force: true });
+      removeDir(work);
     }
   },
   T

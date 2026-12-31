@@ -2,11 +2,10 @@
 // installed, and pass through unchanged (the old behaviour) when it isn't.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { execFileSync } from "node:child_process";
-import { assertBuilt, makeHome, mockEnv, runPrompt, startMockModel, usingBinary } from "../helpers/cliHarness.mjs";
+import { assertBuilt, makeHome, mockEnv, runPrompt, startMockModel, usingBinary, tempDir, removeDir } from "../helpers/cliHarness.mjs";
 
 const T = 60_000;
 let home: ReturnType<typeof makeHome>;
@@ -16,7 +15,7 @@ let bigPng: string;
 beforeAll(async () => {
   assertBuilt();
   home = makeHome();
-  work = fs.mkdtempSync(path.join(os.tmpdir(), "msc-img-"));
+  work = tempDir("msc-img-");
   bigPng = path.join(work, "big.png");
   await sharp({ create: { width: 4000, height: 3000, channels: 3, background: { r: 200, g: 30, b: 90 } } })
     .png()
@@ -25,7 +24,7 @@ beforeAll(async () => {
 
 afterAll(() => {
   home?.cleanup();
-  fs.rmSync(work, { recursive: true, force: true });
+  removeDir(work);
 });
 
 /** Every base64 image the CLI sent to the model, as Buffers. */

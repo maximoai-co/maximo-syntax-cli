@@ -2,9 +2,8 @@
 // safely, and a dry run drives the built CLI end to end (free, no judge).
 import { describe, expect, test } from "bun:test";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { assertBuilt } from "../helpers/cliHarness.mjs";
+import { assertBuilt, tempDir, removeDir } from "../helpers/cliHarness.mjs";
 // @ts-ignore plain JS module
 import { TASKS, AGENTS, checkTask, setupTask } from "../../bench/agents/tasks.mjs";
 // @ts-ignore plain JS module
@@ -26,7 +25,7 @@ describe("A8: multi-agent eval tasks", () => {
 
   test("tasks write their files and agents, and checks look at both the answer and the files", () => {
     const task = (TASKS as any[]).find((t) => t.id === "plan-then-rename");
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "msc-a8-"));
+    const dir = tempDir("msc-a8-");
     try {
       setupTask(task, dir);
       expect(fs.existsSync(path.join(dir, ".maximo", "agents", "worker.md"))).toBe(true);
@@ -35,7 +34,7 @@ describe("A8: multi-agent eval tasks", () => {
       expect(checkTask(task, dir, "changed a.js and b.js")).toBe(true);
       expect(checkTask(task, dir, "done")).toContain("missing");
     } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
+      removeDir(dir);
     }
   });
 });
@@ -64,7 +63,7 @@ describe("A8: judge", () => {
 describe("A8: dry run", () => {
   test("drives the built CLI through two tasks and writes results", async () => {
     assertBuilt();
-    const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "msc-a8-out-")), "agents-dry.json");
+    const out = path.join(tempDir("msc-a8-out-"), "agents-dry.json");
     const log = console.log;
     console.log = () => {};
     let rows: any[];

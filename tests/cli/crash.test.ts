@@ -2,9 +2,8 @@
 // transcript; the stack trace can be mapped back to src/ with the build's map.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { assertBuilt, makeHome, mockEnv, preloadArgs, runPrompt, startMockModel, usingBinary } from "../helpers/cliHarness.mjs";
+import { assertBuilt, makeHome, mockEnv, preloadArgs, runPrompt, startMockModel, usingBinary, tempDir } from "../helpers/cliHarness.mjs";
 // @ts-ignore plain JS
 import { loadMap, symbolicate } from "../../scripts/symbolicate.mjs";
 
@@ -14,7 +13,7 @@ let boom: string;
 beforeAll(() => {
   assertBuilt();
   home = makeHome();
-  boom = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "msc-boom-")), "boom.mjs");
+  boom = path.join(tempDir("msc-boom-"), "boom.mjs");
   // Throws from a timer once the CLI is mid-request (the mock stalls).
   fs.writeFileSync(boom, `setTimeout(() => { throw new TypeError("boom from test"); }, Number(process.env.BOOM_AFTER_MS || 1500));\n`);
 });
