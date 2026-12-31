@@ -92,6 +92,10 @@ describe("stream-json events", () => {
   );
 });
 
+// Glob and Grep give paths with the platform separator (sub\\beta.md on Windows).
+const BETA = path.join("sub", "beta.md");
+const GAMMA = path.join("sub", "gamma.ts");
+
 describe("core tools", () => {
   test(
     "Bash returns stdout and reports a failing exit code as an error",
@@ -113,9 +117,9 @@ describe("core tools", () => {
     "Glob lists matching files relative to the working directory",
     async () => {
       const r = await runWithTool("Glob", { pattern: "**/*.md" });
-      expect(r.toolResult.content).toBe("sub/beta.md");
+      expect(r.toolResult.content).toBe(BETA);
       const all = await runWithTool("Glob", { pattern: "**/*.{md,ts,txt}" });
-      expect(String(all.toolResult.content).split("\n").sort()).toEqual(["alpha.txt", "sub/beta.md", "sub/gamma.ts"]);
+      expect(String(all.toolResult.content).split("\n").sort()).toEqual(["alpha.txt", BETA, GAMMA]);
     },
     T
   );
@@ -126,7 +130,7 @@ describe("core tools", () => {
       const files = await runWithTool("Grep", { pattern: "needle", output_mode: "files_with_matches" });
       const lines = String(files.toolResult.content).split("\n");
       expect(lines[0]).toBe("Found 2 files");
-      expect(lines.slice(1).sort()).toEqual(["alpha.txt", "sub/beta.md"]);
+      expect(lines.slice(1).sort()).toEqual(["alpha.txt", BETA]);
       const content = await runWithTool("Grep", { pattern: "needle", output_mode: "content", "-n": true, glob: "*.txt" });
       expect(String(content.toolResult.content)).toContain("alpha.txt:1:needle here");
       const none = await runWithTool("Grep", { pattern: "no-such-text-anywhere", output_mode: "files_with_matches" });
@@ -145,12 +149,12 @@ describe("search without a ripgrep binary", () => {
     async () => {
       const glob = await runWithTool("Glob", { pattern: "**/*.md" }, [], js);
       const [first, ...rest] = String(glob.toolResult.content).split("\n\n");
-      expect(first).toBe("sub/beta.md");
+      expect(first).toBe(BETA);
       expect(rest.join("\n")).toContain(NOTE);
       const grep = await runWithTool("Grep", { pattern: "needle", output_mode: "files_with_matches" }, [], js);
       const lines = String(grep.toolResult.content).split("\n\n")[0]!.split("\n");
       expect(lines[0]).toBe("Found 2 files");
-      expect(lines.slice(1).sort()).toEqual(["alpha.txt", "sub/beta.md"]);
+      expect(lines.slice(1).sort()).toEqual(["alpha.txt", BETA]);
     },
     T
   );
