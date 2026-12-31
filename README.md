@@ -199,6 +199,19 @@ alt-screen layout), UI density, prompt border style, reduced motion, contextual
 shortcut hints, and response-completion notifications. Notifications can be
 limited to times when the terminal is unfocused.
 
+## Sub-agents
+
+### Results
+
+Every sub-agent result says how the run ended: `completed`, `partial_max_turns`
+(it stopped at its turn limit; the text is its work so far and it can be
+continued), `error` (it failed after producing some output) or `cancelled`.
+Results also carry the number of turns, the total tokens used over the whole
+run and an estimated cost. The main agent sees a short status line when a run
+didn't finish normally; apps reading `--output-format stream-json` get the
+fields `outcome`, `turns`, `maxTurns`, `totalUsage` and `costUSD` on the
+tool result.
+
 ## Skills and cross-CLI compatibility
 
 Maximo Syntax reads the shared `SKILL.md` format and normalizes skills from

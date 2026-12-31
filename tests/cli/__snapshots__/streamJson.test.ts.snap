@@ -146,11 +146,21 @@ exports[`sub-agent result an Agent call returns the sub-agent's answer with id a
       "type": "string",
     },
   ],
+  "costUSD": "number",
+  "outcome": "string",
   "prompt": "string",
   "status": "string",
   "totalDurationMs": "number",
   "totalTokens": "number",
   "totalToolUseCount": "number",
+  "totalUsage": {
+    "cache_creation_input_tokens": "number",
+    "cache_read_input_tokens": "number",
+    "input_tokens": "number",
+    "output_tokens": "number",
+    "total_tokens": "number",
+  },
+  "turns": "number",
   "usage": {
     "cache_creation": {
       "ephemeral_1h_input_tokens": "number",

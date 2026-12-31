@@ -57,6 +57,7 @@ import { BackgroundHint } from '../BashTool/UI.js';
 import { FILE_READ_TOOL_NAME } from '../FileReadTool/prompt.js';
 import { spawnTeammate } from '../shared/spawnMultiAgent.js';
 import { setAgentColor } from './agentColorManager.js';
+import { outcomeNote } from './agentOutcome.js';
 import { agentToolResultSchema, classifyHandoffIfNeeded, emitTaskProgress, extractPartialResult, finalizeAgentTool, getLastToolUseName, runAsyncAgentLifecycle } from './agentToolUtils.js';
 import { GENERAL_PURPOSE_AGENT } from './built-in/generalPurposeAgent.js';
 import { AGENT_TOOL_NAME, LEGACY_AGENT_TOOL_NAME, ONE_SHOT_BUILTIN_AGENT_TYPES } from './constants.js';
@@ -1012,10 +1013,14 @@ export const AgentTool = buildTool({
                       setAppState: rootSetAppState,
                       finalMessage,
                       usage: {
-                        totalTokens: getTokenCountFromTracker(tracker),
+                        totalTokens: agentResult.totalTokens,
                         toolUses: agentResult.totalToolUseCount,
-                        durationMs: agentResult.totalDurationMs
+                        durationMs: agentResult.totalDurationMs,
+                        turns: agentResult.turns,
+                        costUSD: agentResult.costUSD
                       },
+                      outcome: agentResult.outcome,
+                      maxTurns: agentResult.maxTurns,
                       toolUseId: toolUseContext.toolUseId,
                       ...worktreeResult
                     });
@@ -1262,7 +1267,7 @@ export const AgentTool = buildTool({
           // This allows the parent agent to see partial progress even after an error
           logForDebugging(`Sync agent recovering from error with ${agentMessages.length} messages`);
         }
-        const agentResult = finalizeAgentTool(agentMessages, syncAgentId, metadata);
+        const agentResult = finalizeAgentTool(agentMessages, syncAgentId, metadata, syncAgentError ? 'error' : undefined);
         if (feature('TRANSCRIPT_CLASSIFIER')) {
           const currentAppState = toolUseContext.getAppState();
           const handoffWarning = await classifyHandoffIfNeeded({
@@ -1383,22 +1388,28 @@ The agent is now running and will receive instructions via mailbox.`
       // 34M Explore runs/week ≈ 1-2 Gtok/week). Telemetry doesn't parse this
       // block (it uses logEvent in finalizeAgentTool), so dropping is safe.
       // agentType is optional for resume compat — missing means show trailer.
+      // A1: say when the run didn't finish normally, even for one-shot agents.
+      const note = outcomeNote(data.outcome, data.maxTurns, data.agentId);
       if (data.agentType && ONE_SHOT_BUILTIN_AGENT_TYPES.has(data.agentType) && !worktreeInfoText) {
         return {
           tool_use_id: toolUseID,
           type: 'tool_result',
-          content: contentOrMarker
+          content: note ? [...contentOrMarker, {
+            type: 'text' as const,
+            text: note
+          }] : contentOrMarker
         };
       }
+      const usageExtra = `${data.turns !== undefined ? `\nturns: ${data.turns}` : ''}${data.costUSD !== undefined && data.costUSD > 0 ? `\ncost_usd: ${data.costUSD}` : ''}`;
       return {
         tool_use_id: toolUseID,
         type: 'tool_result',
         content: [...contentOrMarker, {
           type: 'text',
-          text: `agentId: ${data.agentId} (use SendMessage with to: '${data.agentId}' to continue this agent)${worktreeInfoText}
+          text: `${note ? `${note}\n` : ''}agentId: ${data.agentId} (use SendMessage with to: '${data.agentId}' to continue this agent)${worktreeInfoText}
 <usage>total_tokens: ${data.totalTokens}
 tool_uses: ${data.totalToolUseCount}
-duration_ms: ${data.totalDurationMs}</usage>`
+duration_ms: ${data.totalDurationMs}${usageExtra}</usage>`
         }]
       };
     }

@@ -1,4 +1,12 @@
 import { feature } from 'bun:bundle'
+import {
+  type AgentOutcome,
+  countAgentTurns,
+  estimateAgentCostUSD,
+  sumAgentUsage,
+  takeMaxTurnsReached,
+  textLength,
+} from './agentOutcome.js'
 import { z } from 'zod/v4'
 import { clearInvokedSkillsForAgent } from '../../bootstrap/state.js'
 import {
@@ -235,6 +243,22 @@ export const agentToolResultSchema = lazySchema(() =>
     totalToolUseCount: z.number(),
     totalDurationMs: z.number(),
     totalTokens: z.number(),
+    // A1 (optional so older persisted results still parse).
+    outcome: z
+      .enum(['completed', 'partial_max_turns', 'error', 'cancelled'])
+      .optional(),
+    turns: z.number().optional(),
+    maxTurns: z.number().optional(),
+    totalUsage: z
+      .object({
+        input_tokens: z.number(),
+        output_tokens: z.number(),
+        cache_read_input_tokens: z.number(),
+        cache_creation_input_tokens: z.number(),
+        total_tokens: z.number(),
+      })
+      .optional(),
+    costUSD: z.number().optional(),
     usage: z.object({
       input_tokens: z.number(),
       output_tokens: z.number(),
@@ -284,6 +308,8 @@ export function finalizeAgentTool(
     agentType: string
     isAsync: boolean
   },
+  /** How the run ended when the caller knows better (an error after output). */
+  endedWith?: AgentOutcome,
 ): AgentToolResult {
   const {
     prompt,
@@ -318,6 +344,12 @@ export function finalizeAgentTool(
 
   const totalTokens = getTokenCountFromUsage(lastAssistantMessage.message.usage)
   const totalToolUseCount = countToolUses(agentMessages)
+  const maxTurnsHit = takeMaxTurnsReached(agentId)
+  const outcome: AgentOutcome =
+    endedWith ?? (maxTurnsHit !== undefined ? 'partial_max_turns' : 'completed')
+  const turns = countAgentTurns(agentMessages)
+  const totalUsage = sumAgentUsage(agentMessages)
+  const costUSD = estimateAgentCostUSD(agentMessages, resolvedAgentModel)
 
   logEvent('tengu_agent_tool_completed', {
     agent_type:
@@ -325,7 +357,10 @@ export function finalizeAgentTool(
     model:
       resolvedAgentModel as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     prompt_char_count: prompt.length,
-    response_char_count: content.length,
+    response_char_count: textLength(content),
+    outcome:
+      outcome as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+    turns,
     assistant_message_count: agentMessages.length,
     total_tool_uses: totalToolUseCount,
     duration_ms: Date.now() - startTime,
@@ -352,6 +387,11 @@ export function finalizeAgentTool(
     totalDurationMs: Date.now() - startTime,
     totalTokens,
     totalToolUseCount,
+    outcome,
+    turns,
+    ...(maxTurnsHit !== undefined ? { maxTurns: maxTurnsHit } : {}),
+    totalUsage,
+    costUSD,
     usage: lastAssistantMessage.message.usage,
   }
 }
@@ -628,10 +668,15 @@ export async function runAsyncAgentLifecycle({
       setAppState: rootSetAppState,
       finalMessage,
       usage: {
-        totalTokens: getTokenCountFromTracker(tracker),
+        // Same measure as a foreground agent's result (A1).
+        totalTokens: agentResult.totalTokens,
         toolUses: agentResult.totalToolUseCount,
         durationMs: agentResult.totalDurationMs,
+        turns: agentResult.turns,
+        costUSD: agentResult.costUSD,
       },
+      outcome: agentResult.outcome,
+      maxTurns: agentResult.maxTurns,
       toolUseId: toolUseContext.toolUseId,
       ...worktreeResult,
     })

@@ -264,10 +264,15 @@ export function enqueueAgentNotification({
   toolUseId,
   worktreePath,
   worktreeBranch,
+  outcome,
+  maxTurns,
 }: {
   taskId: string;
   description: string;
   status: "completed" | "failed" | "killed";
+  /** A1: how a completed run ended (partial_max_turns when it hit its limit). */
+  outcome?: "completed" | "partial_max_turns" | "error" | "cancelled";
+  maxTurns?: number;
   error?: string;
   setAppState: SetAppState;
   finalMessage?: string;
@@ -275,6 +280,8 @@ export function enqueueAgentNotification({
     totalTokens: number;
     toolUses: number;
     durationMs: number;
+    turns?: number;
+    costUSD?: number;
   };
   toolUseId?: string;
   worktreePath?: string;
@@ -303,11 +310,16 @@ export function enqueueAgentNotification({
   // preserved; only the pre-computed response is discarded.
   abortSpeculation(setAppState);
   const summary =
-    status === "completed"
+    status === "completed" && outcome === "partial_max_turns"
+      ? `Agent "${description}" stopped at its ${maxTurns ?? ""} turn limit before finishing; the result is partial. Continue it with SendMessage to: '${taskId}'`.replace("its  turn", "its turn")
+      : status === "completed"
       ? `Agent "${description}" completed`
       : status === "failed"
       ? `Agent "${description}" failed: ${error || "Unknown error"}`
       : `Agent "${description}" was stopped`;
+  // A1: every notification says how the run ended.
+  const effectiveOutcome =
+    outcome ?? (status === "killed" ? "cancelled" : status === "failed" ? "error" : "completed");
   const outputPath = getTaskOutputPath(taskId);
   const toolUseIdLine = toolUseId
     ? `\n<${TOOL_USE_ID_TAG}>${toolUseId}</${TOOL_USE_ID_TAG}>`
@@ -316,7 +328,9 @@ export function enqueueAgentNotification({
     ? `\n<result>${finalMessage}</result>`
     : "";
   const usageSection = usage
-    ? `\n<usage><total_tokens>${usage.totalTokens}</total_tokens><tool_uses>${usage.toolUses}</tool_uses><duration_ms>${usage.durationMs}</duration_ms></usage>`
+    ? `\n<usage><total_tokens>${usage.totalTokens}</total_tokens><tool_uses>${usage.toolUses}</tool_uses><duration_ms>${usage.durationMs}</duration_ms>${
+        usage.turns !== undefined ? `<turns>${usage.turns}</turns>` : ""
+      }${usage.costUSD ? `<cost_usd>${usage.costUSD}</cost_usd>` : ""}</usage>`
     : "";
   const worktreeSection = worktreePath
     ? `\n<${WORKTREE_TAG}><${WORKTREE_PATH_TAG}>${worktreePath}</${WORKTREE_PATH_TAG}>${
@@ -328,7 +342,9 @@ export function enqueueAgentNotification({
   const message = `<${TASK_NOTIFICATION_TAG}>
 <${TASK_ID_TAG}>${taskId}</${TASK_ID_TAG}>${toolUseIdLine}
 <${OUTPUT_FILE_TAG}>${outputPath}</${OUTPUT_FILE_TAG}>
-<${STATUS_TAG}>${status}</${STATUS_TAG}>
+<${STATUS_TAG}>${status}</${STATUS_TAG}>${
+    effectiveOutcome !== "completed" ? `\n<outcome>${effectiveOutcome}</outcome>` : ""
+  }
 <${SUMMARY_TAG}>${summary}</${SUMMARY_TAG}>${resultSection}${usageSection}${worktreeSection}
 </${TASK_NOTIFICATION_TAG}>`;
   enqueuePendingNotification({

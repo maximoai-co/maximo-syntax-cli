@@ -1,4 +1,5 @@
 import { feature } from "bun:bundle";
+import { markMaxTurnsReached } from "./agentOutcome.js";
 import type { UUID } from "crypto";
 import { randomUUID } from "crypto";
 import uniqBy from "lodash-es/uniqBy.js";
@@ -787,6 +788,7 @@ export async function* runAgent({
       if (message.type === "attachment") {
         // Handle max turns reached signal from query.ts
         if (message.attachment.type === "max_turns_reached") {
+          markMaxTurnsReached(agentId, message.attachment.maxTurns);
           logForDebugging(
             `[Agent
 : $
