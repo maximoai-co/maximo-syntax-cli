@@ -99,11 +99,11 @@ function Web({ onDone }: { onDone: LocalJSXCommandOnDone }) {
     name: "checking",
   });
   useEffect(() => {
-    logEvent("tengu_remote_setup_started", {});
+    logEvent("maximo_remote_setup_started", {});
     void checkLoginState().then(async (result) => {
       switch (result.status) {
         case "not_signed_in":
-          logEvent("tengu_remote_setup_result", {
+          logEvent("maximo_remote_setup_result", {
             result: "not_signed_in" as SafeString,
           });
           onDone("Not signed in to Maximo. Run /login first.");
@@ -112,7 +112,7 @@ function Web({ onDone }: { onDone: LocalJSXCommandOnDone }) {
         case "gh_not_authenticated": {
           const url = `${getCodeWebUrl()}/onboarding?step=alt-auth`;
           await openBrowser(url);
-          logEvent("tengu_remote_setup_result", {
+          logEvent("maximo_remote_setup_result", {
             result: result.status as SafeString,
           });
           onDone(
@@ -133,7 +133,7 @@ function Web({ onDone }: { onDone: LocalJSXCommandOnDone }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const handleCancel = () => {
-    logEvent("tengu_remote_setup_result", {
+    logEvent("maximo_remote_setup_result", {
       result: "cancelled" as SafeString,
     });
     onDone();
@@ -144,7 +144,7 @@ function Web({ onDone }: { onDone: LocalJSXCommandOnDone }) {
     });
     const result = await importGithubToken(token);
     if (!result.ok) {
-      logEvent("tengu_remote_setup_result", {
+      logEvent("maximo_remote_setup_result", {
         result: "import_failed" as SafeString,
         error_kind: result.error.kind as SafeString,
       });
@@ -158,7 +158,7 @@ function Web({ onDone }: { onDone: LocalJSXCommandOnDone }) {
     await createDefaultEnvironment();
     const url = getCodeWebUrl();
     await openBrowser(url);
-    logEvent("tengu_remote_setup_result", {
+    logEvent("maximo_remote_setup_result", {
       result: "success" as SafeString,
     });
     onDone(`Connected as ${result.result.github_username}. Opened ${url}`);

@@ -59,7 +59,7 @@ export async function call(
       settings.grove_enabled !== null &&
       settings.grove_enabled !== updatedSettings.grove_enabled
     ) {
-      logEvent("tengu_grove_policy_toggled", {
+      logEvent("maximo_grove_policy_toggled", {
         state:
           updatedSettings.grove_enabled as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         location:

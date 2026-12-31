@@ -27,7 +27,7 @@ async function _temp2() {
     return null;
   }
   saveGlobalConfig(_temp);
-  logEvent("tengu_switch_to_subscription_notice_shown", {});
+  logEvent("maximo_switch_to_subscription_notice_shown", {});
   return {
     key: "switch-to-subscription",
     jsx: (

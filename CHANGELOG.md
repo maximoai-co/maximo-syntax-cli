@@ -29,7 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
-- **No calls to Anthropic servers** for telemetry, feature flags or sign-in. Flags have local defaults, with an optional flag server of your own.
+- **No calls to Anthropic servers** for telemetry, feature flags or sign-in. Flags have local defaults.
 - **Faster startup:** compile cache, parallel start-up work, and typing before the UI is ready is kept.
 - **Updates are announced, not installed in the background,** by default. Critical security releases still install. `/update` follows your release channel.
 - **ripgrep ships with the CLI** and the search fallback works without it.
@@ -39,6 +39,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - **The last calls to Anthropic's servers.** `/bug` now drafts a GitHub issue on the Maximo Syntax repo in your browser instead of uploading the session to Anthropic, and it no longer sends the transcript anywhere. WebFetch no longer sends each hostname to Anthropic for a blocklist check (`skipWebFetchPreflight` is no longer needed). Survey transcript sharing, the MCP registry lookup, the hosted Chrome bridge, the remote-session proxy and the org metrics check are gone. "What's new" reads Maximo Syntax's own changelog instead of Claude Code's.
 - The `--file` flag, which downloaded files only inside Anthropic's hosted sessions.
+- **The GrowthBook flag client and the optional flag server.** Feature flags now come only from the values built into the CLI, and `MAXIMO_SYNTAX_FLAG_OVERRIDES` can still change one for a run. `MAXIMO_SYNTAX_FLAGS_URL`, `MAXIMO_SYNTAX_GB_BASE_URL` and `MAXIMO_SYNTAX_FLAGS_CLIENT_KEY` no longer do anything. Internal event and flag names now start with `maximo_` instead of `tengu_`; overrides written with the old prefix still work.
 - Repo cleanup: the 544 source files no longer carry embedded source maps left over from the upstream code (about 12 MB), and the unused Python router files and `bin/import-specifier.mjs` are gone. The built CLI is unchanged.
 
 ### Fixed

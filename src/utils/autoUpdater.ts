@@ -7,7 +7,7 @@ import { join } from "path";
 import {
   getDynamicConfig_BLOCKS_ON_INIT,
   getDynamicConfig_CACHED_MAY_BE_STALE,
-} from "src/services/analytics/growthbook.js";
+} from "src/services/analytics/featureFlags.js";
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
@@ -84,7 +84,7 @@ export type AutoUpdaterResult = {
 /**
  * Server-driven rollout config for staged auto-updates (Step 5).
  * Backend publishes this under the same GrowthBook config family as
- * tengu_version_config / tengu_max_version_config.
+ * maximo_version_config / maximo_max_version_config.
  *
  *  - rolloutPercent (0-100): fraction of users eligible for a given release.
  *    Cohort is sticky per (userID, targetVersion).
@@ -104,7 +104,7 @@ async function getRolloutConfig(): Promise<UpdateRolloutConfig> {
   let fromFlags: UpdateRolloutConfig = {};
   try {
     fromFlags = getDynamicConfig_CACHED_MAY_BE_STALE<UpdateRolloutConfig>(
-      "tengu_update_rollout_config",
+      "maximo_update_rollout_config",
       {},
     );
   } catch (error) {
@@ -247,7 +247,7 @@ export async function assertMinVersion(): Promise<void> {
   try {
     const versionConfig = await getDynamicConfig_BLOCKS_ON_INIT<{
       minVersion: string;
-    }>("tengu_version_config", { minVersion: "0.0.0" });
+    }>("maximo_version_config", { minVersion: "0.0.0" });
 
     if (
       versionConfig.minVersion &&
@@ -304,7 +304,7 @@ export async function getMaxVersionMessage(): Promise<string | undefined> {
 async function getMaxVersionConfig(): Promise<MaxVersionConfig> {
   try {
     return await getDynamicConfig_BLOCKS_ON_INIT<MaxVersionConfig>(
-      "tengu_max_version_config",
+      "maximo_max_version_config",
       {}
     );
   } catch (error) {
@@ -614,7 +614,7 @@ export async function installGlobalPackage(
       new AutoUpdaterError("Another process is currently installing an update")
     );
     // Log the lock contention
-    logEvent("tengu_auto_updater_lock_contention", {
+    logEvent("maximo_auto_updater_lock_contention", {
       pid: process.pid,
       currentVersion:
         MACRO.VERSION as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -627,7 +627,7 @@ export async function installGlobalPackage(
     // Check if we're using npm from Windows path in WSL
     if (!env.isRunningWithBun() && env.isNpmFromWindowsPath()) {
       logError(new Error("Windows NPM detected in WSL environment"));
-      logEvent("tengu_auto_updater_windows_npm_in_wsl", {
+      logEvent("maximo_auto_updater_windows_npm_in_wsl", {
         currentVersion:
           MACRO.VERSION as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       });
@@ -953,7 +953,7 @@ export async function checkAndInstallUpdate(
 
     if (installStatus === "success") {
       clearPendingUpdate();
-      logEvent("tengu_auto_updater_success", {
+      logEvent("maximo_auto_updater_success", {
         fromVersion:
           currentVersion as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         toVersion:
@@ -964,7 +964,7 @@ export async function checkAndInstallUpdate(
           installationType as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       });
     } else {
-      logEvent("tengu_auto_updater_fail", {
+      logEvent("maximo_auto_updater_fail", {
         fromVersion:
           currentVersion as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         attemptedVersion:

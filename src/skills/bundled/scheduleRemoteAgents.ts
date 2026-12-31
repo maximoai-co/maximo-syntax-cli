@@ -1,4 +1,4 @@
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/growthbook.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/featureFlags.js";
 import type { MCPServerConnection } from "../../services/mcp/types.js";
 import { isPolicyAllowed } from "../../services/policyLimits/index.js";
 import type { ToolUseContext } from "../../Tool.js";
@@ -333,7 +333,7 @@ Minimum interval is 1 hour. \`*/30 * * * *\` will be rejected.
 ${
   needsGitHubAccessReminder
     ? `- If the user's request seems to require GitHub repo access (e.g. cloning a repo, opening PRs, reading code), remind them that ${
-        getFeatureValue_CACHED_MAY_BE_STALE("tengu_cobalt_lantern", false)
+        getFeatureValue_CACHED_MAY_BE_STALE("maximo_cobalt_lantern", false)
           ? "they should run /web-setup to connect their GitHub account (or install the Maximo GitHub App on the repo as an alternative) — otherwise the remote agent won't be able to access it"
           : "they need the Maximo GitHub App installed on the repo — otherwise the remote agent won't be able to access it"
       }.`
@@ -355,7 +355,7 @@ export function registerScheduleRemoteAgentsSkill(): void {
       "When the user wants to schedule a recurring remote agent, set up automated tasks, create a cron job for Maximo Syntax, or manage their scheduled agents/triggers.",
     userInvocable: true,
     isEnabled: () =>
-      getFeatureValue_CACHED_MAY_BE_STALE("tengu_surreal_dali", false) &&
+      getFeatureValue_CACHED_MAY_BE_STALE("maximo_surreal_dali", false) &&
       isPolicyAllowed("allow_remote_sessions"),
     allowedTools: [REMOTE_TRIGGER_TOOL_NAME, ASK_USER_QUESTION_TOOL_NAME],
     async getPromptForCommand(args: string, context: ToolUseContext) {
@@ -423,7 +423,7 @@ export function registerScheduleRemoteAgentsSkill(): void {
         if (!hasAccess) {
           needsGitHubAccessReminder = true;
           const webSetupEnabled = getFeatureValue_CACHED_MAY_BE_STALE(
-            "tengu_cobalt_lantern",
+            "maximo_cobalt_lantern",
             false
           );
           const msg = webSetupEnabled

@@ -57,7 +57,7 @@ export function Passes({ onDone }: Props): React.ReactNode {
     if (key.return && referralLink) {
       void setClipboard(referralLink).then((raw) => {
         if (raw) process.stdout.write(raw);
-        logEvent("tengu_guest_passes_link_copied", {});
+        logEvent("maximo_guest_passes_link_copied", {});
         onDone(`Referral link copied to clipboard!`);
       });
     }

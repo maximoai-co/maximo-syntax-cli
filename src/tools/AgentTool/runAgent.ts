@@ -37,7 +37,7 @@ import type { QuerySource } from "../../constants/querySource.js";
 import { getSystemContext, getUserContext } from "../../context.js";
 import type { CanUseToolFn } from "../../hooks/useCanUseTool.js";
 import { query } from "../../query.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/growthbook.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/featureFlags.js";
 import { getDumpPromptsPath } from "../../services/api/dumpPrompts.js";
 import { cleanupAgentTracking } from "../../services/api/promptCacheBreakDetection.js";
 import {
@@ -436,11 +436,11 @@ export async function* runAgent({
   // MAXIMO.md — the main agent has full context and interprets their output.
   // Dropping claudeMd here saves ~5-15 Gtok/week across 34M+ Explore spawns.
   // Explicit override.userContext from callers is preserved untouched.
-  // Kill-switch defaults true; flip tengu_slim_subagent_maximomd=false to revert.
+  // Kill-switch defaults true; flip maximo_slim_subagent_maximomd=false to revert.
   const shouldOmitMaximoMd =
     agentDefinition.omitMaximoMd &&
     !override?.userContext &&
-    getFeatureValue_CACHED_MAY_BE_STALE("tengu_slim_subagent_maximomd", true);
+    getFeatureValue_CACHED_MAY_BE_STALE("maximo_slim_subagent_maximomd", true);
   const { claudeMd: _omittedMaximoMd, ...userContextNoMaximoMd } =
     baseUserContext;
   const resolvedUserContext = shouldOmitMaximoMd

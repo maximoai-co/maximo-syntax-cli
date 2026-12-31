@@ -262,7 +262,7 @@ export function GroveDialog(t0) {
           return;
         }
         markGroveNoticeViewed();
-        logEvent("tengu_grove_policy_viewed", {
+        logEvent("maximo_grove_policy_viewed", {
           location:
             location as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           dismissable:
@@ -294,7 +294,7 @@ export function GroveDialog(t0) {
       bb21: switch (value) {
         case "accept_opt_in": {
           await updateGroveSettings(true);
-          logEvent("tengu_grove_policy_submitted", {
+          logEvent("maximo_grove_policy_submitted", {
             state: true,
             dismissable:
               groveConfig?.notice_is_grace_period as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -303,7 +303,7 @@ export function GroveDialog(t0) {
         }
         case "accept_opt_out": {
           await updateGroveSettings(false);
-          logEvent("tengu_grove_policy_submitted", {
+          logEvent("maximo_grove_policy_submitted", {
             state: false,
             dismissable:
               groveConfig?.notice_is_grace_period as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -311,13 +311,13 @@ export function GroveDialog(t0) {
           break bb21;
         }
         case "defer": {
-          logEvent("tengu_grove_policy_dismissed", {
+          logEvent("maximo_grove_policy_dismissed", {
             state: true,
           });
           break bb21;
         }
         case "escape": {
-          logEvent("tengu_grove_policy_escaped", {});
+          logEvent("maximo_grove_policy_escaped", {});
         }
       }
       onDone(value);
@@ -642,5 +642,5 @@ export function PrivacySettingsDialog(t0) {
   return t8;
 }
 function _temp2() {
-  logEvent("tengu_grove_privacy_settings_viewed", {});
+  logEvent("maximo_grove_privacy_settings_viewed", {});
 }

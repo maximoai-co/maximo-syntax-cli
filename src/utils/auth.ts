@@ -556,7 +556,7 @@ async function _executeApiKeyHelper(
         `Security: apiKeyHelper executed before workspace trust is confirmed. If you see this message, post in ${MACRO.FEEDBACK_CHANNEL}.`
       );
       logAntError("apiKeyHelper invoked before trust check", error);
-      logEvent("tengu_apiKeyHelper_missing_trust11", {});
+      logEvent("maximo_apiKeyHelper_missing_trust11", {});
       return null;
     }
   }
@@ -631,7 +631,7 @@ async function runAwsAuthRefresh(): Promise<boolean> {
         `Security: awsAuthRefresh executed before workspace trust is confirmed. If you see this message, post in ${MACRO.FEEDBACK_CHANNEL}.`
       );
       logAntError("awsAuthRefresh invoked before trust check", error);
-      logEvent("tengu_awsAuthRefresh_missing_trust", {});
+      logEvent("maximo_awsAuthRefresh_missing_trust", {});
       return false;
     }
   }
@@ -730,7 +730,7 @@ async function getAwsCredsFromCredentialExport(): Promise<{
         `Security: awsCredentialExport executed before workspace trust is confirmed. If you see this message, post in ${MACRO.FEEDBACK_CHANNEL}.`
       );
       logAntError("awsCredentialExport invoked before trust check", error);
-      logEvent("tengu_awsCredentialExport_missing_trust", {});
+      logEvent("maximo_awsCredentialExport_missing_trust", {});
       return null;
     }
   }
@@ -897,7 +897,7 @@ async function runGcpAuthRefresh(): Promise<boolean> {
         `Security: gcpAuthRefresh executed before workspace trust is confirmed. If you see this message, post in ${MACRO.FEEDBACK_CHANNEL}.`
       );
       logAntError("gcpAuthRefresh invoked before trust check", error);
-      logEvent("tengu_gcpAuthRefresh_missing_trust", {});
+      logEvent("maximo_gcpAuthRefresh_missing_trust", {});
       return false;
     }
   }
@@ -1128,19 +1128,19 @@ export async function saveApiKey(apiKey: string): Promise<void> {
         reject: false,
       });
 
-      logEvent("tengu_api_key_saved_to_keychain", {});
+      logEvent("maximo_api_key_saved_to_keychain", {});
       savedToKeychain = true;
     } catch (e) {
       logError(e);
-      logEvent("tengu_api_key_keychain_error", {
+      logEvent("maximo_api_key_keychain_error", {
         error: errorMessage(
           e
         ) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       });
-      logEvent("tengu_api_key_saved_to_config", {});
+      logEvent("maximo_api_key_saved_to_config", {});
     }
   } else {
-    logEvent("tengu_api_key_saved_to_config", {});
+    logEvent("maximo_api_key_saved_to_config", {});
   }
 
   const normalizedKey = normalizeApiKeyForConfig(apiKey);
@@ -1204,13 +1204,13 @@ export function saveOAuthTokensIfNeeded(tokens: OAuthTokens): {
   warning?: string;
 } {
   if (!shouldUseMaximoAIAuth(tokens.scopes)) {
-    logEvent("tengu_oauth_tokens_not_claude_ai", {});
+    logEvent("maximo_oauth_tokens_not_claude_ai", {});
     return { success: true };
   }
 
   // Skip saving inference-only tokens (they come from env vars)
   if (!tokens.refreshToken || !tokens.expiresAt) {
-    logEvent("tengu_oauth_tokens_inference_only", {});
+    logEvent("maximo_oauth_tokens_inference_only", {});
     return { success: true };
   }
 
@@ -1239,9 +1239,9 @@ export function saveOAuthTokensIfNeeded(tokens: OAuthTokens): {
     const updateStatus = secureStorage.update(storageData);
 
     if (updateStatus.success) {
-      logEvent("tengu_oauth_tokens_saved", { storageBackend });
+      logEvent("maximo_oauth_tokens_saved", { storageBackend });
     } else {
-      logEvent("tengu_oauth_tokens_save_failed", { storageBackend });
+      logEvent("maximo_oauth_tokens_save_failed", { storageBackend });
     }
 
     getMaximoAIOAuthTokens.cache?.clear?.();
@@ -1250,7 +1250,7 @@ export function saveOAuthTokensIfNeeded(tokens: OAuthTokens): {
     return updateStatus;
   } catch (error) {
     logError(error);
-    logEvent("tengu_oauth_tokens_save_exception", {
+    logEvent("maximo_oauth_tokens_save_exception", {
       storageBackend,
       error: errorMessage(
         error
@@ -1391,7 +1391,7 @@ async function handleOAuth401ErrorImpl(
 
   // If keychain has a different token, another tab already refreshed - use it
   if (currentTokens.accessToken !== failedAccessToken) {
-    logEvent("tengu_oauth_401_recovered_from_keychain", {});
+    logEvent("maximo_oauth_401_recovered_from_keychain", {});
     return true;
   }
 
@@ -1495,27 +1495,27 @@ async function checkAndRefreshOAuthTokenIfNeededImpl(
 
   let release;
   try {
-    logEvent("tengu_oauth_token_refresh_lock_acquiring", {});
+    logEvent("maximo_oauth_token_refresh_lock_acquiring", {});
     release = await lockfile.lock(claudeDir);
-    logEvent("tengu_oauth_token_refresh_lock_acquired", {});
+    logEvent("maximo_oauth_token_refresh_lock_acquired", {});
   } catch (err) {
     if ((err as { code?: string }).code === "ELOCKED") {
       // Another process has the lock, let's retry if we haven't exceeded max retries
       if (retryCount < MAX_RETRIES) {
-        logEvent("tengu_oauth_token_refresh_lock_retry", {
+        logEvent("maximo_oauth_token_refresh_lock_retry", {
           retryCount: retryCount + 1,
         });
         // Wait a bit before retrying
         await sleep(1000 + Math.random() * 1000);
         return checkAndRefreshOAuthTokenIfNeededImpl(retryCount + 1, force);
       }
-      logEvent("tengu_oauth_token_refresh_lock_retry_limit_reached", {
+      logEvent("maximo_oauth_token_refresh_lock_retry_limit_reached", {
         maxRetries: MAX_RETRIES,
       });
       return false;
     }
     logError(err);
-    logEvent("tengu_oauth_token_refresh_lock_error", {
+    logEvent("maximo_oauth_token_refresh_lock_error", {
       error: errorMessage(
         err
       ) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -1531,11 +1531,11 @@ async function checkAndRefreshOAuthTokenIfNeededImpl(
       !lockedTokens?.refreshToken ||
       !isOAuthTokenExpired(lockedTokens.expiresAt)
     ) {
-      logEvent("tengu_oauth_token_refresh_race_resolved", {});
+      logEvent("maximo_oauth_token_refresh_race_resolved", {});
       return false;
     }
 
-    logEvent("tengu_oauth_token_refresh_starting", {});
+    logEvent("maximo_oauth_token_refresh_starting", {});
     const refreshedTokens = await refreshOAuthToken(lockedTokens.refreshToken, {
       // For Maximo.ai subscribers, omit scopes so the default
       // CLAUDE_AI_OAUTH_SCOPES applies — this allows scope expansion
@@ -1557,15 +1557,15 @@ async function checkAndRefreshOAuthTokenIfNeededImpl(
     clearKeychainCache();
     const currentTokens = await getMaximoAIOAuthTokensAsync();
     if (currentTokens && !isOAuthTokenExpired(currentTokens.expiresAt)) {
-      logEvent("tengu_oauth_token_refresh_race_recovered", {});
+      logEvent("maximo_oauth_token_refresh_race_recovered", {});
       return true;
     }
 
     return false;
   } finally {
-    logEvent("tengu_oauth_token_refresh_lock_releasing", {});
+    logEvent("maximo_oauth_token_refresh_lock_releasing", {});
     await release();
-    logEvent("tengu_oauth_token_refresh_lock_released", {});
+    logEvent("maximo_oauth_token_refresh_lock_released", {});
   }
 }
 

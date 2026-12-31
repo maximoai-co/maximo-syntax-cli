@@ -3,7 +3,7 @@ import { REMOTE_CONTROL_DISCONNECTED_MSG } from "../bridge/types.js";
 import type { Command } from "../commands.js";
 import { DIAMOND_OPEN } from "../constants/figures.js";
 import { getRemoteSessionUrl } from "../constants/product.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../services/analytics/growthbook.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "../services/analytics/featureFlags.js";
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
@@ -44,7 +44,7 @@ export const CCR_TERMS_URL =
 // it between invocations.
 function getUltraplanModel(): string {
   return getFeatureValue_CACHED_MAY_BE_STALE(
-    "tengu_ultraplan_model",
+    "maximo_ultraplan_model",
     ALL_MODEL_CONFIGS.opus46.firstParty
   );
 }
@@ -109,7 +109,7 @@ function startDetachedPoll(
           ULTRAPLAN_TIMEOUT_MS,
           (phase) => {
             if (phase === "needs_input")
-              logEvent("tengu_ultraplan_awaiting_input", {});
+              logEvent("maximo_ultraplan_awaiting_input", {});
             updateTaskState<RemoteAgentTaskState>(taskId, setAppState, (t) => {
               if (t.status !== "running") return t;
               const next = phase === "running" ? undefined : phase;
@@ -123,7 +123,7 @@ function startDetachedPoll(
           },
           () => getAppState().tasks?.[taskId]?.status !== "running"
         );
-      logEvent("tengu_ultraplan_approved", {
+      logEvent("maximo_ultraplan_approved", {
         duration_ms: Date.now() - started,
         plan_length: plan.length,
         reject_count: rejectCount,
@@ -188,7 +188,7 @@ function startDetachedPoll(
       const task = getAppState().tasks?.[taskId];
       if (task?.status !== "running") return;
       failed = true;
-      logEvent("tengu_ultraplan_failed", {
+      logEvent("maximo_ultraplan_failed", {
         duration_ms: Date.now() - started,
         reason: (e instanceof UltraplanPollError
           ? e.reason
@@ -331,7 +331,7 @@ export async function launchUltraplan(opts: {
   } = opts;
   const { ultraplanSessionUrl: active, ultraplanLaunching } = getAppState();
   if (active || ultraplanLaunching) {
-    logEvent("tengu_ultraplan_create_failed", {
+    logEvent("maximo_ultraplan_create_failed", {
       reason: (active
         ? "already_polling"
         : "already_launching") as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -393,7 +393,7 @@ async function launchDetached(opts: {
     const model = getUltraplanModel();
     const eligibility = await checkRemoteAgentEligibility();
     if (!eligibility.eligible) {
-      logEvent("tengu_ultraplan_create_failed", {
+      logEvent("maximo_ultraplan_create_failed", {
         reason:
           "precondition" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         precondition_errors: eligibility.errors
@@ -426,7 +426,7 @@ async function launchDetached(opts: {
       },
     });
     if (!session) {
-      logEvent("tengu_ultraplan_create_failed", {
+      logEvent("maximo_ultraplan_create_failed", {
         reason: (bundleFailMsg
           ? "bundle_fail"
           : "teleport_null") as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -450,7 +450,7 @@ async function launchDetached(opts: {
       ultraplanLaunching: undefined,
     }));
     onSessionReady?.(buildSessionReadyMessage(url));
-    logEvent("tengu_ultraplan_launched", {
+    logEvent("maximo_ultraplan_launched", {
       has_seed_plan: Boolean(seedPlan),
       model:
         model as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -474,7 +474,7 @@ async function launchDetached(opts: {
     startDetachedPoll(taskId, session.id, url, getAppState, setAppState);
   } catch (e) {
     logError(e);
-    logEvent("tengu_ultraplan_create_failed", {
+    logEvent("maximo_ultraplan_create_failed", {
       reason:
         "unexpected_error" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     });
@@ -534,7 +534,7 @@ const call: LocalJSXCommandCall = async (onDone, context, args) => {
   const { ultraplanSessionUrl: active, ultraplanLaunching } =
     context.getAppState();
   if (active || ultraplanLaunching) {
-    logEvent("tengu_ultraplan_create_failed", {
+    logEvent("maximo_ultraplan_create_failed", {
       reason: (active
         ? "already_polling"
         : "already_launching") as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,

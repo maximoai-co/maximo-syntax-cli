@@ -16,7 +16,7 @@
 import { promises as fs } from "fs";
 import * as os from "os";
 import * as path from "path";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "src/services/analytics/growthbook.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "src/services/analytics/featureFlags.js";
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
@@ -299,7 +299,7 @@ export async function ensureDeepLinkProtocolRegistered(): Promise<void> {
   if (getInitialSettings().disableDeepLinkRegistration === "disable") {
     return;
   }
-  if (!getFeatureValue_CACHED_MAY_BE_STALE("tengu_lodestone_enabled", false)) {
+  if (!getFeatureValue_CACHED_MAY_BE_STALE("maximo_lodestone_enabled", false)) {
     return;
   }
 
@@ -327,12 +327,12 @@ export async function ensureDeepLinkProtocolRegistered(): Promise<void> {
 
   try {
     await registerProtocolHandler(claudePath);
-    logEvent("tengu_deep_link_registered", { success: true });
+    logEvent("maximo_deep_link_registered", { success: true });
     logForDebugging("Auto-registered maximo-syntax:// deep link protocol handler");
     await fs.rm(failureMarkerPath, { force: true }).catch(() => {});
   } catch (error) {
     const code = getErrnoCode(error);
-    logEvent("tengu_deep_link_registered", {
+    logEvent("maximo_deep_link_registered", {
       success: false,
       error_code:
         code as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,

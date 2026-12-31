@@ -1,4 +1,4 @@
-import { getFeatureValue_CACHED_MAY_BE_STALE } from 'src/services/analytics/growthbook.js'
+import { getFeatureValue_CACHED_MAY_BE_STALE } from 'src/services/analytics/featureFlags.js'
 import { splitCommand_DEPRECATED } from '../../utils/bash/commands.js'
 import { SandboxManager } from '../../utils/sandbox/sandbox-adapter.js'
 import { getSettings_DEPRECATED } from '../../utils/settings/settings.js'
@@ -24,7 +24,7 @@ function containsExcludedCommand(command: string): boolean {
     const disabledCommands = getFeatureValue_CACHED_MAY_BE_STALE<{
       commands: string[]
       substrings: string[]
-    }>('tengu_sandbox_disabled_commands', { commands: [], substrings: [] })
+    }>('maximo_sandbox_disabled_commands', { commands: [], substrings: [] })
 
     // Check if command contains any disabled substrings
     for (const substring of disabledCommands.substrings) {

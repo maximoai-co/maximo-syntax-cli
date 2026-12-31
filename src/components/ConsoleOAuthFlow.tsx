@@ -157,11 +157,11 @@ export function ConsoleOAuthFlow({
   // Log forced login method on mount
   useEffect(() => {
     if (forceLoginMethod === "maximoai") {
-      logEvent("tengu_oauth_maximoai_forced", {});
+      logEvent("maximo_oauth_maximoai_forced", {});
     } else if (forceLoginMethod === "console") {
-      logEvent("tengu_oauth_console_forced", {});
+      logEvent("maximo_oauth_console_forced", {});
     } else if (forceLoginMethod === "mytabulon") {
-      logEvent("tengu_oauth_mytabulon_forced", {});
+      logEvent("maximo_oauth_mytabulon_forced", {});
     }
   }, [forceLoginMethod]);
 
@@ -177,7 +177,7 @@ export function ConsoleOAuthFlow({
   useKeybinding(
     "confirm:yes",
     () => {
-      logEvent("tengu_oauth_success", {
+      logEvent("maximo_oauth_success", {
         loginWithMaximoAi,
       });
       onDone();
@@ -257,7 +257,7 @@ export function ConsoleOAuthFlow({
   }, [pastedCode, oauthStatus, showPastePrompt, urlCopied]);
   const startMyTabulonOAuth = useCallback(async () => {
     try {
-      logEvent("tengu_oauth_mytabulon_browser_start", {});
+      logEvent("maximo_oauth_mytabulon_browser_start", {});
       const apiKey = await myTabulonOAuthService.startOAuthFlow(
         async (url) => {
           setOAuthStatus({
@@ -267,7 +267,7 @@ export function ConsoleOAuthFlow({
         }
       );
       await configureMyTabulonProvider(apiKey);
-      logEvent("tengu_oauth_mytabulon_browser_success", {});
+      logEvent("maximo_oauth_mytabulon_browser_success", {});
       setOAuthStatus({ state: "success" });
       void sendNotification(
         {
@@ -302,7 +302,7 @@ export function ConsoleOAuthFlow({
       }
 
       // Track which path the user is taking (manual code entry)
-      logEvent("tengu_oauth_manual_entry", {});
+      logEvent("maximo_oauth_manual_entry", {});
       oauthService.handleManualAuthCodeInput({
         authorizationCode,
         state,
@@ -321,7 +321,7 @@ export function ConsoleOAuthFlow({
   }
   const startOAuth = useCallback(async () => {
     try {
-      logEvent("tengu_oauth_flow_start", {
+      logEvent("maximo_oauth_flow_start", {
         loginWithMaximoAi,
       });
       const result = await oauthService
@@ -365,7 +365,7 @@ export function ConsoleOAuthFlow({
                     state: "idle",
                   },
           });
-          logEvent("tengu_oauth_token_exchange_error", {
+          logEvent("maximo_oauth_token_exchange_error", {
             error: err_1.message,
             ssl_error: sslHint_0 !== null,
           });
@@ -405,7 +405,7 @@ export function ConsoleOAuthFlow({
           state: mode === "setup-token" ? "ready_to_start" : "idle",
         },
       });
-      logEvent("tengu_oauth_error", {
+      logEvent("maximo_oauth_error", {
         error:
           errorMessage as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         ssl_error: sslHint !== null,
@@ -439,7 +439,7 @@ export function ConsoleOAuthFlow({
       // Delay to ensure static content is fully rendered before exiting
       const timer_0 = setTimeout(
         (loginWithMaximoAi_0, onDone_0) => {
-          logEvent("tengu_oauth_success", {
+          logEvent("maximo_oauth_success", {
             loginWithMaximoAi: loginWithMaximoAi_0,
           });
           // Don't clear terminal so the token remains visible
@@ -727,32 +727,32 @@ function OAuthStatusMessage(t0: OAuthStatusMessageProps) {
               options={t6}
               onChange={(value_0: string) => {
                 if (value_0 === "maximoai_api") {
-                  logEvent("tengu_oauth_maximoai_selected", {});
+                  logEvent("maximo_oauth_maximoai_selected", {});
                   setOAuthStatus({
                     state: "maximoai_setup",
                   });
                 } else if (value_0 === "mytabulon") {
-                  logEvent("tengu_oauth_mytabulon_selected", {});
+                  logEvent("maximo_oauth_mytabulon_selected", {});
                   setOAuthStatus({
                     state: "mytabulon_method",
                   });
                 } else if (value_0 === "platform") {
-                  logEvent("tengu_oauth_platform_selected", {});
+                  logEvent("maximo_oauth_platform_selected", {});
                   setOAuthStatus({
                     state: "platform_setup",
                   });
                 } else if (value_0 === "cencori") {
-                  logEvent("tengu_oauth_cencori_selected", {});
+                  logEvent("maximo_oauth_cencori_selected", {});
                   setOAuthStatus({
                     state: "cencori_setup",
                   });
                 } else if (value_0 === "openrouter") {
-                  logEvent("tengu_oauth_openrouter_selected", {});
+                  logEvent("maximo_oauth_openrouter_selected", {});
                   setOAuthStatus({
                     state: "openrouter_setup",
                   });
                 } else if (value_0 === "opencode") {
-                  logEvent("tengu_oauth_opencode_selected", {});
+                  logEvent("maximo_oauth_opencode_selected", {});
                   setOAuthStatus({
                     state: "opencode_method",
                   });
@@ -761,10 +761,10 @@ function OAuthStatusMessage(t0: OAuthStatusMessageProps) {
                     state: "ready_to_start",
                   });
                   if (value_0 === "maximoai") {
-                    logEvent("tengu_oauth_maximoai_selected", {});
+                    logEvent("maximo_oauth_maximoai_selected", {});
                     setLoginWithMaximoAi(true);
                   } else {
-                    logEvent("tengu_oauth_console_selected", {});
+                    logEvent("maximo_oauth_console_selected", {});
                     setLoginWithMaximoAi(false);
                   }
                 }
@@ -852,7 +852,7 @@ function OAuthStatusMessage(t0: OAuthStatusMessageProps) {
                     mytabulonAccount: undefined,
                     openCodePlan: undefined,
                   }));
-                  logEvent("tengu_oauth_maximoai_api_key_saved", {});
+                  logEvent("maximo_oauth_maximoai_api_key_saved", {});
                   // Also need to refresh the provider settings so it takes effect immediately
                   setOAuthStatus({ state: "success" });
                   // Notify the parent that login is successful so it can trigger API provider refresh
@@ -1015,7 +1015,7 @@ function OAuthStatusMessage(t0: OAuthStatusMessageProps) {
                 }
                 void configureMyTabulonProvider(value)
                   .then(() => {
-                    logEvent("tengu_oauth_mytabulon_api_key_saved", {});
+                    logEvent("maximo_oauth_mytabulon_api_key_saved", {});
                     setOAuthStatus({ state: "success" });
                   })
                   .catch((error) => {
@@ -1121,7 +1121,7 @@ function OAuthStatusMessage(t0: OAuthStatusMessageProps) {
               onSubmit={(value: string) => {
                 void configureCencoriProvider(value)
                   .then((result) => {
-                    logEvent("tengu_oauth_cencori_api_key_saved", {});
+                    logEvent("maximo_oauth_cencori_api_key_saved", {});
                     if (result.warning) {
                       // Connected, but model list couldn't be read. We're
                       // logged in — just surface a one-line note so the user
@@ -1215,7 +1215,7 @@ function OAuthStatusMessage(t0: OAuthStatusMessageProps) {
               onSubmit={(value: string) => {
                 void configureOpenRouterProvider(value)
                   .then((result) => {
-                    logEvent("tengu_oauth_openrouter_api_key_saved", {});
+                    logEvent("maximo_oauth_openrouter_api_key_saved", {});
                     if (result.warning) console.log(`\n${result.warning}\n`);
                     setOAuthStatus({ state: "success" });
                     onDone();
@@ -1304,7 +1304,7 @@ function OAuthStatusMessage(t0: OAuthStatusMessageProps) {
               onSubmit={(value: string) => {
                 void configureOpenCodeProvider(value, oauthStatus.plan)
                   .then((result) => {
-                    logEvent("tengu_oauth_opencode_api_key_saved", {});
+                    logEvent("maximo_oauth_opencode_api_key_saved", {});
                     if (result.warning) console.log(`\n${result.warning}\n`);
                     setOAuthStatus({ state: "success" });
                     onDone();

@@ -1,5 +1,5 @@
 import { getSessionId } from '../bootstrap/state.js'
-import { checkStatsigFeatureGate_CACHED_MAY_BE_STALE } from '../services/analytics/growthbook.js'
+import { checkStatsigFeatureGate_CACHED_MAY_BE_STALE } from '../services/analytics/featureFlags.js'
 import type { SessionId } from '../types/ids.js'
 import { isEnvTruthy } from '../utils/envUtils.js'
 
@@ -31,7 +31,7 @@ export function buildQueryConfig(): QueryConfig {
     sessionId: getSessionId(),
     gates: {
       streamingToolExecution: checkStatsigFeatureGate_CACHED_MAY_BE_STALE(
-        'tengu_streaming_tool_execution2',
+        'maximo_streaming_tool_execution2',
       ),
       emitToolUseSummaries: isEnvTruthy(
         process.env.MAXIMO_SYNTAX_EMIT_TOOL_USE_SUMMARIES,

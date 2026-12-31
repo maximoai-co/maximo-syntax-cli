@@ -44,7 +44,7 @@ import {
   hasGrowthBookEnvOverride,
   initializeGrowthBook,
   refreshGrowthBookAfterAuthChange,
-} from "./services/analytics/growthbook.js";
+} from "./services/analytics/featureFlags.js";
 import { fetchBootstrapData } from "./services/api/bootstrap.js";
 import { prefetchPassesEligibility } from "./services/api/referral.js";
 import type {
@@ -141,7 +141,7 @@ const kairosGate = feature("KAIROS")
   : null;
 import { relative, resolve } from "path";
 import { isAnalyticsDisabled } from "src/services/analytics/config.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "src/services/analytics/growthbook.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "src/services/analytics/featureFlags.js";
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
@@ -462,7 +462,7 @@ function logManagedSettings(): void {
     const policySettings = getSettingsForSource("policySettings");
     if (policySettings) {
       const allKeys = getManagedSettingsKeysForLogging(policySettings);
-      logEvent("tengu_managed_settings_loaded", {
+      logEvent("maximo_managed_settings_loaded", {
         keyCount: allKeys.length,
         keys: allKeys.join(
           ","
@@ -522,7 +522,7 @@ async function logStartupTelemetry(): Promise<void> {
     getWorktreeCount(),
     getGhAuthStatus(),
   ]);
-  logEvent("tengu_startup_telemetry", {
+  logEvent("maximo_startup_telemetry", {
     is_git: isGit,
     worktree_count: worktreeCount,
     gh_auth_status:
@@ -1744,7 +1744,7 @@ async function run(): Promise<CommanderCommand> {
 
       // Ignore "code" as a prompt - treat it the same as no prompt
       if (prompt === "code") {
-        logEvent("tengu_code_prompt_ignored", {});
+        logEvent("maximo_code_prompt_ignored", {});
         // biome-ignore lint/suspicious/noConsole:: intentional console output
         console.warn(
           chalk.yellow(
@@ -1761,13 +1761,13 @@ async function run(): Promise<CommanderCommand> {
         !/\s/.test(prompt) &&
         prompt.length > 0
       ) {
-        logEvent("tengu_single_word_prompt", {
+        logEvent("maximo_single_word_prompt", {
           length: prompt.length,
         });
       }
 
       // Assistant mode: when .maximo/settings.json has assistant: true AND
-      // the tengu_kairos GrowthBook gate is on, force brief on. Permission
+      // the maximo_kairos GrowthBook gate is on, force brief on. Permission
       // mode is left to the user — settings defaultMode or --permission-mode
       // apply as normal. REPL-typed messages already default to 'next'
       // priority (messageQueueManager.enqueue) so they drain mid-turn between
@@ -1800,7 +1800,7 @@ async function run(): Promise<CommanderCommand> {
       ) {
         // --assistant (Agent SDK daemon mode): force the latch before
         // isAssistantMode() runs below. The daemon has already checked
-        // entitlement — don't make the child re-check tengu_kairos.
+        // entitlement — don't make the child re-check maximo_kairos.
         assistantModule.markAssistantForced();
       }
       if (
@@ -2261,7 +2261,7 @@ async function run(): Promise<CommanderCommand> {
         // is auto, OR settings defaultMode is auto but the gate denied it
         // (permissionMode resolved to default with no explicit CLI override).
         // Used by verifyAutoModeGateAccess to decide whether to notify on
-        // auto-unavailable, and by tengu_auto_mode_config opt-in carousel.
+        // auto-unavailable, and by maximo_auto_mode_config opt-in carousel.
         if (
           (
             options as {
@@ -2413,7 +2413,7 @@ async function run(): Promise<CommanderCommand> {
       if (enableMaximoInChrome) {
         const platform = getPlatform();
         try {
-          logEvent("tengu_claude_in_chrome_setup", {
+          logEvent("maximo_claude_in_chrome_setup", {
             platform:
               platform as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           });
@@ -2433,7 +2433,7 @@ async function run(): Promise<CommanderCommand> {
               : chromeSystemPrompt;
           }
         } catch (error) {
-          logEvent("tengu_claude_in_chrome_setup_failed", {
+          logEvent("maximo_claude_in_chrome_setup_failed", {
             platform:
               platform as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           });
@@ -2615,9 +2615,9 @@ async function run(): Promise<CommanderCommand> {
           }
         }
         // Flag-usage telemetry. Plugin identifiers are logged (same tier as
-        // tengu_plugin_installed — public-registry-style names); server-kind
+        // maximo_plugin_installed — public-registry-style names); server-kind
         // names are not (MCP-server-name tier, opt-in-only elsewhere).
-        // Per-server gate outcomes land in tengu_mcp_channel_gate once
+        // Per-server gate outcomes land in maximo_mcp_channel_gate once
         // servers connect. Dev entries go through a confirmation dialog after
         // this — dev_plugins captures what was typed, not what was accepted.
         if (channelEntries.length > 0 || (devChannels?.length ?? 0) > 0) {
@@ -2633,7 +2633,7 @@ async function run(): Promise<CommanderCommand> {
                   ) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS)
               : undefined;
           };
-          logEvent("tengu_mcp_channel_flags", {
+          logEvent("maximo_mcp_channel_flags", {
             channels_count: channelEntries.length,
             dev_count: devChannels?.length ?? 0,
             plugins: joinPluginIds(channelEntries),
@@ -2856,7 +2856,7 @@ async function run(): Promise<CommanderCommand> {
           // This tool is excluded from normal filtering (see tools.ts) because it's
           // an implementation detail for structured output, not a user-controlled tool.
           tools = [...tools, syntheticOutputResult.tool];
-          logEvent("tengu_structured_output_enabled", {
+          logEvent("maximo_structured_output_enabled", {
             schema_property_count: Object.keys(
               (jsonSchema.properties as Record<string, unknown>) || {}
             )
@@ -2866,7 +2866,7 @@ async function run(): Promise<CommanderCommand> {
             ) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           });
         } else {
-          logEvent("tengu_structured_output_failure", {
+          logEvent("maximo_structured_output_failure", {
             error:
               "Invalid JSON schema" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           });
@@ -2990,7 +2990,7 @@ async function run(): Promise<CommanderCommand> {
       }
 
       // Ant model aliases (capybara-fast etc.) resolve via the
-      // tengu_ant_model_override GrowthBook flag. _CACHED_MAY_BE_STALE reads
+      // maximo_ant_model_override GrowthBook flag. _CACHED_MAY_BE_STALE reads
       // disk synchronously; disk is populated by a fire-and-forget write. On a
       // cold cache, parseUserSpecifiedModel returns the unresolved alias, the
       // API 404s, and -p exits before the async write lands — crashloop on
@@ -3005,9 +3005,9 @@ async function run(): Promise<CommanderCommand> {
         "external" === "ant" &&
         explicitModel &&
         explicitModel !== "default" &&
-        !hasGrowthBookEnvOverride("tengu_ant_model_override") &&
+        !hasGrowthBookEnvOverride("maximo_ant_model_override") &&
         getGlobalConfig().cachedGrowthBookFeatures?.[
-          "tengu_ant_model_override"
+          "maximo_ant_model_override"
         ] == null
       ) {
         await initializeGrowthBook();
@@ -3098,7 +3098,7 @@ async function run(): Promise<CommanderCommand> {
 
       // Log agent flag usage — only log agent name for built-in agents to avoid leaking custom agent names
       if (mainThreadAgentDefinition) {
-        logEvent("tengu_agent_flag", {
+        logEvent("maximo_agent_flag", {
           agentType: isBuiltInAgent(mainThreadAgentDefinition)
             ? (mainThreadAgentDefinition.agentType as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS)
             : ("custom" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS),
@@ -3231,7 +3231,7 @@ async function run(): Promise<CommanderCommand> {
 
           // Log agent memory loaded event for tmux teammates
           if (customAgent.memory) {
-            logEvent("tengu_agent_memory_loaded", {
+            logEvent("maximo_agent_memory_loaded", {
               ...("external" === "ant" && {
                 agent_type:
                   customAgent.agentType as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -3336,7 +3336,7 @@ async function run(): Promise<CommanderCommand> {
         // from REPL's first render (the old location) included however long
         // the user sat on trust/OAuth/onboarding/resume-picker — p99 was ~70s
         // dominated by dialog-wait time, not code-path startup.
-        logEvent("tengu_timer", {
+        logEvent("maximo_timer", {
           event:
             "startup" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           durationMs: Math.round(process.uptime() * 1000),
@@ -3410,7 +3410,7 @@ async function run(): Promise<CommanderCommand> {
           // Refresh GrowthBook after login to get updated feature flags (e.g., for maximo.ai MCPs)
           refreshGrowthBookAfterAuthChange();
           // Clear any stale trusted device token then enroll for Remote Control.
-          // Both self-gate on tengu_sessions_elevated_auth_enforcement internally
+          // Both self-gate on maximo_sessions_elevated_auth_enforcement internally
           // — enrollTrustedDevice() via checkGate_CACHED_OR_BLOCKING (awaits
           // the GrowthBook reinit above), clearTrustedDeviceToken() via the
           // sync cached check (acceptable since clear is idempotent).
@@ -3462,7 +3462,7 @@ async function run(): Promise<CommanderCommand> {
       // first-turn responsiveness (quota, passes, fastMode, bootstrap data). Fast
       // mode doesn't apply to the Agent SDK anyway (see getFastModeUnavailableReason).
       const bgRefreshThrottleMs = getFeatureValue_CACHED_MAY_BE_STALE(
-        "tengu_cicada_nap_ms",
+        "maximo_cicada_nap_ms",
         0
       );
       const lastPrefetched = getGlobalConfig().startupPrefetchedAt ?? 0;
@@ -3488,7 +3488,7 @@ async function run(): Promise<CommanderCommand> {
         // TODO: Consolidate other prefetches into a single bootstrap request.
         void prefetchPassesEligibility();
         if (
-          !getFeatureValue_CACHED_MAY_BE_STALE("tengu_miraculo_the_bard", false)
+          !getFeatureValue_CACHED_MAY_BE_STALE("maximo_miraculo_the_bard", false)
         ) {
           void prefetchFastModeStatus();
         } else {
@@ -3706,7 +3706,7 @@ async function run(): Promise<CommanderCommand> {
         }
         void countConcurrentSessions().then((count) => {
           if (count >= 2) {
-            logEvent("tengu_concurrent_sessions", {
+            logEvent("maximo_concurrent_sessions", {
               num_sessions: count,
             });
           }
@@ -3943,7 +3943,7 @@ async function run(): Promise<CommanderCommand> {
         // Dedup: suppress plugin MCP servers that duplicate a maximo.ai
         // connector (connector wins), then connect maximo.ai servers.
         // Bounded wait — #23725 made this blocking so single-turn -p sees
-        // connectors, but with 40+ slow connectors tengu_startup_perf p99
+        // connectors, but with 40+ slow connectors maximo_startup_perf p99
         // climbed to 76s. If fetch+connect doesn't finish in time, proceed;
         // the promise keeps running and updates headlessStore in the
         // background so turn 2+ still sees connectors.
@@ -4105,7 +4105,7 @@ async function run(): Promise<CommanderCommand> {
       }
 
       // Log model config at startup
-      logEvent("tengu_startup_manual_model_config", {
+      logEvent("maximo_startup_manual_model_config", {
         cli_flag:
           options.model as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         env_var: process.env
@@ -4395,7 +4395,7 @@ async function run(): Promise<CommanderCommand> {
             undefined /* sourceFile */
           );
           if (!result) {
-            logEvent("tengu_continue", {
+            logEvent("maximo_continue", {
               success: false,
             });
             return await exitWithError(
@@ -4417,7 +4417,7 @@ async function run(): Promise<CommanderCommand> {
           }
           maybeActivateProactive(options);
           maybeActivateBrief(options);
-          logEvent("tengu_continue", {
+          logEvent("maximo_continue", {
             success: true,
             resume_duration_ms: Math.round(performance.now() - resumeStart),
           });
@@ -4443,7 +4443,7 @@ async function run(): Promise<CommanderCommand> {
           );
         } catch (error) {
           if (!resumeSucceeded) {
-            logEvent("tengu_continue", {
+            logEvent("maximo_continue", {
               success: false,
             });
           }
@@ -4794,7 +4794,7 @@ async function run(): Promise<CommanderCommand> {
 
           // Check if TUI mode is enabled - description is only optional in TUI mode
           const isRemoteTuiEnabled = getFeatureValue_CACHED_MAY_BE_STALE(
-            "tengu_remote_backend",
+            "maximo_remote_backend",
             false
           );
           if (!isRemoteTuiEnabled && !hasInitialPrompt) {
@@ -4804,7 +4804,7 @@ async function run(): Promise<CommanderCommand> {
               () => gracefulShutdown(1)
             );
           }
-          logEvent("tengu_remote_create_session", {
+          logEvent("maximo_remote_create_session", {
             has_initial_prompt: String(
               hasInitialPrompt
             ) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -4819,7 +4819,7 @@ async function run(): Promise<CommanderCommand> {
             currentBranch || undefined
           );
           if (!createdSession) {
-            logEvent("tengu_remote_create_session_error", {
+            logEvent("maximo_remote_create_session_error", {
               error:
                 "unable_to_create_session" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
             });
@@ -4829,7 +4829,7 @@ async function run(): Promise<CommanderCommand> {
               () => gracefulShutdown(1)
             );
           }
-          logEvent("tengu_remote_create_session_success", {
+          logEvent("maximo_remote_create_session_success", {
             session_id:
               createdSession.id as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           });
@@ -4936,7 +4936,7 @@ async function run(): Promise<CommanderCommand> {
         } else if (teleport) {
           if (teleport === true || teleport === "") {
             // Interactive mode: show task selector and handle resume
-            logEvent("tengu_teleport_interactive_mode", {});
+            logEvent("maximo_teleport_interactive_mode", {});
             logForDebugging(
               "selectAndResumeTeleportTask: Starting teleport flow..."
             );
@@ -4954,7 +4954,7 @@ async function run(): Promise<CommanderCommand> {
               branchError
             );
           } else if (typeof teleport === "string") {
-            logEvent("tengu_teleport_resume_session", {
+            logEvent("maximo_teleport_resume_session", {
               mode: "direct" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
             });
             try {
@@ -5072,7 +5072,7 @@ async function run(): Promise<CommanderCommand> {
                     mainThreadAgentDefinition =
                       processedResume.restoredAgentDef;
                   }
-                  logEvent("tengu_session_resumed", {
+                  logEvent("maximo_session_resumed", {
                     entrypoint:
                       "ccshare" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
                     success: true,
@@ -5081,14 +5081,14 @@ async function run(): Promise<CommanderCommand> {
                     ),
                   });
                 } else {
-                  logEvent("tengu_session_resumed", {
+                  logEvent("maximo_session_resumed", {
                     entrypoint:
                       "ccshare" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
                     success: false,
                   });
                 }
               } catch (error) {
-                logEvent("tengu_session_resumed", {
+                logEvent("maximo_session_resumed", {
                   entrypoint:
                     "ccshare" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
                   success: false,
@@ -5130,7 +5130,7 @@ async function run(): Promise<CommanderCommand> {
                       mainThreadAgentDefinition =
                         processedResume.restoredAgentDef;
                     }
-                    logEvent("tengu_session_resumed", {
+                    logEvent("maximo_session_resumed", {
                       entrypoint:
                         "file" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
                       success: true,
@@ -5139,7 +5139,7 @@ async function run(): Promise<CommanderCommand> {
                       ),
                     });
                   } else {
-                    logEvent("tengu_session_resumed", {
+                    logEvent("maximo_session_resumed", {
                       entrypoint:
                         "file" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
                       success: false,
@@ -5147,7 +5147,7 @@ async function run(): Promise<CommanderCommand> {
                   }
                 }
               } catch (error) {
-                logEvent("tengu_session_resumed", {
+                logEvent("maximo_session_resumed", {
                   entrypoint:
                     "file" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
                   success: false,
@@ -5176,7 +5176,7 @@ async function run(): Promise<CommanderCommand> {
               undefined
             );
             if (!result) {
-              logEvent("tengu_session_resumed", {
+              logEvent("maximo_session_resumed", {
                 entrypoint:
                   "cli_flag" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
                 success: false,
@@ -5199,14 +5199,14 @@ async function run(): Promise<CommanderCommand> {
             if (processedResume.restoredAgentDef) {
               mainThreadAgentDefinition = processedResume.restoredAgentDef;
             }
-            logEvent("tengu_session_resumed", {
+            logEvent("maximo_session_resumed", {
               entrypoint:
                 "cli_flag" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
               success: true,
               resume_duration_ms: Math.round(performance.now() - resumeStart),
             });
           } catch (error) {
-            logEvent("tengu_session_resumed", {
+            logEvent("maximo_session_resumed", {
               entrypoint:
                 "cli_flag" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
               success: false,
@@ -5296,7 +5296,7 @@ async function run(): Promise<CommanderCommand> {
           null;
         if (feature("LODESTONE")) {
           if (options.deepLinkOrigin) {
-            logEvent("tengu_deep_link_opened", {
+            logEvent("maximo_deep_link_opened", {
               has_prefill: Boolean(options.prefill),
               has_repo: Boolean(options.deepLinkRepo),
             });
@@ -6314,7 +6314,7 @@ async function run(): Promise<CommanderCommand> {
       process.exit(0);
     });
   if (feature("TRANSCRIPT_CLASSIFIER")) {
-    // Skip when tengu_auto_mode_config.enabled === 'disabled' (circuit breaker).
+    // Skip when maximo_auto_mode_config.enabled === 'disabled' (circuit breaker).
     // Reads from disk cache — GrowthBook isn't initialized at registration time.
     if (getAutoModeEnabledStateIfCached() !== "disabled") {
       const autoModeCmd = program
@@ -6724,7 +6724,7 @@ async function logTenguInit({
   assistantActivationPath: string | undefined;
 }): Promise<void> {
   try {
-    logEvent("tengu_init", {
+    logEvent("maximo_init", {
       entrypoint:
         "maximo" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       hasInitialPrompt,
@@ -6835,7 +6835,7 @@ function maybeActivateBrief(options: unknown): void {
   }
   // Fire unconditionally once intent is seen: enabled=false captures the
   // "user tried but was gated" failure mode in Datadog.
-  logEvent("tengu_brief_mode_enabled", {
+  logEvent("maximo_brief_mode_enabled", {
     enabled: entitled,
     gated: !entitled,
     source: (briefEnv

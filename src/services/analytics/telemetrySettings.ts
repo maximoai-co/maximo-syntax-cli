@@ -1,14 +1,13 @@
 /**
- * Where optional telemetry and remote flags may go.
+ * Where optional telemetry may go, and flag overrides for one run.
  *
- * Both are off unless the user points them at a server of their choosing.
+ * Telemetry is off unless the user points it at a server of their choosing.
  * Nothing here ever falls back to an Anthropic address, and no request made
  * with these settings carries the user's sign-in token or API key.
  *
  *   MAXIMO_SYNTAX_TELEMETRY_ENDPOINT  full URL that receives usage event batches
  *   MAXIMO_SYNTAX_METRICS_ENDPOINT    full URL that receives usage metric batches
- *   MAXIMO_SYNTAX_FLAGS_URL           base URL of a GrowthBook-compatible flag server
- *   MAXIMO_SYNTAX_FLAGS_CLIENT_KEY    client key for that flag server
+ *   MAXIMO_SYNTAX_FLAG_OVERRIDES      JSON object of flag values for this run
  *
  * These can be set in the shell or in the `env` block of settings.json.
  * DISABLE_TELEMETRY and MAXIMO_SYNTAX_DISABLE_NONESSENTIAL_TRAFFIC still win.
@@ -36,17 +35,6 @@ export function getTelemetryEndpoint(): string | null {
 export function getMetricsEndpoint(): string | null {
   if (isTelemetryDisabled()) return null
   return httpUrl(process.env.MAXIMO_SYNTAX_METRICS_ENDPOINT)
-}
-
-/** The flag server to ask, or null when flags stay local. */
-export function getRemoteFlagsConfig(): { baseUrl: string; clientKey: string } | null {
-  if (isTelemetryDisabled()) return null
-  const baseUrl = httpUrl(
-    process.env.MAXIMO_SYNTAX_FLAGS_URL ?? process.env.MAXIMO_SYNTAX_GB_BASE_URL,
-  )
-  const clientKey = process.env.MAXIMO_SYNTAX_FLAGS_CLIENT_KEY?.trim()
-  if (!baseUrl || !clientKey) return null
-  return { baseUrl: baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`, clientKey }
 }
 
 /** Parsed MAXIMO_SYNTAX_FLAG_OVERRIDES, or null when unset or not a JSON object. */

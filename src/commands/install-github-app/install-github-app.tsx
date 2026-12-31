@@ -64,7 +64,7 @@ function InstallGitHubApp(props: {
   });
   useExitOnCtrlCDWithKeybindings();
   React.useEffect(() => {
-    logEvent("tengu_install_github_app_started", {});
+    logEvent("maximo_install_github_app_started", {});
   }, []);
   const checkGitHubCLI = useCallback(async () => {
     const warnings: Warning[] = [];
@@ -145,7 +145,7 @@ function InstallGitHubApp(props: {
 
     // Check if in a git repo and get remote URL
     const currentRepo = (await getGithubRepo()) ?? "";
-    logEvent("tengu_install_github_app_step_completed", {
+    logEvent("maximo_install_github_app_step_completed", {
       step: "check-gh" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     });
     setState((prev_0) => ({
@@ -190,7 +190,7 @@ function InstallGitHubApp(props: {
             secretExists: state.secretExists,
           }
         );
-        logEvent("tengu_install_github_app_step_completed", {
+        logEvent("maximo_install_github_app_step_completed", {
           step: "creating" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         });
         setState((prev_5) => ({
@@ -203,7 +203,7 @@ function InstallGitHubApp(props: {
             ? error.message
             : "Failed to set up GitHub Actions";
         if (errorMessage.includes("workflow file already exists")) {
-          logEvent("tengu_install_github_app_error", {
+          logEvent("maximo_install_github_app_error", {
             reason:
               "workflow_file_exists" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           });
@@ -221,7 +221,7 @@ function InstallGitHubApp(props: {
             ],
           }));
         } else {
-          logEvent("tengu_install_github_app_error", {
+          logEvent("maximo_install_github_app_error", {
             reason:
               "setup_github_actions_failed" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           });
@@ -354,7 +354,7 @@ function InstallGitHubApp(props: {
   }
   const handleSubmit = async () => {
     if (state.step === "warnings") {
-      logEvent("tengu_install_github_app_step_completed", {
+      logEvent("maximo_install_github_app_step_completed", {
         step: "warnings" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       });
       setState((prev_11) => ({
@@ -431,7 +431,7 @@ function InstallGitHubApp(props: {
           step: "warnings",
         }));
       } else {
-        logEvent("tengu_install_github_app_step_completed", {
+        logEvent("maximo_install_github_app_step_completed", {
           step: "choose-repo" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         });
         setState((prev_13) => ({
@@ -443,7 +443,7 @@ function InstallGitHubApp(props: {
         setTimeout(openGitHubAppInstallation, 0);
       }
     } else if (state.step === "install-app") {
-      logEvent("tengu_install_github_app_step_completed", {
+      logEvent("maximo_install_github_app_step_completed", {
         step: "install-app" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       });
       if (state.workflowExists) {
@@ -463,7 +463,7 @@ function InstallGitHubApp(props: {
       // Handled by the WorkflowMultiselectDialog component
       return;
     } else if (state.step === "check-existing-secret") {
-      logEvent("tengu_install_github_app_step_completed", {
+      logEvent("maximo_install_github_app_step_completed", {
         step: "check-existing-secret" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       });
       if (state.useExistingSecret) {
@@ -486,7 +486,7 @@ function InstallGitHubApp(props: {
           ? existingApiKey
           : state.apiKeyOrOAuthToken;
       if (!apiKeyToUse) {
-        logEvent("tengu_install_github_app_error", {
+        logEvent("maximo_install_github_app_error", {
           reason:
             "api_key_missing" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         });
@@ -520,7 +520,7 @@ function InstallGitHubApp(props: {
           return /^ANTHROPIC_API_KEY\s+/.test(line_0);
         });
         if (hasAnthropicKey_0) {
-          logEvent("tengu_install_github_app_step_completed", {
+          logEvent("maximo_install_github_app_step_completed", {
             step: "api-key" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           });
           setState((prev_18) => ({
@@ -529,14 +529,14 @@ function InstallGitHubApp(props: {
             step: "check-existing-secret",
           }));
         } else {
-          logEvent("tengu_install_github_app_step_completed", {
+          logEvent("maximo_install_github_app_step_completed", {
             step: "api-key" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           });
           // No existing secret, proceed to creating
           await runSetupGitHubActions(apiKeyToUse, state.secretName);
         }
       } else {
-        logEvent("tengu_install_github_app_step_completed", {
+        logEvent("maximo_install_github_app_step_completed", {
           step: "api-key" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         });
         // Error checking secrets, proceed anyway
@@ -563,7 +563,7 @@ function InstallGitHubApp(props: {
     }));
   };
   const handleCreateOAuthToken = useCallback(() => {
-    logEvent("tengu_install_github_app_step_completed", {
+    logEvent("maximo_install_github_app_step_completed", {
       step: "api-key" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     });
     setState((prev_22) => ({
@@ -573,7 +573,7 @@ function InstallGitHubApp(props: {
   }, []);
   const handleOAuthSuccess = useCallback(
     (token: string) => {
-      logEvent("tengu_install_github_app_step_completed", {
+      logEvent("maximo_install_github_app_step_completed", {
         step: "oauth-flow" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       });
       setState((prev_23) => ({
@@ -625,7 +625,7 @@ function InstallGitHubApp(props: {
       props.onDone("Installation cancelled by user");
       return;
     }
-    logEvent("tengu_install_github_app_step_completed", {
+    logEvent("maximo_install_github_app_step_completed", {
       step: "check-existing-workflow" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     });
     setState((prev_29) => ({
@@ -648,7 +648,7 @@ function InstallGitHubApp(props: {
   function handleDismissKeyDown(e: KeyboardEvent): void {
     e.preventDefault();
     if (state.step === "success") {
-      logEvent("tengu_install_github_app_completed", {});
+      logEvent("maximo_install_github_app_completed", {});
     }
     props.onDone(
       state.step === "success"
@@ -753,7 +753,7 @@ function InstallGitHubApp(props: {
         <WorkflowMultiselectDialog
           defaultSelections={state.selectedWorkflows}
           onSubmit={(selectedWorkflows) => {
-            logEvent("tengu_install_github_app_step_completed", {
+            logEvent("maximo_install_github_app_step_completed", {
               step: "select-workflows" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
             });
             setState((prev_31) => ({

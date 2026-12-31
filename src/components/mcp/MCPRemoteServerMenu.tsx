@@ -135,7 +135,7 @@ export function MCPRemoteServerMenu({
     try {
       const result = await reconnectMcpServer(server.name);
       const success = result.client.type === "connected";
-      logEvent("tengu_maximoai_mcp_auth_completed", {
+      logEvent("maximo_maximoai_mcp_auth_completed", {
         success,
       });
       if (success) {
@@ -150,7 +150,7 @@ export function MCPRemoteServerMenu({
         );
       }
     } catch (err) {
-      logEvent("tengu_maximoai_mcp_auth_completed", {
+      logEvent("maximo_maximoai_mcp_auth_completed", {
         success: false,
       });
       onComplete?.(handleReconnectError(err, server.name));
@@ -192,7 +192,7 @@ export function MCPRemoteServerMenu({
         },
       };
     });
-    logEvent("tengu_maximoai_mcp_clear_auth_completed", {});
+    logEvent("maximo_maximoai_mcp_clear_auth_completed", {});
     onComplete?.(`Disconnected from ${server.name}.`);
     setIsMaximoAIClearingAuth(false);
     setMaximoAIClearAuthUrl(null);
@@ -308,19 +308,19 @@ export function MCPRemoteServerMenu({
     }
     setMaximoAIAuthUrl(authUrl);
     setIsMaximoAIAuthenticating(true);
-    logEvent("tengu_maximoai_mcp_auth_started", {});
+    logEvent("maximo_maximoai_mcp_auth_started", {});
     await openBrowser(authUrl);
   }, [server.config]);
   const handleMaximoAIClearAuth = React.useCallback(() => {
     setIsMaximoAIClearingAuth(true);
-    logEvent("tengu_maximoai_mcp_clear_auth_started", {});
+    logEvent("maximo_maximoai_mcp_clear_auth_started", {});
   }, []);
   const handleToggleEnabled = React.useCallback(async () => {
     const wasEnabled = server.client.type !== "disabled";
     try {
       await toggleMcpServer(server.name);
       if (server.config.type === "maximoai-proxy") {
-        logEvent("tengu_maximoai_mcp_toggle", {
+        logEvent("maximo_maximoai_mcp_toggle", {
           new_state: (wasEnabled
             ? "disabled"
             : "enabled") as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -371,7 +371,7 @@ export function MCPRemoteServerMenu({
             },
           }
         );
-        logEvent("tengu_mcp_auth_config_authenticate", {
+        logEvent("maximo_mcp_auth_config_authenticate", {
           wasAuthenticated: server.isAuthenticated,
         });
         const result_0 = await reconnectMcpServer(server.name);
@@ -419,7 +419,7 @@ export function MCPRemoteServerMenu({
     if (server.config) {
       // First revoke the authentication tokens and clear all auth state
       await revokeServerTokens(server.name, server.config);
-      logEvent("tengu_mcp_auth_config_clear", {});
+      logEvent("maximo_mcp_auth_config_clear", {});
 
       // Disconnect the client and clear the cache
       await clearServerCache(server.name, {
@@ -819,7 +819,7 @@ export function MCPRemoteServerMenu({
                     try {
                       const result_1 = await reconnectMcpServer(server.name);
                       if (server.config.type === "maximoai-proxy") {
-                        logEvent("tengu_maximoai_mcp_reconnect", {
+                        logEvent("maximo_maximoai_mcp_reconnect", {
                           success: result_1.client.type === "connected",
                         });
                       }
@@ -830,7 +830,7 @@ export function MCPRemoteServerMenu({
                       onComplete?.(message_0);
                     } catch (err_2) {
                       if (server.config.type === "maximoai-proxy") {
-                        logEvent("tengu_maximoai_mcp_reconnect", {
+                        logEvent("maximo_maximoai_mcp_reconnect", {
                           success: false,
                         });
                       }

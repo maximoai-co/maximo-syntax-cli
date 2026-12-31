@@ -1,7 +1,7 @@
 import { c as _c } from "react-compiler-runtime";
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isFeedbackSurveyDisabled } from 'src/services/analytics/config.js';
-import { checkStatsigFeatureGate_CACHED_MAY_BE_STALE } from 'src/services/analytics/growthbook.js';
+import { checkStatsigFeatureGate_CACHED_MAY_BE_STALE } from 'src/services/analytics/featureFlags.js';
 import { type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS, logEvent } from 'src/services/analytics/index.js';
 import { shouldUseSessionMemoryCompaction } from '../../services/compact/sessionMemoryCompact.js';
 import type { Message } from '../../types/message.js';
@@ -11,7 +11,7 @@ import { logOTelEvent } from '../../utils/telemetry/events.js';
 import { useSurveyState } from './useSurveyState.js';
 import type { FeedbackSurveyResponse } from './utils.js';
 const HIDE_THANKS_AFTER_MS = 3000;
-const POST_COMPACT_SURVEY_GATE = 'tengu_post_compact_survey';
+const POST_COMPACT_SURVEY_GATE = 'maximo_post_compact_survey';
 const SURVEY_PROBABILITY = 0.2; // Show survey 20% of the time after compaction
 
 function hasMessageAfterBoundary(messages: Message[], boundaryUuid: string): boolean {
@@ -177,7 +177,7 @@ function _temp3(msg) {
 }
 function _temp2(appearanceId_0, selected) {
   const smCompactionEnabled_0 = shouldUseSessionMemoryCompaction();
-  logEvent("tengu_post_compact_survey_event", {
+  logEvent("maximo_post_compact_survey_event", {
     event_type: "responded" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     appearance_id: appearanceId_0 as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     response: selected as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -192,7 +192,7 @@ function _temp2(appearanceId_0, selected) {
 }
 function _temp(appearanceId) {
   const smCompactionEnabled = shouldUseSessionMemoryCompaction();
-  logEvent("tengu_post_compact_survey_event", {
+  logEvent("maximo_post_compact_survey_event", {
     event_type: "appeared" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     appearance_id: appearanceId as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     session_memory_compaction_enabled: smCompactionEnabled as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS

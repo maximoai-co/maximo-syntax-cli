@@ -8,25 +8,25 @@
  *
  * Left out on purpose, because they only steered Anthropic services that
  * the CLI no longer talks to:
- *   - tengu_1p_event_batch_config: pointed the event logger at Anthropic
- *   - tengu_event_sampling_config: only steered the Anthropic event logger
- *   - tengu_log_datadog_events: turned on Anthropic's Datadog sink
- *   - tengu_version_config: Anthropic's minimum version, not Maximo's
- *   - tengu_max_version_config: Anthropic's update kill switch, not Maximo's
- *   - tengu_bridge_min_version: Anthropic's remote-session version floor
+ *   - maximo_1p_event_batch_config: pointed the event logger at Anthropic
+ *   - maximo_event_sampling_config: only steered the Anthropic event logger
+ *   - maximo_log_datadog_events: turned on Anthropic's Datadog sink
+ *   - maximo_version_config: Anthropic's minimum version, not Maximo's
+ *   - maximo_max_version_config: Anthropic's update kill switch, not Maximo's
+ *   - maximo_bridge_min_version: Anthropic's remote-session version floor
  *
  * To change a value for one run, set MAXIMO_SYNTAX_FLAG_OVERRIDES to a JSON
- * object, for example '{"tengu_streaming_tool_execution2": false}'.
+ * object, for example '{"maximo_streaming_tool_execution2": false}'.
  */
 export const LOCAL_FLAG_DEFAULTS: Readonly<Record<string, unknown>> = Object.freeze({
-  tengu_agent_list_attach: false,
-  tengu_amber_flint: true,
-  tengu_amber_prism: false,
-  tengu_amber_wren: {
+  maximo_agent_list_attach: false,
+  maximo_amber_flint: true,
+  maximo_amber_prism: false,
+  maximo_amber_wren: {
     "maxTokens": 25000,
     "targetedRangeNudge": true
   },
-  tengu_auto_mode_config: {
+  maximo_auto_mode_config: {
     "editRemovalCap": 3000,
     "editRemovalVisibility": true,
     "enabled": "enabled",
@@ -73,11 +73,11 @@ export const LOCAL_FLAG_DEFAULTS: Readonly<Record<string, unknown>> = Object.fre
     },
     "twoStageClassifier": true
   },
-  tengu_bad_survey_transcript_ask_config: {
+  maximo_bad_survey_transcript_ask_config: {
     "probability": 0
   },
-  tengu_bramble_lintel: 7,
-  tengu_bridge_poll_interval_config: {
+  maximo_bramble_lintel: 7,
+  maximo_bridge_poll_interval_config: {
     "heartbeat_interval_ms": 0,
     "multisession_poll_interval_ms_at_capacity": 60000,
     "multisession_poll_interval_ms_not_at_capacity": 15000,
@@ -89,8 +89,8 @@ export const LOCAL_FLAG_DEFAULTS: Readonly<Record<string, unknown>> = Object.fre
     "session_keepalive_interval_v2_ms": 0,
     "watch_sessions": true
   },
-  tengu_bridge_repl_v2: true,
-  tengu_bridge_repl_v2_config: {
+  maximo_bridge_repl_v2: true,
+  maximo_bridge_repl_v2_config: {
     "connect_timeout_ms": 15000,
     "heartbeat_interval_ms": 20000,
     "heartbeat_jitter_fraction": 0.1,
@@ -105,29 +105,29 @@ export const LOCAL_FLAG_DEFAULTS: Readonly<Record<string, unknown>> = Object.fre
     "token_refresh_buffer_ms": 1500000,
     "uuid_dedup_buffer_size": 2000
   },
-  tengu_bridge_system_init: true,
-  tengu_ccr_bridge: false,
-  tengu_ccr_bridge_multi_session: false,
-  tengu_ccr_bundle_max_bytes: 104857600,
-  tengu_ccr_bundle_seed_enabled: true,
-  tengu_chair_sermon: false,
-  tengu_chomp_inflection: true,
-  tengu_chrome_auto_enable: false,
-  tengu_cobalt_harbor: false,
-  tengu_cobalt_lantern: true,
-  tengu_cobalt_raccoon: true,
-  tengu_collage_kaleidoscope: true,
-  tengu_compact_cache_prefix: false,
-  tengu_copper_bridge: false,
-  tengu_coral_fern: false,
-  tengu_cork_m4q: true,
-  tengu_desktop_upsell: {
+  maximo_bridge_system_init: true,
+  maximo_ccr_bridge: false,
+  maximo_ccr_bridge_multi_session: false,
+  maximo_ccr_bundle_max_bytes: 104857600,
+  maximo_ccr_bundle_seed_enabled: true,
+  maximo_chair_sermon: false,
+  maximo_chomp_inflection: true,
+  maximo_chrome_auto_enable: false,
+  maximo_cobalt_harbor: false,
+  maximo_cobalt_lantern: true,
+  maximo_cobalt_raccoon: true,
+  maximo_collage_kaleidoscope: true,
+  maximo_compact_cache_prefix: false,
+  maximo_copper_bridge: false,
+  maximo_coral_fern: false,
+  maximo_cork_m4q: true,
+  maximo_desktop_upsell: {
     "enable_shortcut_tip": true,
     "enable_startup_dialog": false
   },
-  tengu_destructive_command_warning: false,
-  tengu_dunwich_bell: false,
-  tengu_feedback_survey_config: {
+  maximo_destructive_command_warning: false,
+  maximo_dunwich_bell: false,
+  maximo_feedback_survey_config: {
     "hideThanksAfterMs": 3000,
     "minTimeBeforeFeedbackMs": 600000,
     "minTimeBetweenFeedbackMs": 43200000,
@@ -139,18 +139,18 @@ export const LOCAL_FLAG_DEFAULTS: Readonly<Record<string, unknown>> = Object.fre
     ],
     "probability": 0
   },
-  tengu_fgts: true,
-  tengu_frond_boric: {},
-  tengu_good_survey_transcript_ask_config: {
+  maximo_fgts: true,
+  maximo_frond_boric: {},
+  maximo_good_survey_transcript_ask_config: {
     "probability": 0
   },
-  tengu_grey_step2: {
+  maximo_grey_step2: {
     "dialogDescription": "Effort determines how long Claude thinks for when completing your task. We recommend medium effort for most tasks to balance speed and intelligence and maximize rate limits. Use ultrathink to trigger high effort when needed.",
     "dialogTitle": "We recommend medium effort for Opus",
     "enabled": true
   },
-  tengu_harbor: true,
-  tengu_harbor_ledger: [
+  maximo_harbor: true,
+  maximo_harbor_ledger: [
     {
       "marketplace": "claude-plugins-official",
       "plugin": "discord"
@@ -168,17 +168,17 @@ export const LOCAL_FLAG_DEFAULTS: Readonly<Record<string, unknown>> = Object.fre
       "plugin": "imessage"
     }
   ],
-  tengu_harbor_permissions: true,
-  tengu_hawthorn_steeple: false,
-  tengu_hawthorn_window: 200000,
-  tengu_herring_clock: false,
-  tengu_immediate_model_command: true,
-  tengu_jade_anvil_4: false,
-  tengu_kairos_cron: true,
-  tengu_kairos_cron_durable: false,
-  tengu_keybinding_customization_release: true,
-  tengu_lapis_finch: true,
-  tengu_malort_pedway: {
+  maximo_harbor_permissions: true,
+  maximo_hawthorn_steeple: false,
+  maximo_hawthorn_window: 200000,
+  maximo_herring_clock: false,
+  maximo_immediate_model_command: true,
+  maximo_jade_anvil_4: false,
+  maximo_kairos_cron: true,
+  maximo_kairos_cron_durable: false,
+  maximo_keybinding_customization_release: true,
+  maximo_lapis_finch: true,
+  maximo_malort_pedway: {
     "autoTargetDisplay": true,
     "clipboardPasteMultiline": true,
     "coordinateMode": "pixels",
@@ -188,21 +188,21 @@ export const LOCAL_FLAG_DEFAULTS: Readonly<Record<string, unknown>> = Object.fre
     "pixelValidation": false,
     "screenshotFilter": true
   },
-  tengu_marble_sandcastle: false,
-  tengu_miraculo_the_bard: false,
-  tengu_moth_copse: false,
-  tengu_onyx_plover: {
+  maximo_marble_sandcastle: false,
+  maximo_miraculo_the_bard: false,
+  maximo_moth_copse: false,
+  maximo_onyx_plover: {
     "enabled": false,
     "minHours": 24,
     "minSessions": 3,
     "remoteEnabled": false
   },
-  tengu_otk_slot_v1: false,
-  tengu_passport_quail: false,
-  tengu_pewter_ledger: "OFF",
-  tengu_plugin_official_mkt_git_fallback: true,
-  tengu_post_compact_survey: false,
-  tengu_prompt_cache_1h_config: {
+  maximo_otk_slot_v1: false,
+  maximo_passport_quail: false,
+  maximo_pewter_ledger: "OFF",
+  maximo_plugin_official_mkt_git_fallback: true,
+  maximo_post_compact_survey: false,
+  maximo_prompt_cache_1h_config: {
     "allowlist": [
       "repl_main_thread*",
       "sdk",
@@ -215,28 +215,28 @@ export const LOCAL_FLAG_DEFAULTS: Readonly<Record<string, unknown>> = Object.fre
       "extract_memories"
     ]
   },
-  tengu_prompt_suggestion: true,
-  tengu_read_dedup_killswitch: false,
-  tengu_review_bughunter_config: {
+  maximo_prompt_suggestion: true,
+  maximo_read_dedup_killswitch: false,
+  maximo_review_bughunter_config: {
     "enabled": false
   },
-  tengu_sage_compass: {},
-  tengu_scratch: false,
-  tengu_session_memory: false,
-  tengu_sessions_elevated_auth_enforcement: true,
-  tengu_slate_thimble: false,
-  tengu_sm_config: {
+  maximo_sage_compass: {},
+  maximo_scratch: false,
+  maximo_session_memory: false,
+  maximo_sessions_elevated_auth_enforcement: true,
+  maximo_slate_thimble: false,
+  maximo_sm_config: {
     "minimumMessageTokensToInit": 150000,
     "minimumTokensBetweenUpdate": 40000,
     "toolCallsBetweenUpdates": 10
   },
-  tengu_streaming_tool_execution2: true,
-  tengu_surreal_dali: true,
-  tengu_tern_alloy: "copy_a",
-  tengu_tide_elm: "off",
-  tengu_timber_lark: "copy_a",
-  tengu_tool_pear: false,
-  tengu_tool_search_unsupported_models: [
+  maximo_streaming_tool_execution2: true,
+  maximo_surreal_dali: true,
+  maximo_tern_alloy: "copy_a",
+  maximo_tide_elm: "off",
+  maximo_timber_lark: "copy_a",
+  maximo_tool_pear: false,
+  maximo_tool_search_unsupported_models: [
     "claude-3-5-haiku",
     "claude-3-haiku",
     "claude-3-opus",
@@ -244,11 +244,11 @@ export const LOCAL_FLAG_DEFAULTS: Readonly<Record<string, unknown>> = Object.fre
     "claude-3-5-sonnet",
     "claude-3-7-sonnet"
   ],
-  tengu_trace_lantern: false,
-  tengu_turtle_carbon: true,
-  tengu_vscode_onboarding: true,
-  tengu_willow_mode: "hint_v2",
-  tengu_worktree_mode: true,
+  maximo_trace_lantern: false,
+  maximo_turtle_carbon: true,
+  maximo_vscode_onboarding: true,
+  maximo_willow_mode: "hint_v2",
+  maximo_worktree_mode: true,
 })
 
-export const LOCAL_FLAG_DEFAULTS_EXCLUDED: readonly string[] = ["tengu_1p_event_batch_config", "tengu_event_sampling_config", "tengu_log_datadog_events", "tengu_version_config", "tengu_max_version_config", "tengu_bridge_min_version"]
+export const LOCAL_FLAG_DEFAULTS_EXCLUDED: readonly string[] = ["maximo_1p_event_batch_config", "maximo_event_sampling_config", "maximo_log_datadog_events", "maximo_version_config", "maximo_max_version_config", "maximo_bridge_min_version"]

@@ -559,7 +559,7 @@ export async function installPluginFromMarketplace({
     // non-official) because dbt external_maximo_syntax_plugin_installs.sql
     // extracts $.plugin_id for official-marketplace install tracking. Other
     // plugin lifecycle events drop the blob key — no downstream consumers.
-    logEvent('tengu_plugin_installed', {
+    logEvent('maximo_plugin_installed', {
       _PROTO_plugin_name:
         entry.name as AnalyticsMetadata_I_VERIFIED_THIS_IS_PII_TAGGED,
       _PROTO_marketplace_name:

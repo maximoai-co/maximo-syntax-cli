@@ -9,7 +9,7 @@ const teamMemPaths = feature("TEAMMEM")
   : null;
 
 import { getKairosActive, getOriginalCwd } from "../bootstrap/state.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../services/analytics/growthbook.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "../services/analytics/featureFlags.js";
 /* eslint-enable @typescript-eslint/no-require-imports */
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -173,7 +173,7 @@ function logMemoryDirCounts(
           subdirCount++;
         }
       }
-      logEvent("tengu_memdir_loaded", {
+      logEvent("maximo_memdir_loaded", {
         ...baseMetadata,
         total_file_count: fileCount,
         total_subdir_count: subdirCount,
@@ -181,7 +181,7 @@ function logMemoryDirCounts(
     },
     () => {
       // Directory unreadable — log without counts
-      logEvent("tengu_memdir_loaded", baseMetadata);
+      logEvent("maximo_memdir_loaded", baseMetadata);
     }
   );
 }
@@ -424,7 +424,7 @@ function buildAssistantDailyLogPrompt(skipIndex = false): string {
  * Build the "Searching past context" section if the feature gate is enabled.
  */
 export function buildSearchingPastContextSection(autoMemDir: string): string[] {
-  if (!getFeatureValue_CACHED_MAY_BE_STALE("tengu_coral_fern", false)) {
+  if (!getFeatureValue_CACHED_MAY_BE_STALE("maximo_coral_fern", false)) {
     return [];
   }
   const projectDir = getProjectDir(getOriginalCwd());
@@ -471,14 +471,14 @@ export async function loadMemoryPrompt(): Promise<string | null> {
   const autoEnabled = isAutoMemoryEnabled();
 
   const skipIndex = getFeatureValue_CACHED_MAY_BE_STALE(
-    "tengu_moth_copse",
+    "maximo_moth_copse",
     false
   );
 
   // KAIROS daily-log mode takes precedence over TEAMMEM: the append-only
   // log paradigm does not compose with team sync (which expects a shared
   // MEMORY.md that both sides read + write). Gating on `autoEnabled` here
-  // means the !autoEnabled case falls through to the tengu_memdir_disabled
+  // means the !autoEnabled case falls through to the maximo_memdir_disabled
   // telemetry block below, matching the non-KAIROS path.
   if (feature("KAIROS") && autoEnabled && getKairosActive()) {
     logMemoryDirCounts(getAutoMemPath(), {
@@ -540,7 +540,7 @@ export async function loadMemoryPrompt(): Promise<string | null> {
     ).join("\n");
   }
 
-  logEvent("tengu_memdir_disabled", {
+  logEvent("maximo_memdir_disabled", {
     disabled_by_env_var: isEnvTruthy(
       process.env.MAXIMO_SYNTAX_DISABLE_AUTO_MEMORY
     ),
@@ -551,8 +551,8 @@ export async function loadMemoryPrompt(): Promise<string | null> {
   // Gate on the GB flag directly, not isTeamMemoryEnabled() — that function
   // checks isAutoMemoryEnabled() first, which is definitionally false in this
   // branch. We want "was this user in the team-memory cohort at all."
-  if (getFeatureValue_CACHED_MAY_BE_STALE("tengu_herring_clock", false)) {
-    logEvent("tengu_team_memdir_disabled", {});
+  if (getFeatureValue_CACHED_MAY_BE_STALE("maximo_herring_clock", false)) {
+    logEvent("maximo_team_memdir_disabled", {});
   }
   return null;
 }

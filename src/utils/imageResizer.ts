@@ -421,7 +421,7 @@ export async function maybeResizeAndDownsampleImageBuffer(
     logError(error as Error)
     const errorType = classifyImageError(error)
     const errorMsg = errorMessage(error)
-    logEvent('tengu_image_resize_failed', {
+    logEvent('maximo_image_resize_failed', {
       original_size_bytes: originalSize,
       error_type: errorType,
       error_message_hash: hashString(errorMsg),
@@ -452,7 +452,7 @@ export async function maybeResizeAndDownsampleImageBuffer(
     // dimensions exceed the client-side quality hint; the vision provider can
     // resize it server-side. Rejecting it here makes valid Read results fail.
     if (base64Size <= API_IMAGE_MAX_BASE64_SIZE) {
-      logEvent('tengu_image_resize_fallback', {
+      logEvent('maximo_image_resize_fallback', {
         original_size_bytes: originalSize,
         base64_size_bytes: base64Size,
         error_type: errorType,
@@ -601,7 +601,7 @@ export async function compressImageBuffer(
     logError(error as Error)
     const errorType = classifyImageError(error)
     const errorMsg = errorMessage(error)
-    logEvent('tengu_image_compress_failed', {
+    logEvent('maximo_image_compress_failed', {
       original_size_bytes: imageBuffer.length,
       max_bytes: maxBytes,
       error_type: errorType,

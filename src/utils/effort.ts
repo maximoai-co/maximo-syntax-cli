@@ -3,7 +3,7 @@ import { isUltrathinkEnabled } from "./thinking.js";
 import { atlasDefaultEffort } from "./atlasEffort.js";
 import { getInitialSettings } from "./settings/settings.js";
 import { isProSubscriber, isMaxSubscriber, isTeamSubscriber } from "./auth.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "src/services/analytics/growthbook.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "src/services/analytics/featureFlags.js";
 import { getAPIProvider } from "./model/providers.js";
 import { get3PModelCapabilityOverride } from "./model/modelSupportOverrides.js";
 import { isEnvTruthy } from "./envUtils.js";
@@ -310,7 +310,7 @@ const OPUS_DEFAULT_EFFORT_CONFIG_DEFAULT: OpusDefaultEffortConfig = {
 
 export function getOpusDefaultEffortConfig(): OpusDefaultEffortConfig {
   const config = getFeatureValue_CACHED_MAY_BE_STALE(
-    "tengu_grey_step2",
+    "maximo_grey_step2",
     OPUS_DEFAULT_EFFORT_CONFIG_DEFAULT
   );
   return {
@@ -363,7 +363,7 @@ export function getDefaultEffortForModel(
   // that can greatly affect model quality and bashing.
 
   // Default effort on Opus 4.6 to medium for Pro.
-  // Max/Team also get medium when the tengu_grey_step2 config is enabled.
+  // Max/Team also get medium when the maximo_grey_step2 config is enabled.
   if (model.toLowerCase().includes("opus-4-6")) {
     if (isProSubscriber()) {
       return "medium";

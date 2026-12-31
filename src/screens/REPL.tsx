@@ -260,7 +260,7 @@ import {
   logEvent,
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 } from "src/services/analytics/index.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "src/services/analytics/growthbook.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "src/services/analytics/featureFlags.js";
 import {
   textForResubmit,
   handleMessageFromStream,
@@ -1676,7 +1676,7 @@ export function REPL({
   // the title spinner in terminals that render both. When the flag is
   // on, the user-facing config setting controls whether it's active.
   const tabStatusGateEnabled = getFeatureValue_CACHED_MAY_BE_STALE(
-    "tengu_terminal_sidebar",
+    "maximo_terminal_sidebar",
     false
   );
   const showStatusInTerminalTab =
@@ -2628,14 +2628,14 @@ export function REPL({
 
         // Clear input to ensure no residual state
         setInputValue("");
-        logEvent("tengu_session_resumed", {
+        logEvent("maximo_session_resumed", {
           entrypoint:
             entrypoint as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           success: true,
           resume_duration_ms: Math.round(performance.now() - resumeStart),
         });
       } catch (error) {
-        logEvent("tengu_session_resumed", {
+        logEvent("maximo_session_resumed", {
           entrypoint:
             entrypoint as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           success: false,
@@ -2657,7 +2657,7 @@ export function REPL({
   const bashTools = useRef(new Set<string>());
   const bashToolsProcessedIdx = useRef(0);
   // Session-scoped skill discovery tracking (feeds was_discovered on
-  // tengu_skill_tool_invocation). Must persist across getToolUseContext
+  // maximo_skill_tool_invocation). Must persist across getToolUseContext
   // rebuilds within a session: turn-0 discovery writes via processUserInput
   // before onQuery builds its own context, and discovery on turn N must
   // still attribute a SkillTool call on turn N+k. Cleared in clearConversation.
@@ -2972,7 +2972,7 @@ export function REPL({
   useEffect(() => {
     const totalCost = getTotalCost();
     if (totalCost >= 5 /* $5 */ && !showCostDialog && !haveShownCostDialog) {
-      logEvent("tengu_cost_threshold_reached", {});
+      logEvent("maximo_cost_threshold_reached", {});
       // Mark as shown even if the dialog won't render (no console billing
       // access). Otherwise this effect re-fires on every message change for
       // the rest of the session — 200k+ spurious events observed.
@@ -3644,7 +3644,7 @@ export function REPL({
       void maybeMarkProjectOnboardingComplete();
 
       // Extract a session title from the first real user message. One-shot
-      // via ref (was tengu_birch_mist experiment: first-message-only to save
+      // via ref (was maximo_birch_mist experiment: first-message-only to save
       // Haiku calls). The ref replaces the old `messages.length <= 1` check,
       // which was broken by SessionStart hook messages (prepended via
       // useDeferredHookMessages) and attachment messages (appended by
@@ -3934,7 +3934,7 @@ export function REPL({
       // Returns null if already running — no separate check-then-set.
       const thisGeneration = queryGuard.tryStart();
       if (thisGeneration === null) {
-        logEvent("tengu_concurrent_onquery_detected", {});
+        logEvent("maximo_concurrent_onquery_detected", {});
 
         // Extract and enqueue user message text, skipping meta messages
         // (e.g. expanded skill content, tick prompts) that should not be
@@ -3949,7 +3949,7 @@ export function REPL({
               mode: "prompt",
             });
             if (i === 0) {
-              logEvent("tengu_concurrent_onquery_enqueued", {});
+              logEvent("maximo_concurrent_onquery_enqueued", {});
             }
           });
         return;
@@ -4340,7 +4340,7 @@ export function REPL({
               getCommandName(cmd) === commandName)
         );
         if (matchingCommand?.name === "clear" && idleHintShownRef.current) {
-          logEvent("tengu_idle_return_action", {
+          logEvent("maximo_idle_return_action", {
             action:
               "hint_converted" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
             variant:
@@ -4378,11 +4378,11 @@ export function REPL({
             (sum, r) => sum + (pastedContents[r.id]?.content.length ?? 0),
             0
           );
-          logEvent("tengu_paste_text", {
+          logEvent("maximo_paste_text", {
             pastedTextCount,
             pastedTextBytes,
           });
-          logEvent("tengu_immediate_command_executed", {
+          logEvent("maximo_immediate_command_executed", {
             commandName:
               matchingCommand.name as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
             fromKeybinding: options?.fromKeybinding ?? false,
@@ -4495,11 +4495,11 @@ export function REPL({
       }
 
       // Idle-return: prompt returning users to start fresh when the
-      // conversation is large and the cache is cold. tengu_willow_mode
+      // conversation is large and the cache is cold. maximo_willow_mode
       // controls treatment: "dialog" (blocking), "hint" (notification), "off".
       {
         const willowMode = getFeatureValue_CACHED_MAY_BE_STALE(
-          "tengu_willow_mode",
+          "maximo_willow_mode",
           "off"
         );
         const idleThresholdMin = Number(
@@ -4985,7 +4985,7 @@ export function REPL({
       const prev = messagesRef.current;
       const messageIndex = prev.lastIndexOf(message);
       if (messageIndex === -1) return;
-      logEvent("tengu_conversation_rewind", {
+      logEvent("maximo_conversation_rewind", {
         preRewindMessageCount: prev.length,
         postRewindMessageCount: messageIndex,
         messagesRemoved: prev.length - messageIndex,
@@ -5354,7 +5354,7 @@ export function REPL({
     if (lastQueryCompletionTime === 0) return;
     if (isLoading) return;
     const willowMode: string = getFeatureValue_CACHED_MAY_BE_STALE(
-      "tengu_willow_mode",
+      "maximo_willow_mode",
       "off"
     );
     if (willowMode !== "hint" && willowMode !== "hint_v2") return;
@@ -5395,7 +5395,7 @@ export function REPL({
           timeoutMs: 0x7fffffff,
         });
         hintRef.current = mode;
-        logEvent("tengu_idle_return_action", {
+        logEvent("maximo_idle_return_action", {
           action:
             "hint_shown" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           variant:
@@ -5486,7 +5486,7 @@ export function REPL({
     // Assistant mode bypasses the isLoading gate (the proactive tick →
     // Sleep → tick loop would otherwise starve the scheduler).
     // kairosEnabled is set once in initialState (main.tsx) and never mutated — no
-    // subscription needed. The tengu_kairos_cron runtime gate is checked inside
+    // subscription needed. The maximo_kairos_cron runtime gate is checked inside
     // useScheduledTasks's effect (not here) since wrapping a hook call in a dynamic
     // condition would break rules-of-hooks.
     const assistantMode = store.getState().kairosEnabled;
@@ -6605,7 +6605,7 @@ export function REPL({
                         ...current,
                         hasAcknowledgedCostThreshold: true,
                       }));
-                      logEvent("tengu_cost_threshold_acknowledged", {});
+                      logEvent("maximo_cost_threshold_acknowledged", {});
                     }}
                   />
                 )}
@@ -6616,7 +6616,7 @@ export function REPL({
                     onDone={async (action) => {
                       const pending = idleReturnPending;
                       setIdleReturnPending(null);
-                      logEvent("tengu_idle_return_action", {
+                      logEvent("maximo_idle_return_action", {
                         action:
                           action as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
                         idleMinutes: Math.round(pending.idleMinutes),

@@ -45,7 +45,7 @@ export function Onboarding({ onDone }: Props): React.ReactNode {
   const [oauthEnabled] = useState(() => isAnthropicAuthEnabled());
   const [theme, setTheme] = useTheme();
   useEffect(() => {
-    logEvent("tengu_began_setup", {
+    logEvent("maximo_began_setup", {
       oauthEnabled,
     });
   }, [oauthEnabled]);
@@ -53,7 +53,7 @@ export function Onboarding({ onDone }: Props): React.ReactNode {
     if (currentStepIndex < steps.length - 1) {
       const nextIndex = currentStepIndex + 1;
       setCurrentStepIndex(nextIndex);
-      logEvent("tengu_onboarding_step", {
+      logEvent("maximo_onboarding_step", {
         oauthEnabled,
         stepId: steps[nextIndex]
           ?.id as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,

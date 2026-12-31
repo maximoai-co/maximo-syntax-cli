@@ -2,7 +2,7 @@ import { c as _c } from "react-compiler-runtime";
 import * as React from "react";
 import { useEffect, useState } from "react";
 import { Box, Text } from "../../ink.js";
-import { getDynamicConfig_CACHED_MAY_BE_STALE } from "../../services/analytics/growthbook.js";
+import { getDynamicConfig_CACHED_MAY_BE_STALE } from "../../services/analytics/featureFlags.js";
 import { logEvent } from "../../services/analytics/index.js";
 import { getGlobalConfig, saveGlobalConfig } from "../../utils/config.js";
 import { Select } from "../CustomSelect/select.js";
@@ -18,7 +18,7 @@ const DESKTOP_UPSELL_DEFAULT: DesktopUpsellConfig = {
 };
 export function getDesktopUpsellConfig(): DesktopUpsellConfig {
   return getDynamicConfig_CACHED_MAY_BE_STALE(
-    "tengu_desktop_upsell",
+    "maximo_desktop_upsell",
     DESKTOP_UPSELL_DEFAULT
   );
 }
@@ -183,7 +183,7 @@ function _temp() {
       desktopUpsellSeenCount: newCount,
     };
   });
-  logEvent("tengu_desktop_upsell_shown", {
+  logEvent("maximo_desktop_upsell_shown", {
     seen_count: newCount,
   });
 }

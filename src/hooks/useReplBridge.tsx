@@ -20,7 +20,7 @@ import type {
 } from "../entrypoints/agentSdkTypes.js";
 import type { SDKControlResponse } from "../entrypoints/sdk/controlTypes.js";
 import { Text } from "../ink.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../services/analytics/growthbook.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "../services/analytics/featureFlags.js";
 import {
   useAppState,
   useAppStateStore,
@@ -359,7 +359,7 @@ export function useReplBridge(
                 // so the connected-state transition isn't blocked.
                 if (
                   getFeatureValue_CACHED_MAY_BE_STALE(
-                    "tengu_bridge_system_init",
+                    "maximo_bridge_system_init",
                     false
                   )
                 ) {

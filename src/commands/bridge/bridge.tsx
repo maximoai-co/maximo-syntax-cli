@@ -60,7 +60,7 @@ function BridgeToggle(t0) {
           return;
         }
         if (error) {
-          logEvent("tengu_bridge_command", {
+          logEvent("maximo_bridge_command", {
             action: "preflight_failed" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS
           });
           onDone(error, {
@@ -84,7 +84,7 @@ function BridgeToggle(t0) {
           });
           return;
         }
-        logEvent("tengu_bridge_command", {
+        logEvent("maximo_bridge_command", {
           action: "connect" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS
         });
         setAppState(prev_0 => {
@@ -194,7 +194,7 @@ function BridgeDisconnectDialog(t0) {
   if ($[4] !== onDone || $[5] !== setAppState) {
     t3 = function handleDisconnect() {
       setAppState(_temp7);
-      logEvent("tengu_bridge_command", {
+      logEvent("maximo_bridge_command", {
         action: "disconnect" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS
       });
       onDone(REMOTE_CONTROL_DISCONNECTED_MSG, {

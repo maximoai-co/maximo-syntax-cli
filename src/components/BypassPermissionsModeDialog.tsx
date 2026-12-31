@@ -25,7 +25,7 @@ export function BypassPermissionsModeDialog(t0) {
     t2 = function onChange(value) {
       bb3: switch (value) {
         case "accept": {
-          logEvent("tengu_bypass_permissions_mode_dialog_accept", {});
+          logEvent("maximo_bypass_permissions_mode_dialog_accept", {});
           updateSettingsForSource("userSettings", {
             skipDangerousModePermissionPrompt: true,
           });
@@ -108,5 +108,5 @@ function _temp2() {
   gracefulShutdownSync(0);
 }
 function _temp() {
-  logEvent("tengu_bypass_permissions_mode_dialog_shown", {});
+  logEvent("maximo_bypass_permissions_mode_dialog_shown", {});
 }

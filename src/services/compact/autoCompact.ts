@@ -15,7 +15,7 @@ import { hasExactErrorMessage } from '../../utils/errors.js'
 import type { CacheSafeParams } from '../../utils/forkedAgent.js'
 import { logError } from '../../utils/log.js'
 import { tokenCountWithEstimation } from '../../utils/tokens.js'
-import { getFeatureValue_CACHED_MAY_BE_STALE } from '../analytics/growthbook.js'
+import { getFeatureValue_CACHED_MAY_BE_STALE } from '../analytics/featureFlags.js'
 import { getCachedMaximoModelLimits } from '../api/maximoModels.js'
 import { notifyCompaction } from '../api/promptCacheBreakDetection.js'
 import { setLastSummarizedMessageId } from '../SessionMemory/sessionMemoryUtils.js'
@@ -321,7 +321,7 @@ export async function shouldAutoCompact(
   // trySessionMemoryCompaction in the query loop — the /compact call site
   // still tries session memory first. Revisit if reactive-only graduates.
   if (feature('REACTIVE_COMPACT')) {
-    if (getFeatureValue_CACHED_MAY_BE_STALE('tengu_cobalt_raccoon', false)) {
+    if (getFeatureValue_CACHED_MAY_BE_STALE('maximo_cobalt_raccoon', false)) {
       return false
     }
   }
@@ -441,7 +441,7 @@ export async function autoCompactIfNeeded(
       runPostCompactCleanup(querySource)
       // Reset cache read baseline so the post-compact drop isn't flagged as a
       // break. compactConversation does this internally; SM-compact doesn't.
-      // BQ 2026-03-01: missing this made 20% of tengu_prompt_cache_break events
+      // BQ 2026-03-01: missing this made 20% of maximo_prompt_cache_break events
       // false positives (systemPromptChanged=true, timeSinceLastAssistantMsg=-1).
       if (feature('PROMPT_CACHE_BREAK_DETECTION')) {
         notifyCompaction(querySource ?? 'compact', toolUseContext.agentId)

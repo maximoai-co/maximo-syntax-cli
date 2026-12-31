@@ -1,4 +1,4 @@
-import { getFeatureValue_CACHED_MAY_BE_STALE } from '../../services/analytics/growthbook.js'
+import { getFeatureValue_CACHED_MAY_BE_STALE } from '../../services/analytics/featureFlags.js'
 
 /**
  * Runtime gate for /ultrareview. GB config's `enabled` field controls
@@ -9,6 +9,6 @@ export function isUltrareviewEnabled(): boolean {
   const cfg = getFeatureValue_CACHED_MAY_BE_STALE<Record<
     string,
     unknown
-  > | null>('tengu_review_bughunter_config', null)
+  > | null>('maximo_review_bughunter_config', null)
   return cfg?.enabled === true
 }

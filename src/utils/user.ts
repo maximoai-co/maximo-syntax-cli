@@ -29,7 +29,7 @@ export type GitHubActionsMetadata = {
 
 /**
  * Core user data used as base for all analytics providers.
- * This is also the format used by GrowthBook.
+ * This is also the format feature flags are evaluated against.
  */
 export type CoreUserData = {
   deviceId: string
@@ -128,7 +128,7 @@ export const getCoreUserData = memoize(
 )
 
 /**
- * Get user data for GrowthBook (same as core data with analytics metadata).
+ * Get user data for feature flags (same as core data with analytics metadata).
  */
 export function getUserForGrowthBook(): CoreUserData {
   return getCoreUserData(true)

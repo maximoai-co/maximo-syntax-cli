@@ -10,7 +10,7 @@ import {
 } from "../bridge/bridgeStatusUtil.js";
 import { feature } from "bun:bundle";
 import { getKairosActive, getUserMsgOptIn } from "../bootstrap/state.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../services/analytics/growthbook.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "../services/analytics/featureFlags.js";
 import { isEnvTruthy } from "../utils/envUtils.js";
 import { count } from "../utils/array.js";
 import sample from "lodash-es/sample.js";
@@ -95,7 +95,7 @@ export function SpinnerWithVerb(props: Props): React.ReactNode {
     (getKairosActive() ||
       (getUserMsgOptIn() &&
         (briefEnvEnabled ||
-          getFeatureValue_CACHED_MAY_BE_STALE("tengu_kairos_brief", false)))) &&
+          getFeatureValue_CACHED_MAY_BE_STALE("maximo_kairos_brief", false)))) &&
     isBriefOnly &&
     !viewingAgentTaskId
   ) {

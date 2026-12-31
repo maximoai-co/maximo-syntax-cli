@@ -3,7 +3,7 @@ import chalk from "chalk";
 import { randomUUID } from "crypto";
 import React from "react";
 import { getOriginalCwd, getSessionId } from "src/bootstrap/state.js";
-import { checkGate_CACHED_OR_BLOCKING } from "src/services/analytics/growthbook.js";
+import { checkGate_CACHED_OR_BLOCKING } from "src/services/analytics/featureFlags.js";
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
@@ -222,7 +222,7 @@ export async function validateGitState(): Promise<void> {
     ignoreUntracked: true,
   });
   if (!isClean) {
-    logEvent("tengu_teleport_error_git_not_clean", {});
+    logEvent("maximo_teleport_error_git_not_clean", {});
     const error = new TeleportOperationError(
       "Git working directory is not clean. Please commit or stash your changes before using --teleport.",
       chalk.red(
@@ -357,7 +357,7 @@ async function checkoutBranch(branchName: string): Promise<void> {
     }
   }
   if (checkoutCode !== 0) {
-    logEvent("tengu_teleport_error_branch_checkout_failed", {});
+    logEvent("maximo_teleport_error_branch_checkout_failed", {});
     throw new TeleportOperationError(
       `Failed to checkout branch '${branchName}': ${checkoutStderr}`,
       chalk.red(`Failed to checkout branch '${branchName}'\n`)
@@ -557,7 +557,7 @@ export async function teleportResumeCodeSession(
   try {
     const accessToken = getMaximoAIOAuthTokens()?.accessToken;
     if (!accessToken) {
-      logEvent("tengu_teleport_resume_error", {
+      logEvent("maximo_teleport_resume_error", {
         error_type:
           "no_access_token" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       });
@@ -569,7 +569,7 @@ export async function teleportResumeCodeSession(
     // Get organization UUID
     const orgUUID = await getOrganizationUUID();
     if (!orgUUID) {
-      logEvent("tengu_teleport_resume_error", {
+      logEvent("maximo_teleport_resume_error", {
         error_type:
           "no_org_uuid" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       });
@@ -588,7 +588,7 @@ export async function teleportResumeCodeSession(
         // Proceed with teleport
         break;
       case "not_in_repo": {
-        logEvent("tengu_teleport_error_repo_not_in_git_dir_sessions_api", {
+        logEvent("maximo_teleport_error_repo_not_in_git_dir_sessions_api", {
           sessionId:
             sessionId as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         });
@@ -608,7 +608,7 @@ export async function teleportResumeCodeSession(
         );
       }
       case "mismatch": {
-        logEvent("tengu_teleport_error_repo_mismatch_sessions_api", {
+        logEvent("maximo_teleport_error_repo_mismatch_sessions_api", {
           sessionId:
             sessionId as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         });
@@ -663,7 +663,7 @@ export async function teleportResumeCodeSession(
     }
     const err = toError(error);
     logError(err);
-    logEvent("tengu_teleport_resume_error", {
+    logEvent("maximo_teleport_resume_error", {
       error_type:
         "resume_session_id_catch" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     });
@@ -685,7 +685,7 @@ async function handleTeleportPrerequisites(
   const errors = await getTeleportErrors();
   if (errors.size > 0) {
     // Log teleport errors detected
-    logEvent("tengu_teleport_errors_detected", {
+    logEvent("maximo_teleport_errors_detected", {
       error_types: Array.from(errors).join(
         ","
       ) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -703,7 +703,7 @@ async function handleTeleportPrerequisites(
               errorsToIgnore={errorsToIgnore}
               onComplete={() => {
                 // Log when errors are resolved
-                logEvent("tengu_teleport_errors_resolved", {
+                logEvent("maximo_teleport_errors_resolved", {
                   error_types: Array.from(errors).join(
                     ","
                   ) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -816,7 +816,7 @@ export async function teleportFromSessionsAPI(
 
     // Handle 404 specifically
     if (axios.isAxiosError(error) && error.response?.status === 404) {
-      logEvent("tengu_teleport_error_session_not_found_404", {
+      logEvent("maximo_teleport_error_session_not_found_404", {
         sessionId:
           sessionId as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       });
@@ -1086,7 +1086,7 @@ export async function teleportToRemote(options: {
           return null;
         }
         seedBundleFileId = bundle.fileId;
-        logEvent("tengu_teleport_bundle_mode", {
+        logEvent("maximo_teleport_bundle_mode", {
           size_bytes: bundle.bundleSizeBytes,
           scope:
             bundle.scope as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -1213,7 +1213,7 @@ export async function teleportToRemote(options: {
       !options.skipBundle &&
       gitRoot !== null &&
       (isEnvTruthy(process.env.CCR_ENABLE_BUNDLE) ||
-        (await checkGate_CACHED_OR_BLOCKING("tengu_ccr_bundle_seed_enabled")));
+        (await checkGate_CACHED_OR_BLOCKING("maximo_ccr_bundle_seed_enabled")));
     if (repoInfo && !forceBundle) {
       if (repoInfo.host === "github.com") {
         ghViable = await checkGithubAppInstalled(
@@ -1320,7 +1320,7 @@ export async function teleportToRemote(options: {
         return null;
       }
       seedBundleFileId = bundle.fileId;
-      logEvent("tengu_teleport_bundle_mode", {
+      logEvent("maximo_teleport_bundle_mode", {
         size_bytes: bundle.bundleSizeBytes,
         scope:
           bundle.scope as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -1329,7 +1329,7 @@ export async function teleportToRemote(options: {
           sourceReason as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       });
     }
-    logEvent("tengu_teleport_source_decision", {
+    logEvent("maximo_teleport_source_decision", {
       reason:
         sourceReason as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       path: (gitSource

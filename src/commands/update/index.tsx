@@ -77,7 +77,7 @@ function UpdateUI({ onDone }: { onDone: LocalJSXCommandOnDone }) {
         }
 
         setState({ type: "updating" });
-        logEvent("tengu_update_command_started", {});
+        logEvent("maximo_update_command_started", {});
         // Installs the exact version found on the chosen channel (latest by
         // default, or next), from the user's home dir.
         const result = await installGlobalPackage(latest);

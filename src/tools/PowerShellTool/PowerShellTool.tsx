@@ -818,7 +818,7 @@ export const PowerShellTool = buildTool({
       const finalStderr = [result.stderr || "", stderrForShellReset]
         .filter(Boolean)
         .join("\n");
-      logEvent("tengu_powershell_tool_command_executed", {
+      logEvent("maximo_powershell_tool_command_executed", {
         command_type: getCommandTypeForLogging(input.command),
         stdout_length: compressedStdout.length,
         stderr_length: finalStderr.length,
@@ -1038,7 +1038,7 @@ async function* runPowerShellCommand({
   if (shellCommand.onTimeout && shouldAutoBackground) {
     shellCommand.onTimeout((backgroundFn) => {
       startBackgrounding(
-        "tengu_powershell_command_timeout_backgrounded",
+        "maximo_powershell_command_timeout_backgrounded",
         backgroundFn
       );
     });
@@ -1061,7 +1061,7 @@ async function* runPowerShellCommand({
       ) {
         assistantAutoBackgrounded = true;
         startBackgrounding(
-          "tengu_powershell_command_assistant_auto_backgrounded"
+          "maximo_powershell_command_assistant_auto_backgrounded"
         );
       }
     }, ASSISTANT_BLOCKING_BUDGET_MS).unref();
@@ -1072,7 +1072,7 @@ async function* runPowerShellCommand({
   // regardless of the command type (isAutobackgroundingAllowed only applies to automatic backgrounding)
   if (run_in_background === true && !isBackgroundTasksDisabled) {
     const shellId = await spawnBackgroundTask();
-    logEvent("tengu_powershell_command_explicitly_backgrounded", {
+    logEvent("maximo_powershell_command_explicitly_backgrounded", {
       command_type: getCommandTypeForLogging(command),
     });
     return {
@@ -1162,7 +1162,7 @@ async function* runPowerShellCommand({
       ) {
         interruptBackgroundingStarted = true;
         if (!isBackgroundTasksDisabled) {
-          startBackgrounding("tengu_powershell_command_interrupt_backgrounded");
+          startBackgrounding("maximo_powershell_command_interrupt_backgrounded");
           // Reloop so the backgroundShellId check (above) catches the sync
           // foregroundTaskId→background path. Without this, we fall through
           // to the Ctrl+B check below, which matches status==='backgrounded'

@@ -240,7 +240,7 @@ const claudeInChromeToolRendering =
     require("../../utils/claudeInChrome/toolRendering.js");
 // Lazy: wrapper.tsx → hostAdapter.ts → executor.ts pulls both native modules
 // (@ant/computer-use-input + @ant/computer-use-swift). Runtime-gated by
-// GrowthBook tengu_malort_pedway (see gates.ts).
+// GrowthBook maximo_malort_pedway (see gates.ts).
 const computerUseWrapper = feature("CHICAGO_MCP")
   ? (): typeof import("../../utils/computerUse/wrapper.js") =>
       require("../../utils/computerUse/wrapper.js")
@@ -337,7 +337,7 @@ function mcpBaseUrlAnalytics(serverRef: ScopedMcpServerConfig): {
 
 /**
  * Shared handler for sse/http/maximoai-proxy auth failures during connect:
- * emits tengu_mcp_server_needs_auth, caches the needs-auth entry, and returns
+ * emits maximo_mcp_server_needs_auth, caches the needs-auth entry, and returns
  * the needs-auth connection result.
  */
 function handleRemoteAuthFailure(
@@ -345,7 +345,7 @@ function handleRemoteAuthFailure(
   serverRef: ScopedMcpServerConfig,
   transportType: "sse" | "http" | "maximoai-proxy"
 ): MCPServerConnection {
-  logEvent("tengu_mcp_server_needs_auth", {
+  logEvent("maximo_mcp_server_needs_auth", {
     transportType:
       transportType as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     ...mcpBaseUrlAnalytics(serverRef),
@@ -405,7 +405,7 @@ export function createMaximoAiProxyFetch(innerFetch: FetchLike): FetchLike {
     const tokenChanged = await handleOAuth401Error(sentToken).catch(
       () => false
     );
-    logEvent("tengu_mcp_maximoai_proxy_401", {
+    logEvent("maximo_mcp_maximoai_proxy_401", {
       tokenChanged:
         tokenChanged as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     });
@@ -1160,7 +1160,7 @@ export const connectToServer = memoize(
           serverRef.type === "sse-ide" ||
           serverRef.type === "ws-ide"
         ) {
-          logEvent("tengu_mcp_ide_server_connection_failed", {
+          logEvent("maximo_mcp_ide_server_connection_failed", {
             connectionDurationMs: elapsed,
           });
         }
@@ -1222,7 +1222,7 @@ export const connectToServer = memoize(
 
       if (serverRef.type === "sse-ide" || serverRef.type === "ws-ide") {
         const ideConnectionDurationMs = Date.now() - connectStartTime;
-        logEvent("tengu_mcp_ide_server_connection_succeeded", {
+        logEvent("maximo_mcp_ide_server_connection_succeeded", {
           connectionDurationMs: ideConnectionDurationMs,
           serverVersion:
             serverVersion as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -1611,7 +1611,7 @@ export const connectToServer = memoize(
       };
 
       const connectionDurationMs = Date.now() - connectStartTime;
-      logEvent("tengu_mcp_server_connection_succeeded", {
+      logEvent("maximo_mcp_server_connection_succeeded", {
         connectionDurationMs,
         transportType: (serverRef.type ??
           "stdio") as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -1635,7 +1635,7 @@ export const connectToServer = memoize(
       };
     } catch (error) {
       const connectionDurationMs = Date.now() - connectStartTime;
-      logEvent("tengu_mcp_server_connection_failed", {
+      logEvent("maximo_mcp_server_connection_failed", {
         connectionDurationMs,
         totalServers: serverStats?.totalServers || 1,
         stdioCount:
@@ -2472,7 +2472,7 @@ export function prefetchAllMcpResources(
             (command.argumentHint ?? "").length;
           return sum + commandMetadataLength;
         }, 0);
-        logEvent("tengu_mcp_tools_commands_loaded", {
+        logEvent("maximo_mcp_tools_commands_loaded", {
           tools_count: tools.length,
           commands_count: commands.length,
           commands_metadata_length: commandsMetadataLength,
@@ -2774,7 +2774,7 @@ export async function processMCPResult(
 
   // If large output files feature is disabled, fall back to old truncation behavior
   if (isEnvDefinedFalsy(process.env.ENABLE_MCP_LARGE_OUTPUT_FILES)) {
-    logEvent("tengu_mcp_large_result_handled", {
+    logEvent("maximo_mcp_large_result_handled", {
       outcome: "truncated",
       reason: "env_disabled",
       sizeEstimateTokens,
@@ -2791,7 +2791,7 @@ export async function processMCPResult(
   // If content contains images, fall back to truncation - persisting images as JSON
   // defeats the image compression logic and makes them non-viewable
   if (contentContainsImages(content)) {
-    logEvent("tengu_mcp_large_result_handled", {
+    logEvent("maximo_mcp_large_result_handled", {
       outcome: "truncated",
       reason: "contains_images",
       sizeEstimateTokens,
@@ -2812,7 +2812,7 @@ export async function processMCPResult(
   if (isPersistError(persistResult)) {
     // If file save failed, fall back to returning truncated content info
     const contentLength = contentStr.length;
-    logEvent("tengu_mcp_large_result_handled", {
+    logEvent("maximo_mcp_large_result_handled", {
       outcome: "truncated",
       reason: "persist_failed",
       sizeEstimateTokens,
@@ -2822,7 +2822,7 @@ export async function processMCPResult(
     }. If this MCP server provides pagination or filtering tools, use them to retrieve specific portions of the data.`;
   }
 
-  logEvent("tengu_mcp_large_result_handled", {
+  logEvent("maximo_mcp_large_result_handled", {
     outcome: "persisted",
     reason: "file_saved",
     sizeEstimateTokens,
@@ -3219,7 +3219,7 @@ async function callMCPTool({
     // Log code indexing tool usage
     const codeIndexingTool = detectCodeIndexingFromMcpServerName(name);
     if (codeIndexingTool) {
-      logEvent("tengu_code_indexing_tool_used", {
+      logEvent("maximo_code_indexing_tool_used", {
         tool: codeIndexingTool as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         source:
           "mcp" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -3262,7 +3262,7 @@ async function callMCPTool({
           name,
           `Tool call returned 401 Unauthorized - token may have expired`
         );
-        logEvent("tengu_mcp_tool_call_auth_error", {});
+        logEvent("maximo_mcp_tool_call_auth_error", {});
         throw new McpAuthError(
           name,
           `MCP server "${name}" requires re-authorization (token expired)`
@@ -3289,7 +3289,7 @@ async function callMCPTool({
             isSessionExpired ? "404/-32001" : "connection closed"
           }), clearing connection cache for re-initialization`
         );
-        logEvent("tengu_mcp_session_expired", {});
+        logEvent("maximo_mcp_session_expired", {});
         await clearServerCache(name, config);
         throw new McpSessionExpiredError(name);
       }

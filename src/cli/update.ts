@@ -31,7 +31,7 @@ import { gte } from "src/utils/semver.js";
 import { getInitialSettings } from "src/utils/settings/settings.js";
 
 export async function update() {
-  logEvent("tengu_update_check", {});
+  logEvent("maximo_update_check", {});
   // MACRO.VERSION is the internal compatibility version (99.0.0 in open
   // builds), not the real package version — use the real one for comparison
   // and display so "up to date" checks against npm/GCS are correct.

@@ -1,4 +1,4 @@
-import { getFeatureValue_CACHED_MAY_BE_STALE } from '../../services/analytics/growthbook.js'
+import { getFeatureValue_CACHED_MAY_BE_STALE } from '../../services/analytics/featureFlags.js'
 import { isLeanPromptEnabled } from '../../utils/leanPrompt.js'
 import { getSubscriptionType } from '../../utils/auth.js'
 import { hasEmbeddedSearchTools } from '../../utils/embeddedTools.js'
@@ -69,7 +69,7 @@ export function shouldInjectAgentListInMessages(): boolean {
   if (isEnvTruthy(process.env.MAXIMO_SYNTAX_AGENT_LIST_IN_MESSAGES)) return true
   if (isEnvDefinedFalsy(process.env.MAXIMO_SYNTAX_AGENT_LIST_IN_MESSAGES))
     return false
-  return getFeatureValue_CACHED_MAY_BE_STALE('tengu_agent_list_attach', false)
+  return getFeatureValue_CACHED_MAY_BE_STALE('maximo_agent_list_attach', false)
 }
 
 export async function getPrompt(

@@ -402,7 +402,7 @@ export async function uploadFile(
   try {
     content = await fs.readFile(filePath);
   } catch (error) {
-    logEvent("tengu_file_upload_failed", {
+    logEvent("maximo_file_upload_failed", {
       error_type:
         "file_read" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     });
@@ -416,7 +416,7 @@ export async function uploadFile(
   const fileSize = content.length;
 
   if (fileSize > MAX_FILE_SIZE_BYTES) {
-    logEvent("tengu_file_upload_failed", {
+    logEvent("maximo_file_upload_failed", {
       error_type:
         "file_too_large" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     });
@@ -497,7 +497,7 @@ export async function uploadFile(
 
         // Non-retriable errors - throw to exit retry loop
         if (response.status === 401) {
-          logEvent("tengu_file_upload_failed", {
+          logEvent("maximo_file_upload_failed", {
             error_type:
               "auth" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           });
@@ -507,7 +507,7 @@ export async function uploadFile(
         }
 
         if (response.status === 403) {
-          logEvent("tengu_file_upload_failed", {
+          logEvent("maximo_file_upload_failed", {
             error_type:
               "forbidden" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           });
@@ -515,7 +515,7 @@ export async function uploadFile(
         }
 
         if (response.status === 413) {
-          logEvent("tengu_file_upload_failed", {
+          logEvent("maximo_file_upload_failed", {
             error_type:
               "size" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           });
@@ -546,7 +546,7 @@ export async function uploadFile(
         success: false,
       };
     }
-    logEvent("tengu_file_upload_failed", {
+    logEvent("maximo_file_upload_failed", {
       error_type:
         "network" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     });
@@ -664,7 +664,7 @@ export async function listFilesCreatedAfter(
           }
 
           if (response.status === 401) {
-            logEvent("tengu_file_list_failed", {
+            logEvent("maximo_file_list_failed", {
               error_type:
                 "auth" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
             });
@@ -673,7 +673,7 @@ export async function listFilesCreatedAfter(
             );
           }
           if (response.status === 403) {
-            logEvent("tengu_file_list_failed", {
+            logEvent("maximo_file_list_failed", {
               error_type:
                 "forbidden" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
             });
@@ -685,7 +685,7 @@ export async function listFilesCreatedAfter(
           if (!axios.isAxiosError(error)) {
             throw error;
           }
-          logEvent("tengu_file_list_failed", {
+          logEvent("maximo_file_list_failed", {
             error_type:
               "network" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           });

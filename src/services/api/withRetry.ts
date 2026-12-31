@@ -35,7 +35,7 @@ import { isNonCustomOpusModel } from "../../utils/model/model.js";
 import { disableKeepAlive } from "../../utils/proxy.js";
 import { sleep } from "../../utils/sleep.js";
 import type { ThinkingConfig } from "../../utils/thinking.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../analytics/growthbook.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "../analytics/featureFlags.js";
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
@@ -303,7 +303,7 @@ export async function* withRetry<T>(
       if (
         isStaleConnection &&
         getFeatureValue_CACHED_MAY_BE_STALE(
-          "tengu_disable_keepalive_on_econnreset",
+          "maximo_disable_keepalive_on_econnreset",
           false
         )
       ) {
@@ -404,7 +404,7 @@ export async function* withRetry<T>(
       // Non-foreground sources bail immediately on 529 — no retry amplification
       // during capacity cascades. User never sees these fail.
       if (is529Error(error) && !shouldRetry529(options.querySource)) {
-        logEvent("tengu_api_529_background_dropped", {
+        logEvent("maximo_api_529_background_dropped", {
           query_source:
             options.querySource as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         });
@@ -423,7 +423,7 @@ export async function* withRetry<T>(
         if (consecutive529Errors >= MAX_529_RETRIES) {
           // Check if fallback model is specified
           if (options.fallbackModel) {
-            logEvent("tengu_api_opus_fallback_triggered", {
+            logEvent("maximo_api_opus_fallback_triggered", {
               original_model:
                 options.model as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
               fallback_model:
@@ -443,7 +443,7 @@ export async function* withRetry<T>(
             !process.env.IS_SANDBOX &&
             !isPersistentRetryEnabled()
           ) {
-            logEvent("tengu_api_custom_529_overloaded_error", {});
+            logEvent("maximo_api_custom_529_overloaded_error", {});
             throw new CannotRetryError(
               new Error(REPEATED_529_ERROR_MESSAGE),
               retryContext
@@ -502,7 +502,7 @@ export async function* withRetry<T>(
           );
           retryContext.maxTokensOverride = adjustedMaxTokens;
 
-          logEvent("tengu_max_tokens_context_overflow_adjustment", {
+          logEvent("maximo_max_tokens_context_overflow_adjustment", {
             inputTokens,
             contextLimit,
             adjustedMaxTokens,
@@ -557,7 +557,7 @@ export async function* withRetry<T>(
       // In persistent mode the for-loop `attempt` is clamped at maxRetries+1;
       // use persistentAttempt for telemetry/yields so they show the true count.
       const reportedAttempt = persistent ? persistentAttempt : attempt;
-      logEvent("tengu_api_retry", {
+      logEvent("maximo_api_retry", {
         attempt: reportedAttempt,
         delayMs: delayMs,
         error: (error as APIError)
@@ -568,7 +568,7 @@ export async function* withRetry<T>(
 
       if (persistent) {
         if (delayMs > 60_000) {
-          logEvent("tengu_api_persistent_retry_wait", {
+          logEvent("maximo_api_persistent_retry_wait", {
             status: (error as APIError).status,
             delayMs,
             attempt: reportedAttempt,

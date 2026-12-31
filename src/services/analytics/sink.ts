@@ -10,14 +10,14 @@
 
 import { trackDatadogEvent } from './datadog.js'
 import { logEventTo1P, shouldSampleEvent } from './firstPartyEventLogger.js'
-import { checkStatsigFeatureGate_CACHED_MAY_BE_STALE } from './growthbook.js'
+import { checkStatsigFeatureGate_CACHED_MAY_BE_STALE } from './featureFlags.js'
 import { attachAnalyticsSink, stripProtoFields } from './index.js'
 import { isSinkKilled } from './sinkKillswitch.js'
 
 // Local type matching the logEvent metadata signature
 type LogEventMetadata = { [key: string]: boolean | number | undefined }
 
-const DATADOG_GATE_NAME = 'tengu_log_datadog_events'
+const DATADOG_GATE_NAME = 'maximo_log_datadog_events'
 const DATADOG_DISABLED = true
 
 // Module-level gate state - starts undefined, initialized during startup

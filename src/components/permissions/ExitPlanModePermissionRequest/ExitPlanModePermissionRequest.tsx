@@ -345,7 +345,7 @@ export function ExitPlanModePermissionRequest({
   const handleKeyDown = (e: KeyboardEvent): void => {
     if (e.ctrl && e.key === "g") {
       e.preventDefault();
-      logEvent("tengu_plan_external_editor_used", {});
+      logEvent("maximo_plan_external_editor_used", {});
       void (async () => {
         if (isV2 && planFilePath) {
           const result = await editFileInEditor(planFilePath);
@@ -398,7 +398,7 @@ export function ExitPlanModePermissionRequest({
     // Dialog dismisses immediately so the query loop unblocks; the teleport
     // runs detached and its launch message lands via the command queue.
     if (value === "ultraplan") {
-      logEvent("tengu_plan_exit", {
+      logEvent("maximo_plan_exit", {
         planLengthChars: currentPlan.length,
         outcome:
           "ultraplan" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -494,7 +494,7 @@ export function ExitPlanModePermissionRequest({
       }
 
       // Log plan exit event
-      logEvent("tengu_plan_exit", {
+      logEvent("maximo_plan_exit", {
         planLengthChars: currentPlan.length,
         outcome:
           value as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -552,7 +552,7 @@ export function ExitPlanModePermissionRequest({
       value === "yes-resume-auto-mode" &&
       isAutoModeGateEnabled()
     ) {
-      logEvent("tengu_plan_exit", {
+      logEvent("maximo_plan_exit", {
         planLengthChars: currentPlan.length,
         outcome:
           value as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -596,7 +596,7 @@ export function ExitPlanModePermissionRequest({
     };
     const keepContextMode = keepContextModes[value];
     if (keepContextMode) {
-      logEvent("tengu_plan_exit", {
+      logEvent("maximo_plan_exit", {
         planLengthChars: currentPlan.length,
         outcome:
           value as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -623,7 +623,7 @@ export function ExitPlanModePermissionRequest({
     };
     const standardMode = standardModes[value];
     if (standardMode) {
-      logEvent("tengu_plan_exit", {
+      logEvent("maximo_plan_exit", {
         planLengthChars: currentPlan.length,
         outcome:
           value as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -648,7 +648,7 @@ export function ExitPlanModePermissionRequest({
         // No feedback yet - user is still on the input field
         return;
       }
-      logEvent("tengu_plan_exit", {
+      logEvent("maximo_plan_exit", {
         planLengthChars: currentPlan.length,
         outcome:
           "no" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -692,7 +692,7 @@ export function ExitPlanModePermissionRequest({
   handleResponseRef.current = handleResponse;
   const handleCancelRef = useRef<() => void>(undefined);
   handleCancelRef.current = () => {
-    logEvent("tengu_plan_exit", {
+    logEvent("maximo_plan_exit", {
       planLengthChars: currentPlan.length,
       outcome:
         "no" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -764,7 +764,7 @@ export function ExitPlanModePermissionRequest({
   if (isEmpty) {
     function handleEmptyPlanResponse(value: "yes" | "no"): void {
       if (value === "yes") {
-        logEvent("tengu_plan_exit", {
+        logEvent("maximo_plan_exit", {
           planLengthChars: 0,
           outcome:
             "yes-default" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -797,7 +797,7 @@ export function ExitPlanModePermissionRequest({
           },
         ]);
       } else {
-        logEvent("tengu_plan_exit", {
+        logEvent("maximo_plan_exit", {
           planLengthChars: 0,
           outcome:
             "no" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -831,7 +831,7 @@ export function ExitPlanModePermissionRequest({
               ]}
               onChange={handleEmptyPlanResponse}
               onCancel={() => {
-                logEvent("tengu_plan_exit", {
+                logEvent("maximo_plan_exit", {
                   planLengthChars: 0,
                   outcome:
                     "no" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,

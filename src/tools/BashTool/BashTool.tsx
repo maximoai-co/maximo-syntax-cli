@@ -532,7 +532,7 @@ export function detectBlockedSleepPattern(command: string): string | null {
 /**
  * Checks if a command contains tools that shouldn't run in sandbox
  * This includes:
- * - Dynamic config-based disabled commands and substrings (tengu_sandbox_disabled_commands)
+ * - Dynamic config-based disabled commands and substrings (maximo_sandbox_disabled_commands)
  * - User-configured commands from settings.json (sandbox.excludedCommands)
  *
  * User-configured commands support the same pattern syntax as permission rules:
@@ -915,7 +915,7 @@ export const BashTool = buildTool({
         result.stdout &&
         result.stdout.includes(".git/index.lock': File exists")
       ) {
-        logEvent("tengu_git_index_lock_error", {});
+        logEvent("maximo_git_index_lock_error", {});
       }
       if (interpretationResult.isError && !isInterrupt) {
         // Only add exit code if it's actually an error
@@ -985,7 +985,7 @@ export const BashTool = buildTool({
       }
     }
     const commandType = input.command.split(" ")[0];
-    logEvent("tengu_bash_tool_command_executed", {
+    logEvent("maximo_bash_tool_command_executed", {
       command_type:
         commandType as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       stdout_length: stdout.length,
@@ -997,7 +997,7 @@ export const BashTool = buildTool({
     // Log code indexing tool usage
     const codeIndexingTool = detectCodeIndexingFromCommand(input.command);
     if (codeIndexingTool) {
-      logEvent("tengu_code_indexing_tool_used", {
+      logEvent("maximo_code_indexing_tool_used", {
         tool: codeIndexingTool as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         source:
           "cli" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -1228,7 +1228,7 @@ async function* runShellCommand({
   if (shellCommand.onTimeout && shouldAutoBackground) {
     shellCommand.onTimeout((backgroundFn) => {
       startBackgrounding(
-        "tengu_bash_command_timeout_backgrounded",
+        "maximo_bash_command_timeout_backgrounded",
         backgroundFn
       );
     });
@@ -1250,7 +1250,7 @@ async function* runShellCommand({
         backgroundShellId === undefined
       ) {
         assistantAutoBackgrounded = true;
-        startBackgrounding("tengu_bash_command_assistant_auto_backgrounded");
+        startBackgrounding("maximo_bash_command_assistant_auto_backgrounded");
       }
     }, ASSISTANT_BLOCKING_BUDGET_MS).unref();
   }
@@ -1261,7 +1261,7 @@ async function* runShellCommand({
   // Skip if background tasks are disabled - run in foreground instead
   if (run_in_background === true && !isBackgroundTasksDisabled) {
     const shellId = await spawnBackgroundTask();
-    logEvent("tengu_bash_command_explicitly_backgrounded", {
+    logEvent("maximo_bash_command_explicitly_backgrounded", {
       command_type: getCommandTypeForLogging(command),
     });
     return {

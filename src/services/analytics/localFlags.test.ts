@@ -1,15 +1,15 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   checkStatsigFeatureGate_CACHED_MAY_BE_STALE,
+  resetGrowthBook,
   getDynamicConfig_CACHED_MAY_BE_STALE,
   getFeatureValue_CACHED_MAY_BE_STALE,
   getFeatureValue_DEPRECATED,
-} from "./growthbook.js";
+} from "./featureFlags.js";
 import { LOCAL_FLAG_DEFAULTS, LOCAL_FLAG_DEFAULTS_EXCLUDED } from "./localFlagDefaults.js";
 import {
   getFlagOverridesFromEnv,
   getMetricsEndpoint,
-  getRemoteFlagsConfig,
   getTelemetryEndpoint,
 } from "./telemetrySettings.js";
 
@@ -37,14 +37,14 @@ function clear() {
 describe("local flag values", () => {
   test("flags read the recorded local values with no server", async () => {
     clear();
-    expect(checkStatsigFeatureGate_CACHED_MAY_BE_STALE("tengu_streaming_tool_execution2")).toBe(
-      LOCAL_FLAG_DEFAULTS.tengu_streaming_tool_execution2 as boolean
+    expect(checkStatsigFeatureGate_CACHED_MAY_BE_STALE("maximo_streaming_tool_execution2")).toBe(
+      LOCAL_FLAG_DEFAULTS.maximo_streaming_tool_execution2 as boolean
     );
-    expect(getFeatureValue_CACHED_MAY_BE_STALE("tengu_amber_flint", false)).toBe(
-      LOCAL_FLAG_DEFAULTS.tengu_amber_flint as boolean
+    expect(getFeatureValue_CACHED_MAY_BE_STALE("maximo_amber_flint", false)).toBe(
+      LOCAL_FLAG_DEFAULTS.maximo_amber_flint as boolean
     );
-    expect(await getFeatureValue_DEPRECATED("tengu_amber_flint", false)).toBe(
-      LOCAL_FLAG_DEFAULTS.tengu_amber_flint as boolean
+    expect(await getFeatureValue_DEPRECATED("maximo_amber_flint", false)).toBe(
+      LOCAL_FLAG_DEFAULTS.maximo_amber_flint as boolean
     );
   });
 
@@ -58,8 +58,8 @@ describe("local flag values", () => {
     for (const name of LOCAL_FLAG_DEFAULTS_EXCLUDED) {
       expect(name in LOCAL_FLAG_DEFAULTS).toBe(false);
     }
-    expect(getDynamicConfig_CACHED_MAY_BE_STALE("tengu_1p_event_batch_config", {})).toEqual({});
-    expect(checkStatsigFeatureGate_CACHED_MAY_BE_STALE("tengu_log_datadog_events")).toBe(false);
+    expect(getDynamicConfig_CACHED_MAY_BE_STALE("maximo_1p_event_batch_config", {})).toEqual({});
+    expect(checkStatsigFeatureGate_CACHED_MAY_BE_STALE("maximo_log_datadog_events")).toBe(false);
   });
 
   test("no recorded value points at an Anthropic address", () => {
@@ -72,7 +72,6 @@ describe("telemetry settings", () => {
     clear();
     expect(getTelemetryEndpoint()).toBeNull();
     expect(getMetricsEndpoint()).toBeNull();
-    expect(getRemoteFlagsConfig()).toBeNull();
   });
 
   test("endpoints are used only when set, and only http(s)", () => {
@@ -86,31 +85,38 @@ describe("telemetry settings", () => {
   test("DISABLE_TELEMETRY and essential-traffic mode win", () => {
     clear();
     process.env.MAXIMO_SYNTAX_TELEMETRY_ENDPOINT = "https://telemetry.example.com/events";
-    process.env.MAXIMO_SYNTAX_FLAGS_URL = "https://flags.example.com";
-    process.env.MAXIMO_SYNTAX_FLAGS_CLIENT_KEY = "sdk-test";
     process.env.DISABLE_TELEMETRY = "1";
     expect(getTelemetryEndpoint()).toBeNull();
-    expect(getRemoteFlagsConfig()).toBeNull();
     delete process.env.DISABLE_TELEMETRY;
     process.env.MAXIMO_SYNTAX_DISABLE_NONESSENTIAL_TRAFFIC = "1";
     expect(getTelemetryEndpoint()).toBeNull();
   });
 
-  test("a flag server needs both a URL and a client key", () => {
-    clear();
-    process.env.MAXIMO_SYNTAX_FLAGS_URL = "https://flags.example.com";
-    expect(getRemoteFlagsConfig()).toBeNull();
-    process.env.MAXIMO_SYNTAX_FLAGS_CLIENT_KEY = "sdk-test";
-    expect(getRemoteFlagsConfig()).toEqual({ baseUrl: "https://flags.example.com/", clientKey: "sdk-test" });
-  });
-
   test("MAXIMO_SYNTAX_FLAG_OVERRIDES must be a JSON object", () => {
     clear();
-    process.env.MAXIMO_SYNTAX_FLAG_OVERRIDES = '{"tengu_amber_flint": false}';
-    expect(getFlagOverridesFromEnv()).toEqual({ tengu_amber_flint: false });
+    process.env.MAXIMO_SYNTAX_FLAG_OVERRIDES = '{"maximo_amber_flint": false}';
+    expect(getFlagOverridesFromEnv()).toEqual({ maximo_amber_flint: false });
     process.env.MAXIMO_SYNTAX_FLAG_OVERRIDES = "[1,2]";
     expect(getFlagOverridesFromEnv()).toBeNull();
     process.env.MAXIMO_SYNTAX_FLAG_OVERRIDES = "not json";
     expect(getFlagOverridesFromEnv()).toBeNull();
+  });
+});
+
+describe("X5: flags are local only", () => {
+  test("overrides win, and old tengu_ keys count as maximo_ names", () => {
+    clear();
+    const oldKey = "ten" + "gu_amber_flint";
+    process.env.MAXIMO_SYNTAX_FLAG_OVERRIDES = JSON.stringify({ [oldKey]: "from-old-name", maximo_some_new_flag: 7 });
+    resetGrowthBook();
+    expect(getFeatureValue_CACHED_MAY_BE_STALE<unknown>("maximo_amber_flint", false)).toBe("from-old-name");
+    expect(getFeatureValue_CACHED_MAY_BE_STALE("maximo_some_new_flag", 0)).toBe(7);
+    delete process.env.MAXIMO_SYNTAX_FLAG_OVERRIDES;
+    resetGrowthBook();
+    expect(getFeatureValue_CACHED_MAY_BE_STALE("maximo_some_new_flag", 0)).toBe(0);
+  });
+
+  test("no flag name in the table still uses the old prefix", () => {
+    expect(Object.keys(LOCAL_FLAG_DEFAULTS).filter((k: string) => k.startsWith("ten" + "gu_"))).toEqual([]);
   });
 });

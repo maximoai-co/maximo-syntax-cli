@@ -26,10 +26,10 @@ export function MaximoMdExternalIncludesDialog(t0) {
   if ($[1] !== onDone) {
     t2 = (value) => {
       if (value === "no") {
-        logEvent("tengu_claude_md_external_includes_dialog_declined", {});
+        logEvent("maximo_claude_md_external_includes_dialog_declined", {});
         saveCurrentProjectConfig(_temp2);
       } else {
-        logEvent("tengu_claude_md_external_includes_dialog_accepted", {});
+        logEvent("maximo_claude_md_external_includes_dialog_accepted", {});
         saveCurrentProjectConfig(_temp3);
       }
       onDone();
@@ -176,5 +176,5 @@ function _temp2(current) {
   };
 }
 function _temp() {
-  logEvent("tengu_claude_md_includes_dialog_shown", {});
+  logEvent("maximo_claude_md_includes_dialog_shown", {});
 }

@@ -10,7 +10,7 @@
  * marketplace filtering is hardcoded for v1.
  */
 
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/growthbook.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/featureFlags.js";
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_PII_TAGGED,
@@ -63,7 +63,7 @@ export type PluginHintRecommendation = {
  * later in resolvePluginHint (hook side).
  */
 export function maybeRecordPluginHint(hint: MaximoCodeHint): void {
-  if (!getFeatureValue_CACHED_MAY_BE_STALE("tengu_lapis_finch", false)) return;
+  if (!getFeatureValue_CACHED_MAY_BE_STALE("maximo_lapis_finch", false)) return;
   if (hasShownHintThisSession()) return;
 
   const state = getGlobalConfig().claudeCodeHints;
@@ -108,7 +108,7 @@ export async function resolvePluginHint(
 
   const pluginData = await getPluginById(pluginId);
 
-  logEvent("tengu_plugin_hint_detected", {
+  logEvent("maximo_plugin_hint_detected", {
     _PROTO_plugin_name: (name ??
       "") as AnalyticsMetadata_I_VERIFIED_THIS_IS_PII_TAGGED,
     _PROTO_marketplace_name: (marketplace ??

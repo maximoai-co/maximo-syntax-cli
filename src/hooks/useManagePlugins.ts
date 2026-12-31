@@ -274,13 +274,13 @@ export function useManagePlugins({
         ...baseMetrics,
         has_custom_plugin_cache_dir: !!process.env.MAXIMO_SYNTAX_PLUGIN_CACHE_DIR,
       }
-      logEvent('tengu_plugins_loaded', {
+      logEvent('maximo_plugins_loaded', {
         ...allMetrics,
         ...(ant_enabled_names !== undefined && {
           enabled_names: ant_enabled_names,
         }),
       })
-      logForDiagnosticsNoPII('info', 'tengu_plugins_loaded', allMetrics)
+      logForDiagnosticsNoPII('info', 'maximo_plugins_loaded', allMetrics)
     })
   }, [initialPluginLoad, enabled])
 

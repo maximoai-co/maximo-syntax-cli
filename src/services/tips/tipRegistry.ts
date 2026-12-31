@@ -42,7 +42,7 @@ import {
   getCurrentSessionAgentColor,
   isCustomTitleEnabled,
 } from "../../utils/sessionStorage.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../analytics/growthbook.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "../analytics/featureFlags.js";
 import {
   formatGrantAmount,
   getCachedOverageCreditGrant,
@@ -515,7 +515,7 @@ const externalTips: Tip[] = [
       const cmd = blue("/effort high");
       const variant = getFeatureValue_CACHED_MAY_BE_STALE<
         "off" | "copy_a" | "copy_b"
-      >("tengu_tide_elm", "off");
+      >("maximo_tide_elm", "off");
       return variant === "copy_b"
         ? `Use ${cmd} for better one-shot answers. Maximo thinks it through first.`
         : `Working on something tricky? ${cmd} gives better first answers`;
@@ -532,7 +532,7 @@ const externalTips: Tip[] = [
       if (persisted === "high" || persisted === "max") return false;
       return (
         getFeatureValue_CACHED_MAY_BE_STALE<"off" | "copy_a" | "copy_b">(
-          "tengu_tide_elm",
+          "maximo_tide_elm",
           "off"
         ) !== "off"
       );
@@ -544,7 +544,7 @@ const externalTips: Tip[] = [
       const blue = color("suggestion", ctx.theme);
       const variant = getFeatureValue_CACHED_MAY_BE_STALE<
         "off" | "copy_a" | "copy_b"
-      >("tengu_tern_alloy", "off");
+      >("maximo_tern_alloy", "off");
       return variant === "copy_b"
         ? `For big tasks, tell Maximo to ${blue(
             "use subagents"
@@ -558,7 +558,7 @@ const externalTips: Tip[] = [
       if (!is1PApiCustomer()) return false;
       return (
         getFeatureValue_CACHED_MAY_BE_STALE<"off" | "copy_a" | "copy_b">(
-          "tengu_tern_alloy",
+          "maximo_tern_alloy",
           "off"
         ) !== "off"
       );
@@ -570,7 +570,7 @@ const externalTips: Tip[] = [
       const blue = color("suggestion", ctx.theme);
       const variant = getFeatureValue_CACHED_MAY_BE_STALE<
         "off" | "copy_a" | "copy_b"
-      >("tengu_timber_lark", "off");
+      >("maximo_timber_lark", "off");
       return variant === "copy_b"
         ? `Use ${blue(
             "/loop 5m check the deploy"
@@ -585,7 +585,7 @@ const externalTips: Tip[] = [
       if (!isKairosCronEnabled()) return false;
       return (
         getFeatureValue_CACHED_MAY_BE_STALE<"off" | "copy_a" | "copy_b">(
-          "tengu_timber_lark",
+          "maximo_timber_lark",
           "off"
         ) !== "off"
       );

@@ -8,7 +8,7 @@ import {
   getIsNonInteractiveSession,
   getSessionBypassPermissionsMode,
 } from "../../bootstrap/state.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/growthbook.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/featureFlags.js";
 import type { ScopedMcpServerConfig } from "../../services/mcp/types.js";
 import { isInBundledMode } from "../bundledMode.js";
 import { getGlobalConfig, saveGlobalConfig } from "../config.js";
@@ -78,7 +78,7 @@ export function shouldAutoEnableMaximoInChrome(): boolean {
     getIsInteractive() &&
     isChromeExtensionInstalled_CACHED_MAY_BE_STALE() &&
     (process.env.USER_TYPE === "ant" ||
-      getFeatureValue_CACHED_MAY_BE_STALE("tengu_chrome_auto_enable", false));
+      getFeatureValue_CACHED_MAY_BE_STALE("maximo_chrome_auto_enable", false));
 
   return shouldAutoEnable;
 }
