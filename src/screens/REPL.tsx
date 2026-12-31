@@ -119,7 +119,6 @@ import { useDirectConnect } from "../hooks/useDirectConnect.js";
 import type { DirectConnectConfig } from "../server/directConnectManager.js";
 import { useSSHSession } from "../hooks/useSSHSession.js";
 import type { SSHSession } from "../ssh/createSSHSession.js";
-import { useSkillImprovementSurvey } from "../hooks/useSkillImprovementSurvey.js";
 import { useMoreRight } from "../moreright/useMoreRight.js";
 import {
   SpinnerWithVerb,
@@ -175,14 +174,6 @@ const VoiceKeybindingHandler: typeof import("../hooks/useVoiceIntegration.js").V
   feature("VOICE_MODE")
     ? require("../hooks/useVoiceIntegration.js").VoiceKeybindingHandler
     : () => null;
-// Frustration detection is ant-only (dogfooding). Conditional require so external
-// builds eliminate the module entirely (including its two O(n) useMemos that run
-// on every messages change, plus the GrowthBook fetch).
-const useFrustrationDetection: typeof import("../components/FeedbackSurvey/useFrustrationDetection.js").useFrustrationDetection =
-  () => ({
-        state: "closed",
-        handleTranscriptSelect: () => {},
-      });
 // Ant-only org warning. Conditional require so the org UUID list is
 // eliminated from external builds (one UUID is on excluded-strings).
 const useAntOrgWarningNotification: typeof import("../hooks/notifs/useAntOrgWarningNotification.js").useAntOrgWarningNotification =
@@ -398,10 +389,6 @@ const shouldShowAntModelSwitch =
 import { activityManager } from "../utils/activityManager.js";
 import { createAbortController } from "../utils/abortController.js";
 import { MCPConnectionManager } from "src/services/mcp/MCPConnectionManager.js";
-import { useFeedbackSurvey } from "src/components/FeedbackSurvey/useFeedbackSurvey.js";
-import { useMemorySurvey } from "src/components/FeedbackSurvey/useMemorySurvey.js";
-import { usePostCompactSurvey } from "src/components/FeedbackSurvey/usePostCompactSurvey.js";
-import { FeedbackSurvey } from "src/components/FeedbackSurvey/FeedbackSurvey.js";
 import { useInstallMessages } from "src/hooks/notifs/useInstallMessages.js";
 import { useChromeExtensionNotification } from "src/hooks/useChromeExtensionNotification.js";
 import { usePromptsFromMaximoInChrome } from "src/hooks/usePromptsFromClaudeInChrome.js";
@@ -425,14 +412,6 @@ import { useMcpConnectivityStatus } from "src/hooks/notifs/useMcpConnectivitySta
 import { useAutoModeUnavailableNotification } from "src/hooks/notifs/useAutoModeUnavailableNotification.js";
 import { AUTO_MODE_DESCRIPTION } from "src/components/AutoModeOptInDialog.js";
 import { useLspInitializationNotification } from "src/hooks/notifs/useLspInitializationNotification.js";
-import { useLspPluginRecommendation } from "src/hooks/useLspPluginRecommendation.js";
-import { LspRecommendationMenu } from "src/components/LspRecommendation/LspRecommendationMenu.js";
-import { useMaximoCodeHintRecommendation } from "src/hooks/useClaudeCodeHintRecommendation.js";
-import { PluginHintMenu } from "src/components/ClaudeCodeHint/PluginHintMenu.js";
-import {
-  DesktopUpsellStartup,
-  shouldShowDesktopUpsellStartup,
-} from "src/components/DesktopUpsell/DesktopUpsellStartup.js";
 import { usePluginInstallationStatus } from "src/hooks/notifs/usePluginInstallationStatus.js";
 import { usePluginAutoupdateNotification } from "src/hooks/notifs/usePluginAutoupdateNotification.js";
 import { performStartupChecks } from "src/utils/plugins/performStartupChecks.js";
@@ -447,16 +426,7 @@ import { useAgentFileWarningsNotification } from "src/hooks/notifs/useAgentFileW
 import { useCanSwitchToExistingSubscription } from "src/hooks/notifs/useCanSwitchToExistingSubscription.js";
 import { useTeammateLifecycleNotification } from "src/hooks/notifs/useTeammateShutdownNotification.js";
 import { useFastModeNotification } from "src/hooks/notifs/useFastModeNotification.js";
-import {
-  AutoRunIssueNotification,
-  shouldAutoRunIssue,
-  getAutoRunIssueReasonText,
-  getAutoRunCommand,
-  type AutoRunIssueReason,
-} from "../utils/autoRunIssue.js";
 import type { HookProgress } from "../types/hooks.js";
-import { IssueFlagBanner } from "../components/PromptInput/IssueFlagBanner.js";
-import { useIssueFlagBanner } from "../hooks/useIssueFlagBanner.js";
 import { MIN_COLS_FOR_FULL_SPRITE } from "../buddy/CompanionSprite.js";
 // Session manager removed - using AppState now
 import type { RemoteSessionConfig } from "../remote/RemoteSessionManager.js";
@@ -1056,9 +1026,6 @@ export function REPL({
     shouldShowEffortCallout(mainLoopModel)
   );
   const showRemoteCallout = useAppState((s) => s.showRemoteCallout);
-  const [showDesktopUpsellStartup, setShowDesktopUpsellStartup] = useState(() =>
-    shouldShowDesktopUpsellStartup()
-  );
   // notifications
   useModelMigrationNotifications();
   useAgentFileWarningsNotification();
@@ -1084,14 +1051,6 @@ export function REPL({
   useChromeExtensionNotification();
   useLspInitializationNotification();
   useTeammateLifecycleNotification();
-  const {
-    recommendation: lspRecommendation,
-    handleResponse: handleLspResponse,
-  } = useLspPluginRecommendation();
-  const {
-    recommendation: hintRecommendation,
-    handleResponse: handleHintResponse,
-  } = useMaximoCodeHintRecommendation();
 
   // Memoize the combined initial tools array to prevent reference changes
   const combinedInitialTools = useMemo(() => {
@@ -2188,65 +2147,6 @@ export function REPL({
     sandboxPermissionRequestQueue.length > 0 ||
     elicitation.queue.length > 0 ||
     workerSandboxPermissions.queue.length > 0;
-  const feedbackSurveyOriginal = useFeedbackSurvey(
-    messages,
-    isLoading,
-    submitCount,
-    "session",
-    hasActivePrompt
-  );
-  const skillImprovementSurvey = useSkillImprovementSurvey(setMessages);
-  const showIssueFlagBanner = useIssueFlagBanner(messages, submitCount);
-
-  // Wrap feedback survey handler to trigger auto-run /issue
-  const feedbackSurvey = useMemo(
-    () => ({
-      ...feedbackSurveyOriginal,
-      handleSelect: (selected: "dismissed" | "bad" | "fine" | "good") => {
-        // Reset the ref when a new survey response comes in
-        didAutoRunIssueRef.current = false;
-        const showedTranscriptPrompt =
-          feedbackSurveyOriginal.handleSelect(selected);
-        // Auto-run /issue for "bad" if transcript prompt wasn't shown
-        if (
-          selected === "bad" &&
-          !showedTranscriptPrompt &&
-          shouldAutoRunIssue("feedback_survey_bad")
-        ) {
-          setAutoRunIssueReason("feedback_survey_bad");
-          didAutoRunIssueRef.current = true;
-        }
-      },
-    }),
-    [feedbackSurveyOriginal]
-  );
-
-  // Post-compact survey: shown after compaction if feature gate is enabled
-  const postCompactSurvey = usePostCompactSurvey(
-    messages,
-    isLoading,
-    hasActivePrompt,
-    {
-      enabled: !isRemoteSession,
-    }
-  );
-
-  // Memory survey: shown when the assistant mentions memory and a memory file
-  // was read this conversation
-  const memorySurvey = useMemorySurvey(messages, isLoading, hasActivePrompt, {
-    enabled: !isRemoteSession,
-  });
-
-  // Frustration detection: show transcript sharing prompt after detecting frustrated messages
-  const frustrationDetection = useFrustrationDetection(
-    messages,
-    isLoading,
-    hasActivePrompt,
-    feedbackSurvey.state !== "closed" ||
-      postCompactSurvey.state !== "closed" ||
-      memorySurvey.state !== "closed"
-  );
-
   // Initialize IDE integration
   useIDEIntegration({
     autoConnectIdeFlag,
@@ -2555,14 +2455,6 @@ export function REPL({
   }, []);
   const { status: apiKeyStatus, reverify } = useApiKeyVerification();
 
-  // Auto-run /issue state
-  const [autoRunIssueReason, setAutoRunIssueReason] =
-    useState<AutoRunIssueReason | null>(null);
-  // Ref to track if autoRunIssue was triggered this survey cycle,
-  // so we can suppress the [1] follow-up prompt even after
-  // autoRunIssueReason is cleared.
-  const didAutoRunIssueRef = useRef(false);
-
   // State for exit feedback flow
   const [exitFlow, setExitFlow] = useState<React.ReactNode>(null);
   const [isExiting, setIsExiting] = useState(false);
@@ -2589,9 +2481,6 @@ export function REPL({
     | "undercover-callout"
     | "effort-callout"
     | "remote-callout"
-    | "lsp-recommendation"
-    | "plugin-hint"
-    | "desktop-upsell"
     | "ultraplan-choice"
     | "ultraplan-launch"
     | undefined {
@@ -2630,17 +2519,6 @@ export function REPL({
 
     // Remote callout (shown once before first bridge enable)
     if (allowDialogsWithAnimation && showRemoteCallout) return "remote-callout";
-
-    // LSP plugin recommendation (lowest priority - non-blocking suggestion)
-    if (allowDialogsWithAnimation && lspRecommendation)
-      return "lsp-recommendation";
-
-    // Plugin hint from CLI/SDK stderr (same priority band as LSP rec)
-    if (allowDialogsWithAnimation && hintRecommendation) return "plugin-hint";
-
-    // Desktop app upsell (max 3 launches, lowest priority)
-    if (allowDialogsWithAnimation && showDesktopUpsellStartup)
-      return "desktop-upsell";
     return undefined;
   }
   const focusedInputDialog = getFocusedInputDialog();
@@ -4432,7 +4310,7 @@ export function REPL({
       // keep onSubmit stable across message updates (see L2384/L2400/L2662).
       // Without this, each setMessages call (~30× per turn) recreates
       // onSubmit, pinning the REPL render scope (1776B) + that render's
-      // messages array in downstream closures (PromptInput, handleAutoRunIssue).
+      // messages array in downstream closures (PromptInput).
       // Heap analysis showed ~9 REPL scopes and ~15 messages array versions
       // accumulating after #20174/#20175, all traced to this dep.
       mainLoopModel,
@@ -4513,40 +4391,6 @@ export function REPL({
       addNotification,
     ]
   );
-
-  // Handlers for auto-run /issue or /good-maximo (defined after onSubmit)
-  const handleAutoRunIssue = useCallback(() => {
-    const command = autoRunIssueReason
-      ? getAutoRunCommand(autoRunIssueReason)
-      : "/issue";
-    setAutoRunIssueReason(null); // Clear the state
-    onSubmit(command, {
-      setCursorOffset: () => {},
-      clearBuffer: () => {},
-      resetHistory: () => {},
-    }).catch((err) => {
-      logForDebugging(`Auto-run ${command} failed: ${errorMessage(err)}`);
-    });
-  }, [onSubmit, autoRunIssueReason]);
-  const handleCancelAutoRunIssue = useCallback(() => {
-    setAutoRunIssueReason(null);
-  }, []);
-
-  // Handler for when user presses 1 on survey thanks screen to share details
-  const handleSurveyRequestFeedback = useCallback(() => {
-    const command = "/feedback";
-    onSubmit(command, {
-      setCursorOffset: () => {},
-      clearBuffer: () => {},
-      resetHistory: () => {},
-    }).catch((err) => {
-      logForDebugging(
-        `Survey feedback request failed: ${
-          err instanceof Error ? err.message : String(err)
-        }`
-      );
-    });
-  }, [onSubmit]);
 
   // onSubmit is unstable (deps include `messages` which changes every turn).
   // `handleOpenRateLimitOptions` is prop-drilled to every MessageRow, and each
@@ -6242,32 +6086,6 @@ export function REPL({
 
                 {exitFlow}
 
-                {focusedInputDialog === "plugin-hint" && hintRecommendation && (
-                  <PluginHintMenu
-                    pluginName={hintRecommendation.pluginName}
-                    pluginDescription={hintRecommendation.pluginDescription}
-                    marketplaceName={hintRecommendation.marketplaceName}
-                    sourceCommand={hintRecommendation.sourceCommand}
-                    onResponse={handleHintResponse}
-                  />
-                )}
-
-                {focusedInputDialog === "lsp-recommendation" &&
-                  lspRecommendation && (
-                    <LspRecommendationMenu
-                      pluginName={lspRecommendation.pluginName}
-                      pluginDescription={lspRecommendation.pluginDescription}
-                      fileExtension={lspRecommendation.fileExtension}
-                      onResponse={handleLspResponse}
-                    />
-                  )}
-
-                {focusedInputDialog === "desktop-upsell" && (
-                  <DesktopUpsellStartup
-                    onDone={() => setShowDesktopUpsellStartup(false)}
-                  />
-                )}
-
                 {null}
 
                 {null}
@@ -6280,67 +6098,6 @@ export function REPL({
                   !disabled &&
                   !cursor && (
                     <>
-                      {autoRunIssueReason && (
-                        <AutoRunIssueNotification
-                          onRun={handleAutoRunIssue}
-                          onCancel={handleCancelAutoRunIssue}
-                          reason={getAutoRunIssueReasonText(autoRunIssueReason)}
-                        />
-                      )}
-                      {postCompactSurvey.state !== "closed" ? (
-                        <FeedbackSurvey
-                          state={postCompactSurvey.state}
-                          lastResponse={postCompactSurvey.lastResponse}
-                          handleSelect={postCompactSurvey.handleSelect}
-                          inputValue={inputValue}
-                          setInputValue={setInputValue}
-                          onRequestFeedback={handleSurveyRequestFeedback}
-                        />
-                      ) : memorySurvey.state !== "closed" ? (
-                        <FeedbackSurvey
-                          state={memorySurvey.state}
-                          lastResponse={memorySurvey.lastResponse}
-                          handleSelect={memorySurvey.handleSelect}
-                          handleTranscriptSelect={
-                            memorySurvey.handleTranscriptSelect
-                          }
-                          inputValue={inputValue}
-                          setInputValue={setInputValue}
-                          onRequestFeedback={handleSurveyRequestFeedback}
-                          message="How well did Maximo use its memory? (optional)"
-                        />
-                      ) : (
-                        <FeedbackSurvey
-                          state={feedbackSurvey.state}
-                          lastResponse={feedbackSurvey.lastResponse}
-                          handleSelect={feedbackSurvey.handleSelect}
-                          handleTranscriptSelect={
-                            feedbackSurvey.handleTranscriptSelect
-                          }
-                          inputValue={inputValue}
-                          setInputValue={setInputValue}
-                          onRequestFeedback={
-                            didAutoRunIssueRef.current
-                              ? undefined
-                              : handleSurveyRequestFeedback
-                          }
-                        />
-                      )}
-                      {/* Frustration-triggered transcript sharing prompt */}
-                      {frustrationDetection.state !== "closed" && (
-                        <FeedbackSurvey
-                          state={frustrationDetection.state}
-                          lastResponse={null}
-                          handleSelect={() => {}}
-                          handleTranscriptSelect={
-                            frustrationDetection.handleTranscriptSelect
-                          }
-                          inputValue={inputValue}
-                          setInputValue={setInputValue}
-                        />
-                      )}
-                      {/* Skill improvement survey - appears when improvements detected (ant-only) */}
-                      {showIssueFlagBanner && <IssueFlagBanner />}
                       {}
                       <PromptInput
                         debug={debug}

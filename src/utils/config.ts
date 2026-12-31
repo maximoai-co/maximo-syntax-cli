@@ -10,7 +10,6 @@ import type { McpServerConfig } from "../services/mcp/types.js";
 import type { TerminalShortcutProfile } from "../keybindings/terminalProfiles.js";
 import type {
   BillingType,
-  ReferralEligibilityResponse,
 } from "../services/oauth/types.js";
 import { getCwd } from "../utils/cwd.js";
 import { writeFileAtomic } from "./atomicWrite.js";
@@ -325,14 +324,6 @@ export type GlobalConfig = {
   companion?: import("../buddy/types.js").StoredCompanion;
   companionMuted?: boolean;
 
-  // Feedback survey tracking
-  feedbackSurveyState?: {
-    lastShownTime?: number;
-  };
-
-  // Transcript share prompt tracking ("Don't ask again")
-  transcriptShareDismissed?: boolean;
-
   // Memory usage tracking
   memoryUsageCount: number; // Number of times user has added to memory
 
@@ -353,40 +344,6 @@ export type GlobalConfig = {
     { hasAccess: boolean; hasAccessNotAsDefault?: boolean; timestamp: number }
   >;
 
-  // Guest passes eligibility cache per org - key is org ID
-  passesEligibilityCache?: Record<
-    string,
-    ReferralEligibilityResponse & { timestamp: number }
-  >;
-
-  // Grove config cache per account - key is account UUID
-  groveConfigCache?: Record<
-    string,
-    { grove_enabled: boolean; timestamp: number }
-  >;
-
-  // Guest passes upsell tracking
-  passesUpsellSeenCount?: number; // Number of times the guest passes upsell has been shown
-  hasVisitedPasses?: boolean; // Whether the user has visited /passes command
-  passesLastSeenRemaining?: number; // Last seen remaining_passes count — reset upsell when it increases
-
-  // Overage credit grant upsell tracking (keyed by org UUID — multi-org users).
-  // Inlined shape (not import()) because config.ts is in the SDK build surface
-  // and the SDK bundler can't resolve CLI service modules.
-  overageCreditGrantCache?: Record<
-    string,
-    {
-      info: {
-        available: boolean;
-        eligible: boolean;
-        granted: boolean;
-        amount_minor_units: number | null;
-        currency: string | null;
-      };
-      timestamp: number;
-    }
-  >;
-  overageCreditUpsellSeenCount?: number; // Number of times the overage credit upsell has been shown
   hasVisitedExtraUsage?: boolean; // Whether the user has visited /extra-usage — hides credit upsells
 
   // Voice mode notice tracking
@@ -471,10 +428,6 @@ export type GlobalConfig = {
   // accounts cap at 3 config writes; healthy+transient-blip self-heals in ~210s.
   bridgeOauthDeadExpiresAt?: number;
   bridgeOauthDeadFailCount?: number;
-
-  // Desktop upsell startup dialog tracking
-  desktopUpsellSeenCount?: number; // Total showings (max 3)
-  desktopUpsellDismissed?: boolean; // "Don't ask again" picked
 
   // Idle-return dialog tracking
   idleReturnDismissed?: boolean; // "Don't ask again" picked
@@ -561,18 +514,6 @@ export type GlobalConfig = {
   lspRecommendationDisabled?: boolean; // Disable all LSP plugin recommendations
   lspRecommendationNeverPlugins?: string[]; // Plugin IDs to never suggest
   lspRecommendationIgnoredCount?: number; // Track ignored recommendations (stops after 5)
-
-  // Maximo Syntax hint protocol state (<claude-code-hint /> tags from CLIs/SDKs).
-  // Nested by hint type so future types (docs, mcp, ...) slot in without new
-  // top-level keys.
-  claudeCodeHints?: {
-    // Plugin IDs the user has already been prompted for. Show-once semantics:
-    // recorded regardless of yes/no response, never re-prompted. Capped at
-    // 100 entries to bound config growth — past that, hints stop entirely.
-    plugin?: string[];
-    // User chose "don't show plugin installation hints again" from the dialog.
-    disabled?: boolean;
-  };
 
   // Permission explainer configuration
   permissionExplainerEnabled?: boolean; // Enable Haiku-generated explanations for permission requests (default: true)

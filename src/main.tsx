@@ -42,7 +42,6 @@ import type { Root } from "./ink.js";
 import { launchRepl } from "./replLauncher.js";
 import { refreshGrowthBookAfterAuthChange } from "./services/analytics/featureFlags.js";
 import { fetchBootstrapData } from "./services/api/bootstrap.js";
-import { prefetchPassesEligibility } from "./services/api/referral.js";
 import type {
   McpSdkServerConfig,
   McpServerConfig,
@@ -2773,9 +2772,9 @@ async function run(): Promise<CommanderCommand> {
         }
       }
 
-      // Check quota status, fast mode, passes eligibility, and bootstrap data
+      // Check quota status, fast mode and bootstrap data
       // --bare / SIMPLE: skip — these are cache-warms for the REPL's
-      // first-turn responsiveness (quota, passes, fastMode, bootstrap data). Fast
+      // first-turn responsiveness (quota, fastMode, bootstrap data). Fast
       // mode doesn't apply to the Agent SDK anyway (see getFastModeUnavailableReason).
       const bgRefreshThrottleMs = getFeatureValue_CACHED_MAY_BE_STALE(
         "maximo_cicada_nap_ms",
@@ -2802,7 +2801,6 @@ async function run(): Promise<CommanderCommand> {
         void fetchBootstrapData();
 
         // TODO: Consolidate other prefetches into a single bootstrap request.
-        void prefetchPassesEligibility();
         if (
           !getFeatureValue_CACHED_MAY_BE_STALE("maximo_miraculo_the_bard", false)
         ) {

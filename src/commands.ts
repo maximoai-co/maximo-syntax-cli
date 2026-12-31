@@ -10,7 +10,6 @@ import clear from "./commands/clear/index.js";
 import color from "./commands/color/index.js";
 import commit from "./commands/commit.js";
 import copy from "./commands/copy/index.js";
-import desktop from "./commands/desktop/index.js";
 import commitPushPr from "./commands/commit-push-pr.js";
 import compact from "./commands/compact/index.js";
 import config from "./commands/config/index.js";
@@ -65,8 +64,6 @@ import permissions from "./commands/permissions/index.js";
 import plan from "./commands/plan/index.js";
 import auto from "./commands/auto/index.js";
 import fast from "./commands/fast/index.js";
-import passes from "./commands/passes/index.js";
-import privacySettings from "./commands/privacy-settings/index.js";
 import hooks from "./commands/hooks/index.js";
 import files from "./commands/files/index.js";
 import branch from "./commands/branch/index.js";
@@ -205,7 +202,6 @@ const COMMANDS = memoize((): Command[] => [
   compact,
   config,
   copy,
-  desktop,
   context,
   contextNonInteractive,
   cost,
@@ -263,13 +259,11 @@ const COMMANDS = memoize((): Command[] => [
   permissions,
   plan,
   auto,
-  privacySettings,
   hooks,
   exportCommand,
   sandboxToggle,
   logout,
   ...(!isUsing3PServices() ? [login()] : []),
-  passes,
   tasks,
 ]);
 

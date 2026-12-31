@@ -73,9 +73,6 @@ export const LOCAL_FLAG_DEFAULTS: Readonly<Record<string, unknown>> = Object.fre
     },
     "twoStageClassifier": true
   },
-  maximo_bad_survey_transcript_ask_config: {
-    "probability": 0
-  },
   maximo_bramble_lintel: 7,
   maximo_bridge_poll_interval_config: {
     "heartbeat_interval_ms": 0,
@@ -121,29 +118,10 @@ export const LOCAL_FLAG_DEFAULTS: Readonly<Record<string, unknown>> = Object.fre
   maximo_copper_bridge: false,
   maximo_coral_fern: false,
   maximo_cork_m4q: true,
-  maximo_desktop_upsell: {
-    "enable_shortcut_tip": true,
-    "enable_startup_dialog": false
-  },
   maximo_destructive_command_warning: false,
   maximo_dunwich_bell: false,
-  maximo_feedback_survey_config: {
-    "hideThanksAfterMs": 3000,
-    "minTimeBeforeFeedbackMs": 600000,
-    "minTimeBetweenFeedbackMs": 43200000,
-    "minTimeBetweenGlobalFeedbackMs": 43200000,
-    "minUserTurnsBeforeFeedback": 5,
-    "minUserTurnsBetweenFeedback": 25,
-    "onForModels": [
-      "*"
-    ],
-    "probability": 0
-  },
   maximo_fgts: true,
   maximo_frond_boric: {},
-  maximo_good_survey_transcript_ask_config: {
-    "probability": 0
-  },
   maximo_grey_step2: {
     "dialogDescription": "Effort determines how long Claude thinks for when completing your task. We recommend medium effort for most tasks to balance speed and intelligence and maximize rate limits. Use ultrathink to trigger high effort when needed.",
     "dialogTitle": "We recommend medium effort for Opus",
@@ -201,7 +179,6 @@ export const LOCAL_FLAG_DEFAULTS: Readonly<Record<string, unknown>> = Object.fre
   maximo_passport_quail: false,
   maximo_pewter_ledger: "OFF",
   maximo_plugin_official_mkt_git_fallback: true,
-  maximo_post_compact_survey: false,
   maximo_prompt_cache_1h_config: {
     "allowlist": [
       "repl_main_thread*",

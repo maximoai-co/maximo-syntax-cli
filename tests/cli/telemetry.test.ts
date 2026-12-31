@@ -222,3 +222,49 @@ test("X3: only the four build flags still in use appear in the source", () => {
   const build = fs.readFileSync(path.join(import.meta.dir, "../../scripts/build.ts"), "utf8");
   for (const flag of on) expect(build).toContain(`${flag}: true`);
 });
+
+test("X2: Anthropic screens and upsells are gone", () => {
+  const root = path.join(import.meta.dir, "../../src");
+  for (const p of [
+    "services/api/grove.ts",
+    "components/grove",
+    "commands/privacy-settings",
+    "services/api/referral.ts",
+    "commands/passes",
+    "services/api/overageCreditGrant.ts",
+    "components/DesktopUpsell",
+    "commands/desktop",
+    "components/ClaudeCodeHint",
+    "components/FeedbackSurvey",
+    "components/LspRecommendation",
+  ]) {
+    expect(fs.existsSync(path.join(root, p))).toBe(false);
+  }
+  const hits: string[] = [];
+  const walk = (dir: string) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.tsx?$/.test(e.name)) {
+        const code = fs.readFileSync(p, "utf8");
+        for (const m of code.matchAll(/anthropic\.com\/(legal|news)\/[\w-]*|clau\.de\/desktop|\/api\/oauth\/organizations\/[^"'`]*\/referral/g)) {
+          hits.push(`${path.relative(root, p)}: ${m[0]}`);
+        }
+      }
+    }
+  };
+  walk(root);
+  expect(hits).toEqual([]);
+  const bundle = fs.readFileSync(path.join(import.meta.dir, "../../dist/cli.mjs"), "utf8");
+  for (const s of ["anthropic.com/legal/terms", "maximo_syntax_grove", "/referral/eligibility", "guest passes"]) {
+    expect(bundle.includes(s)).toBe(false);
+  }
+});
+
+test("X2: hint tags are still removed from tool output", async () => {
+  const { extractMaximoCodeHints } = await import("../../src/utils/claudeCodeHints.ts");
+  const r = extractMaximoCodeHints('ok\n<claude-code-hint v="1" type="plugin" value="x@y" />\ndone', "tool --x");
+  expect(r.stripped).not.toContain("claude-code-hint");
+  expect(r.stripped).toContain("ok");
+  expect(r.stripped).toContain("done");
+});

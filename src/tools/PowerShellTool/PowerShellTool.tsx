@@ -41,7 +41,6 @@ import { lazySchema } from "../../utils/lazySchema.js";
 import { logError } from "../../utils/log.js";
 import type { PermissionResult } from "../../utils/permissions/PermissionResult.js";
 import { getPlatform } from "../../utils/platform.js";
-import { maybeRecordPluginHint } from "../../utils/plugins/hintRecommendation.js";
 import { exec } from "../../utils/Shell.js";
 import type { ExecResult } from "../../utils/ShellCommand.js";
 import { SandboxManager } from "../../utils/sandbox/sandbox-adapter.js";
@@ -680,9 +679,6 @@ export const PowerShellTool = buildTool({
           result.stdout || "",
           input.command
         );
-        if (isMainThread && bgExtracted.hints.length > 0) {
-          for (const hint of bgExtracted.hints) maybeRecordPluginHint(hint);
-        }
         return {
           data: {
             stdout: bgExtracted.stripped,
@@ -719,16 +715,10 @@ export const PowerShellTool = buildTool({
       let stdout = stripEmptyLines(stdoutAccumulator.toString());
 
       // Maximo Syntax hints protocol: CLIs/SDKs gated on CLAUDECODE=1 emit a
-      // `<claude-code-hint />` tag to stderr (merged into stdout here). Scan,
-      // record for useMaximoCodeHintRecommendation to surface, then strip
-      // so the model never sees the tag — a zero-token side channel.
-      // Stripping runs unconditionally (subagent output must stay clean too);
-      // only the dialog recording is main-thread-only.
+      // `<claude-code-hint />` tag to stderr (merged into stdout here). Strip
+      // it so the model never sees the tag.
       const extracted = extractMaximoCodeHints(stdout, input.command);
       stdout = extracted.stripped;
-      if (isMainThread && extracted.hints.length > 0) {
-        for (const hint of extracted.hints) maybeRecordPluginHint(hint);
-      }
 
       // preSpawnError means exec() succeeded but the inner shell failed before
       // the command ran (e.g. CWD deleted). createFailedCommand sets code=1,
