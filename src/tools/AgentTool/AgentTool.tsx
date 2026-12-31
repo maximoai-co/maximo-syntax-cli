@@ -102,7 +102,8 @@ const baseInputSchema = lazySchema(() => z.object({
   subagent_type: z.string().optional().describe(lean('Agent type (default general-purpose)', 'The type of specialized agent to use for this task. Built-in types include general-purpose, Explore, and Plan when enabled. If omitted, the general-purpose agent is used (or a fork, when forking is enabled).')),
   model: z.string().optional().describe(lean('Exact catalog slug or "inherit"; omit to inherit', 'Optional model slug for this subagent. Pass an exact slug from the live logged-in account catalog in this tool\'s description, or "inherit". If omitted, uses the agent definition\'s model or inherits the parent. Do not invent slugs and do not use Claude family aliases such as sonnet, opus, or haiku unless that exact slug is in the catalog.')),
   effort: z.string().optional().describe(lean('A level from the model\'s catalog row; omit to inherit', 'Optional reasoning effort for this subagent. Pass a level from the chosen model\'s row in this tool\'s live catalog. If omitted, inherits the parent effort or the agent definition\'s effort. Do not invent effort names.')),
-  run_in_background: z.boolean().optional().describe(lean('Run in the background; you are notified when it ends', 'Set to true to run this agent in the background. You will be notified when it completes.'))
+  run_in_background: z.boolean().optional().describe(lean('Run in the background; you are notified when it ends', 'Set to true to run this agent in the background. You will be notified when it completes.')),
+  thinking: z.boolean().optional().describe(lean('true to let the agent think before answering (slower, more tokens); omit for the agent\'s default', 'Set to true to let this subagent think before it answers, for planning or review work. It is slower and uses more tokens. If omitted, the agent definition decides, and thinking is off by default.'))
 }));
 
 // Full schema combining base + multi-agent params + isolation
@@ -266,6 +267,7 @@ export const AgentTool = buildTool({
     description,
     model: modelParam,
     effort: effortParam,
+    thinking: thinkingParam,
     run_in_background,
     name,
     team_name,
@@ -671,7 +673,10 @@ export const AgentTool = buildTool({
       }),
       worktreePath: worktreeInfo?.worktreePath,
       description,
-      effort: requestedEffort
+      effort: requestedEffort,
+      ...(thinkingParam !== undefined && !isCoordinatorMode() ? {
+        thinking: thinkingParam
+      } : {})
     };
 
     // Helper to wrap execution with a cwd override: explicit cwd arg (KAIROS)

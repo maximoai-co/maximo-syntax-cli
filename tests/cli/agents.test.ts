@@ -810,3 +810,41 @@ describe("A11: warnings for broken agent files", () => {
     expect(r.out).toContain("No problems found.");
   }, T);
 });
+
+describe("A12: optional thinking for sub-agents", () => {
+  let dir: string;
+  let tHome: ReturnType<typeof makeHome>;
+  beforeAll(() => {
+    tHome = makeHome();
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "msc-a12-"));
+    writeAgent(dir, "planner", { tools: "Read", thinking: "true", effort: "high" }, "Plan carefully.");
+    writeAgent(dir, "budgeted", { tools: "Read", thinking: 12000 }, "Plan carefully.");
+    writeAgent(dir, "confused", { tools: "Read", thinking: "maybe" }, "Plan carefully.");
+  });
+  afterAll(() => {
+    tHome?.cleanup();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  test("the Agent tool offers a thinking switch", async () => {
+    const mock = await startMockModel(() => ({ text: "done" }));
+    try {
+      const r = await runPrompt("go", { env: mockEnv(tHome, mock), cwd: dir, timeoutMs: T });
+      expect(r.code).toBe(0);
+      const agent = (mock.requests[0].tools ?? []).find((t: any) => (t.function?.name ?? t.name) === "Agent");
+      const params = agent.function?.parameters ?? agent.input_schema;
+      expect(params.properties.thinking.type).toBe("boolean");
+    } finally {
+      await mock.close();
+    }
+  }, T);
+
+  test("valid thinking values load quietly; an invalid one is reported", async () => {
+    const r = await runCli(["agents", "doctor", "--json"], { env: mockEnv(tHome, { url: "http://127.0.0.1:9" } as any), cwd: dir, timeoutMs: 60_000 });
+    const report = JSON.parse(r.out);
+    const byName = Object.fromEntries(report.files.map((f: any) => [path.basename(f.path), f.problems]));
+    expect(byName["planner.md"]).toBeUndefined();
+    expect(byName["budgeted.md"]).toBeUndefined();
+    expect(byName["confused.md"]).toEqual(["has invalid thinking 'maybe'. Use true, false or a token budget of at least 1024."]);
+  }, T);
+});

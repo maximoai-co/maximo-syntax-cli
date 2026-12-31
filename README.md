@@ -277,6 +277,18 @@ main provider has no model catalog, any model name is accepted. An
 `availableModels` list in settings still applies, with the full
 `provider:model` name.
 
+### Thinking
+
+Sub-agents run with thinking off, to keep them fast and cheap. A planning or
+review agent can turn it on with `thinking: true` in its file, or with a
+token budget such as `thinking: 12000`. The main agent can also pass
+`thinking: true` or `false` on a single Agent call, which wins over the file.
+With `true`, the budget follows the agent's effort (`low` 4,000 tokens,
+`medium` 10,000, `high` 20,000, `max` 32,000; 10,000 otherwise), and models
+with adaptive thinking choose their own depth. This applies to models with
+built-in thinking; Maximo's models and other OpenAI-compatible ones reason
+through the effort level, which works for sub-agents as before.
+
 ### Long results
 
 When a sub-agent's report is longer than 20,000 characters, the whole report is

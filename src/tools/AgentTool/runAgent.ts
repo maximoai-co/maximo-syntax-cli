@@ -82,6 +82,7 @@ import { executeSubagentStartHooks } from "../../utils/hooks.js";
 import { createUserMessage } from "../../utils/messages.js";
 import { getAgentModel } from "../../utils/model/agent.js";
 import { resolveAppliedEffort, type EffortValue } from "../../utils/effort.js";
+import { resolveAgentThinkingConfig } from "./agentThinking.js";
 import {
   clearAgentTranscriptSubdir,
   recordSidechainTranscript,
@@ -290,6 +291,7 @@ export async function* runAgent({
   worktreePath,
   description,
   effort,
+  thinking: callThinking,
   transcriptSubdir,
   onQueryProgress,
   onStreamEvent,
@@ -317,6 +319,9 @@ export async function* runAgent({
   /** Optional reasoning effort override from the Agent tool call. Takes
    * precedence over the agent definition and the parent session effort. */
   effort?: EffortValue;
+  /** A12: turn thinking on or off for this call (default: the agent's
+   * `thinking` setting, otherwise off). */
+  thinking?: boolean;
   maxTurns?: number;
   /** Preserve toolUseResult on messages for subagents with viewable transcripts */
   preserveToolUseResults?: boolean;
@@ -737,10 +742,18 @@ export async function* runAgent({
     mainLoopModel: resolvedAgentModel,
     // For fork children (useExactTools), inherit thinking config to match the
     // parent's API request prefix for prompt cache hits. For regular
-    // sub-agents, disable thinking to control output token costs.
+    // sub-agents, thinking stays off unless the call or the agent's
+    // `thinking` setting turns it on (A12).
     thinkingConfig: useExactTools
       ? toolUseContext.options.thinkingConfig
-      : { type: "disabled" as const },
+      : resolveAgentThinkingConfig({
+          callThinking,
+          definitionThinking: agentDefinition.thinking,
+          effort:
+            effort ??
+            agentDefinition.effort ??
+            toolUseContext.getAppState().effortValue,
+        }),
     mcpClients: mergedMcpClients,
     mcpResources: toolUseContext.options.mcpResources,
     agentDefinitions: toolUseContext.options.agentDefinitions,

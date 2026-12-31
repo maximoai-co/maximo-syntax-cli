@@ -1,6 +1,10 @@
 import { feature } from "bun:bundle";
 import { warnAgentFile } from "./agentFileWarnings.js";
 import {
+  type AgentThinkingSetting,
+  parseAgentThinking,
+} from "./agentThinking.js";
+import {
   loadOtherToolAgentFiles,
   nameForOtherToolAgent,
   type OtherToolProvider,
@@ -89,6 +93,8 @@ const AgentJsonSchema = lazySchema(() =>
       .transform((m) => (m.toLowerCase() === "inherit" ? "inherit" : m))
       .optional(),
     effort: z.union([z.enum(EFFORT_LEVELS), z.number().int()]).optional(),
+    // A12: true/false or a thinking budget in tokens.
+    thinking: z.union([z.boolean(), z.number().int().min(1024)]).optional(),
     permissionMode: z.enum(PERMISSION_MODES).optional(),
     mcpServers: z.array(AgentMcpServerSpecSchema()).optional(),
     hooks: HooksSchema().optional(),
@@ -123,6 +129,8 @@ export type BaseAgentDefinition = {
   color?: AgentColorName;
   model?: string;
   effort?: EffortValue;
+  // A12: thinking for this agent (default off). A number is a token budget.
+  thinking?: AgentThinkingSetting;
   permissionMode?: PermissionMode;
   maxTurns?: number; // Maximum number of agentic turns before stopping
   // A2: optional budgets; the run stops (outcome partial_budget) at the first one crossed.
@@ -551,6 +559,7 @@ export function parseAgentFromJson(
       source,
       ...(parsed.model ? { model: parsed.model } : {}),
       ...(parsed.effort !== undefined ? { effort: parsed.effort } : {}),
+      ...(parsed.thinking !== undefined ? { thinking: parsed.thinking } : {}),
       ...(parsed.permissionMode
         ? { permissionMode: parsed.permissionMode }
         : {}),
@@ -701,6 +710,24 @@ export function parseAgentFromMarkdown(
       );
     }
 
+    // A12: optional thinking (true/false or a budget in tokens).
+    const thinkingRaw = frontmatter["thinking"];
+    const parsedThinking =
+      thinkingRaw !== undefined && thinkingRaw !== null && thinkingRaw !== ""
+        ? parseAgentThinking(thinkingRaw)
+        : undefined;
+    if (
+      thinkingRaw !== undefined &&
+      thinkingRaw !== null &&
+      thinkingRaw !== "" &&
+      parsedThinking === undefined
+    ) {
+      warnAgentFile(
+        filePath,
+        `has invalid thinking '${thinkingRaw}'. Use true, false or a token budget of at least 1024.`
+      );
+    }
+
     // Parse permissionMode from frontmatter
     const permissionModeRaw = frontmatter["permissionMode"] as
       | string
@@ -831,6 +858,7 @@ export function parseAgentFromMarkdown(
         : {}),
       ...(model !== undefined ? { model } : {}),
       ...(parsedEffort !== undefined ? { effort: parsedEffort } : {}),
+      ...(parsedThinking !== undefined ? { thinking: parsedThinking } : {}),
       ...(isValidPermissionMode
         ? { permissionMode: permissionModeRaw as PermissionMode }
         : {}),
