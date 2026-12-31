@@ -387,6 +387,21 @@ See documentation: https://code.maximo.com/docs/en/google-vertex-ai
 
 ---
 
+## Privacy and telemetry
+
+Maximo Syntax sends no usage data by default, and it never sends your sign-in token or API key with usage data. Runtime flags use values built into the CLI, so no outside server changes how it behaves.
+
+If you run your own collector, you can opt in by setting these in your shell or in the `env` block of `settings.json`:
+
+| Variable | What it does |
+| --- | --- |
+| `MAXIMO_SYNTAX_TELEMETRY_ENDPOINT` | URL that receives usage event batches |
+| `MAXIMO_SYNTAX_METRICS_ENDPOINT` | URL that receives usage metrics (tokens, cost, sessions) |
+| `MAXIMO_SYNTAX_FLAGS_URL` and `MAXIMO_SYNTAX_FLAGS_CLIENT_KEY` | a GrowthBook-compatible flag server to ask instead of the built-in values |
+| `MAXIMO_SYNTAX_FLAG_OVERRIDES` | JSON object that overrides individual flags for one run |
+
+`DISABLE_TELEMETRY=1` or `MAXIMO_SYNTAX_DISABLE_NONESSENTIAL_TRAFFIC=1` turns all of these off, even when they are set.
+
 ## Security
 
 If you believe you found a security issue, see [SECURITY.md](./SECURITY.md).

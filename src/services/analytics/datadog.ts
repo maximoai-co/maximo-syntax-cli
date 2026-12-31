@@ -15,6 +15,7 @@ const DATADOG_CLIENT_TOKEN = 'pubbbf48e6d78dae54bceaa4acf463299bf'
 const DEFAULT_FLUSH_INTERVAL_MS = 15000
 const MAX_BATCH_SIZE = 100
 const NETWORK_TIMEOUT_MS = 5000
+const MAXIMO_DATADOG_ALLOWED = false
 
 const DATADOG_ALLOWED_EVENTS = new Set([
   'chrome_bridge_connection_succeeded',
@@ -128,7 +129,10 @@ function scheduleFlush(): void {
 }
 
 export const initializeDatadog = memoize(async (): Promise<boolean> => {
-  if (isAnalyticsDisabled()) {
+  // The Datadog intake and client token above belong to Anthropic, not
+  // Maximo, so this sink stays off for everyone. It is removed in a later
+  // cleanup step; until then nothing here sends.
+  if (isAnalyticsDisabled() || !MAXIMO_DATADOG_ALLOWED) {
     datadogInitialized = false
     return false
   }

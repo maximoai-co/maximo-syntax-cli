@@ -350,10 +350,13 @@ export function configureGlobalAgents(): void {
     proxyInterceptorId = axios.interceptors.request.use(config => {
       // Check if URL should bypass proxy based on NO_PROXY
       if (config.url && shouldBypassProxy(config.url)) {
-        // Bypass proxy - use mTLS agent if configured, otherwise undefined
+        // Bypass proxy - use mTLS agent if configured, otherwise undefined.
+        // The mTLS agent is an https.Agent, so it only applies to https://
+        // URLs; giving it to plain http:// requests (a local telemetry or
+        // model server, for example) makes Node refuse them.
         if (mtlsAgent) {
           config.httpsAgent = mtlsAgent
-          config.httpAgent = mtlsAgent
+          delete config.httpAgent
         } else {
           // Remove any proxy agents to use direct connection
           delete config.httpsAgent

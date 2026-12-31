@@ -5,7 +5,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const cliPath = path.join(repoRoot, "dist", "cli.mjs");
@@ -26,6 +26,7 @@ export function assertBuilt() {
  */
 export async function startMockModel(respond = () => ({ text: "smoke-ok" })) {
   const requests = [];
+  const other = [];
   const server = http.createServer((req, res) => {
     let raw = "";
     req.on("data", (d) => (raw += d));
@@ -36,6 +37,15 @@ export async function startMockModel(respond = () => ({ text: "smoke-ok" })) {
         return;
       }
       if (req.method !== "POST" || !req.url.includes("/chat/completions")) {
+        // Anything else (for example a telemetry endpoint a test points at
+        // this server) is recorded with its headers. Paths under /telemetry
+        // are accepted; the rest get a 404.
+        other.push({ method: req.method, url: req.url, headers: req.headers, body: raw });
+        if (req.url.startsWith("/telemetry")) {
+          res.writeHead(200, { "content-type": "application/json" });
+          res.end("{}");
+          return;
+        }
         res.writeHead(404).end();
         return;
       }
@@ -95,7 +105,9 @@ export async function startMockModel(respond = () => ({ text: "smoke-ok" })) {
   const { port } = server.address();
   return {
     url: `http://127.0.0.1:${port}/v1`,
+    origin: `http://127.0.0.1:${port}`,
     requests,
+    other,
     close: () => new Promise((resolve) => server.close(resolve)),
   };
 }
@@ -140,9 +152,26 @@ export function mockEnv(home, mock, extra = {}) {
 }
 
 /** Runs the built CLI and collects stdout, stderr and the exit code. */
-export function runCli(args, { env, cwd = repoRoot, timeoutMs = 120_000, input } = {}) {
+export const netguardPath = path.join(repoRoot, "tests", "helpers", "netguard.mjs");
+
+/** Runtime flags that load `file` before the CLI, for Bun or Node. */
+export function preloadArgs(file) {
+  return process.versions.bun ? ["--preload", file] : ["--import", pathToFileURL(file).href];
+}
+
+/** Reads what tests/helpers/netguard.mjs recorded. */
+export function readNetLog(file) {
+  if (!fs.existsSync(file)) return [];
+  return fs
+    .readFileSync(file, "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => JSON.parse(l));
+}
+
+export function runCli(args, { env, cwd = repoRoot, timeoutMs = 120_000, input, preload } = {}) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [cliPath, ...args], {
+    const child = spawn(process.execPath, [...(preload ? preloadArgs(preload) : []), cliPath, ...args], {
       env,
       cwd,
       stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
@@ -176,10 +205,10 @@ export function parseEvents(out) {
 }
 
 /** Headless -p run in stream-json mode. */
-export async function runPrompt(prompt, { env, cwd, extraArgs = [], timeoutMs } = {}) {
+export async function runPrompt(prompt, { env, cwd, extraArgs = [], timeoutMs, preload } = {}) {
   const r = await runCli(
     ["-p", prompt, "--output-format", "stream-json", "--verbose", ...extraArgs],
-    { env, cwd, timeoutMs }
+    { env, cwd, timeoutMs, preload }
   );
   return { ...r, events: parseEvents(r.out) };
 }

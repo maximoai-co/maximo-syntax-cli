@@ -39,12 +39,7 @@ import {
   setMeterProvider,
   setTracerProvider,
 } from "src/bootstrap/state.js";
-import {
-  getOtelHeadersFromHelper,
-  getSubscriptionType,
-  is1PApiCustomer,
-  isMaximoAISubscriber,
-} from "src/utils/auth.js";
+import { getOtelHeadersFromHelper } from "src/utils/auth.js";
 import { getPlatform, getWslVersion } from "src/utils/platform.js";
 
 import { getCACertificates } from "../caCerts.js";
@@ -59,6 +54,7 @@ import { jsonStringify } from "../slowOperations.js";
 import { profileCheckpoint } from "../startupProfiler.js";
 import { isBetaTracingEnabled } from "./betaSessionTracing.js";
 import { BigQueryMetricsExporter } from "./bigqueryExporter.js";
+import { getMetricsEndpoint } from "../../services/analytics/telemetrySettings.js";
 import { MaximoCodeDiagLogger } from "./logger.js";
 import { initializePerfettoTracing } from "./perfettoTracing.js";
 import {
@@ -336,16 +332,9 @@ function getBigQueryExportingReader() {
 }
 
 function isBigQueryMetricsEnabled() {
-  // BigQuery metrics are enabled for:
-  // 1. API customers (excluding Maximo.ai subscribers and Bedrock/Vertex)
-  // 2. Maximo for Enterprise (C4E) users
-  // 3. Maximo for Teams users
-  const subscriptionType = getSubscriptionType();
-  const isC4EOrTeamUser =
-    isMaximoAISubscriber() &&
-    (subscriptionType === "enterprise" || subscriptionType === "team");
-
-  return is1PApiCustomer() || isC4EOrTeamUser;
+  // Usage metrics used to go to Anthropic for every API-key user. They now
+  // go only to an endpoint the user sets with MAXIMO_SYNTAX_METRICS_ENDPOINT.
+  return getMetricsEndpoint() !== null;
 }
 
 /**

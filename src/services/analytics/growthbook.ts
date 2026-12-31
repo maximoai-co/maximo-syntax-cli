@@ -4,7 +4,6 @@ import {
   getIsNonInteractiveSession,
   getSessionTrustAccepted,
 } from '../../bootstrap/state.js'
-import { getGrowthBookClientKey } from '../../constants/keys.js'
 import {
   checkHasTrustDialogAccepted,
   getGlobalConfig,
@@ -12,7 +11,6 @@ import {
 } from '../../utils/config.js'
 import { logForDebugging } from '../../utils/debug.js'
 import { toError } from '../../utils/errors.js'
-import { getAuthHeaders } from '../../utils/http.js'
 import { logError } from '../../utils/log.js'
 import { createSignal } from '../../utils/signal.js'
 import { jsonStringify } from '../../utils/slowOperations.js'
@@ -20,10 +18,22 @@ import {
   type GitHubActionsMetadata,
   getUserForGrowthBook,
 } from '../../utils/user.js'
+import { logGrowthBookExperimentTo1P } from './firstPartyEventLogger.js'
+import { LOCAL_FLAG_DEFAULTS } from './localFlagDefaults.js'
 import {
-  is1PEventLoggingEnabled,
-  logGrowthBookExperimentTo1P,
-} from './firstPartyEventLogger.js'
+  getFlagOverridesFromEnv,
+  getRemoteFlagsConfig,
+} from './telemetrySettings.js'
+
+/**
+ * The value a flag has when no flag server answers: the recorded local value
+ * if there is one, otherwise the default the caller passed.
+ */
+function localFlagValue<T>(feature: string, defaultValue: T): T {
+  return Object.prototype.hasOwnProperty.call(LOCAL_FLAG_DEFAULTS, feature)
+    ? (LOCAL_FLAG_DEFAULTS[feature] as T)
+    : defaultValue
+}
 
 /**
  * User attributes sent to GrowthBook for targeting.
@@ -170,11 +180,18 @@ let envOverridesParsed = false
 function getEnvOverrides(): Record<string, unknown> | null {
   if (!envOverridesParsed) {
     envOverridesParsed = true
+    const userOverrides = getFlagOverridesFromEnv()
+    if (userOverrides) {
+      envOverrides = userOverrides
+    }
     if (process.env.USER_TYPE === 'ant') {
       const raw = process.env.CLAUDE_INTERNAL_FC_OVERRIDES
       if (raw) {
         try {
-          envOverrides = JSON.parse(raw) as Record<string, unknown>
+          envOverrides = {
+            ...(envOverrides ?? {}),
+            ...(JSON.parse(raw) as Record<string, unknown>),
+          }
           logForDebugging(
             `GrowthBook: Using env var overrides for ${Object.keys(envOverrides!).length} features: ${Object.keys(envOverrides!).join(', ')}`,
           )
@@ -420,8 +437,9 @@ function syncRemoteEvalToDisk(): void {
  * Check if GrowthBook operations should be enabled
  */
 function isGrowthBookEnabled(): boolean {
-  // GrowthBook depends on 1P event logging.
-  return is1PEventLoggingEnabled()
+  // Only when the user points the CLI at a flag server of their own.
+  // Otherwise every flag reads its recorded local value.
+  return getRemoteFlagsConfig() !== null
 }
 
 /**
@@ -493,32 +511,21 @@ const getGrowthBookClient = memoize(
       return null
     }
 
+    const remote = getRemoteFlagsConfig()
+    if (!remote) {
+      return null
+    }
     const attributes = getUserAttributes()
-    const clientKey = getGrowthBookClientKey()
+    const clientKey = remote.clientKey
     if (process.env.USER_TYPE === 'ant') {
       logForDebugging(
         `GrowthBook: Creating client with clientKey=${clientKey}, attributes: ${jsonStringify(attributes)}`,
       )
     }
-    const baseUrl =
-      process.env.USER_TYPE === 'ant'
-        ? process.env.MAXIMO_SYNTAX_GB_BASE_URL || 'https://api.anthropic.com/'
-        : 'https://api.anthropic.com/'
+    const baseUrl = remote.baseUrl
 
-    // Skip auth if trust hasn't been established yet
-    // This prevents executing apiKeyHelper commands before the trust dialog
-    // Non-interactive sessions implicitly have workspace trust
-    // getSessionTrustAccepted() covers the case where the TrustDialog auto-resolved
-    // without persisting trust for the specific CWD (e.g., home directory) —
-    // showSetupScreens() sets this after the trust dialog flow completes.
-    const hasTrust =
-      checkHasTrustDialogAccepted() ||
-      getSessionTrustAccepted() ||
-      getIsNonInteractiveSession()
-    const authHeaders = hasTrust
-      ? getAuthHeaders()
-      : { headers: {}, error: 'trust not established' }
-    const hasAuth = !authHeaders.error
+    // Flag requests never carry the user's sign-in token or API key.
+    const hasAuth = true
     clientCreatedWithAuth = hasAuth
 
     // Capture in local variable so the init callback operates on THIS client,
@@ -530,10 +537,6 @@ const getGrowthBookClient = memoize(
       remoteEval: true,
       // Re-fetch when user ID or org changes (org change = login to different org)
       cacheKeyAttributes: ['id', 'organizationUUID'],
-      // Add auth headers if available
-      ...(authHeaders.error
-        ? {}
-        : { apiHostRequestHeaders: authHeaders.headers }),
       // Debug logging for Ants
       ...(process.env.USER_TYPE === 'ant'
         ? {
@@ -626,33 +629,6 @@ export const initializeGrowthBook = memoize(
       return null
     }
 
-    // Check if auth has become available since the client was created
-    // If so, we need to recreate the client with fresh auth headers
-    // Only check if trust is established to avoid triggering apiKeyHelper before trust dialog
-    if (!clientCreatedWithAuth) {
-      const hasTrust =
-        checkHasTrustDialogAccepted() ||
-        getSessionTrustAccepted() ||
-        getIsNonInteractiveSession()
-      if (hasTrust) {
-        const currentAuth = getAuthHeaders()
-        if (!currentAuth.error) {
-          if (process.env.USER_TYPE === 'ant') {
-            logForDebugging(
-              'GrowthBook: Auth became available after client creation, reinitializing',
-            )
-          }
-          // Use resetGrowthBook to properly destroy old client and stop periodic refresh
-          // This prevents double-init where old client's init promise continues running
-          resetGrowthBook()
-          clientWrapper = getGrowthBookClient()
-          if (!clientWrapper) {
-            return null
-          }
-        }
-      }
-    }
-
     await clientWrapper.initialized
 
     // Set up periodic refresh after successful initialization
@@ -683,12 +659,12 @@ async function getFeatureValueInternal<T>(
   }
 
   if (!isGrowthBookEnabled()) {
-    return defaultValue
+    return localFlagValue(feature, defaultValue)
   }
 
   const growthBookClient = await initializeGrowthBook()
   if (!growthBookClient) {
-    return defaultValue
+    return localFlagValue(feature, defaultValue)
   }
 
   // Use cached remote eval values if available (workaround for SDK bug)
@@ -696,7 +672,10 @@ async function getFeatureValueInternal<T>(
   if (remoteEvalFeatureValues.has(feature)) {
     result = remoteEvalFeatureValues.get(feature) as T
   } else {
-    result = growthBookClient.getFeatureValue(feature, defaultValue) as T
+    result = growthBookClient.getFeatureValue(
+      feature,
+      localFlagValue(feature, defaultValue),
+    ) as T
   }
 
   // Log experiment exposure using stored experiment data
@@ -746,7 +725,7 @@ export function getFeatureValue_CACHED_MAY_BE_STALE<T>(
   }
 
   if (!isGrowthBookEnabled()) {
-    return defaultValue
+    return localFlagValue(feature, defaultValue)
   }
 
   // Log experiment exposure if data is available, otherwise defer until after init
@@ -768,9 +747,11 @@ export function getFeatureValue_CACHED_MAY_BE_STALE<T>(
   // Fall back to disk cache (survives across process restarts)
   try {
     const cached = getGlobalConfig().cachedGrowthBookFeatures?.[feature]
-    return cached !== undefined ? (cached as T) : defaultValue
+    return cached !== undefined
+      ? (cached as T)
+      : localFlagValue(feature, defaultValue)
   } catch {
-    return defaultValue
+    return localFlagValue(feature, defaultValue)
   }
 }
 
@@ -815,7 +796,7 @@ export function checkStatsigFeatureGate_CACHED_MAY_BE_STALE(
   }
 
   if (!isGrowthBookEnabled()) {
-    return false
+    return Boolean(localFlagValue(gate, false))
   }
 
   // Log experiment exposure if data is available, otherwise defer until after init
@@ -833,7 +814,7 @@ export function checkStatsigFeatureGate_CACHED_MAY_BE_STALE(
     return Boolean(gbCached)
   }
   // Fallback to Statsig cache for migration period
-  return config.cachedStatsigGates?.[gate] ?? false
+  return config.cachedStatsigGates?.[gate] ?? Boolean(localFlagValue(gate, false))
 }
 
 /**
@@ -862,7 +843,7 @@ export async function checkSecurityRestrictionGate(
   }
 
   if (!isGrowthBookEnabled()) {
-    return false
+    return Boolean(localFlagValue(gate, false))
   }
 
   // If re-initialization is in progress, wait for it to complete
@@ -884,8 +865,8 @@ export async function checkSecurityRestrictionGate(
     return Boolean(gbCached)
   }
 
-  // No cache - return false (don't block on init for uncached gates)
-  return false
+  // No cache - use the local value (don't block on init for uncached gates)
+  return Boolean(localFlagValue(gate, false))
 }
 
 /**
@@ -915,7 +896,7 @@ export async function checkGate_CACHED_OR_BLOCKING(
   }
 
   if (!isGrowthBookEnabled()) {
-    return false
+    return Boolean(localFlagValue(gate, false))
   }
 
   // Fast path: disk cache already says true — trust it

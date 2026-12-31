@@ -15,24 +15,17 @@ import {
 } from "../../bootstrap/state.js";
 import { MaximoCodeInternalEvent } from "../../types/generated/events_mono/claude_code/v1/claude_code_internal_event.js";
 import { GrowthbookExperimentEvent } from "../../types/generated/events_mono/growthbook/v1/growthbook_experiment_event.js";
-import {
-  getMaximoAIOAuthTokens,
-  hasProfileScope,
-  isMaximoAISubscriber,
-} from "../../utils/auth.js";
-import { checkHasTrustDialogAccepted } from "../../utils/config.js";
 import { logForDebugging } from "../../utils/debug.js";
 import { getMaximoConfigHomeDir } from "../../utils/envUtils.js";
 import { errorMessage, isFsInaccessible, toError } from "../../utils/errors.js";
-import { getAuthHeaders } from "../../utils/http.js";
 import { readJSONLFile } from "../../utils/json.js";
 import { logError } from "../../utils/log.js";
 import { sleep } from "../../utils/sleep.js";
 import { jsonStringify } from "../../utils/slowOperations.js";
 import { getMaximoCodeUserAgent } from "../../utils/userAgent.js";
-import { isOAuthTokenExpired } from "../oauth/client.js";
 import { stripProtoFields } from "./index.js";
 import { type EventMetadata, to1PEventFormat } from "./metadata.js";
+import { getTelemetryEndpoint } from "./telemetrySettings.js";
 
 // Unique ID for this process run - used to isolate failed event files between runs
 const BATCH_UUID = randomUUID();
@@ -109,15 +102,12 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
       schedule?: (fn: () => Promise<void>, delayMs: number) => () => void;
     } = {}
   ) {
-    // Default: prod, except when ANTHROPIC_BASE_URL is explicitly staging.
-    // Overridable via tengu_1p_event_batch_config.baseUrl.
-    const baseUrl =
-      options.baseUrl ||
-      (process.env.ANTHROPIC_BASE_URL === "https://api-staging.anthropic.com"
-        ? "https://api-staging.anthropic.com"
-        : "https://api.anthropic.com");
-
-    this.endpoint = `${baseUrl}${options.path || "/api/event_logging/batch"}`;
+    // Events only ever go to the endpoint the user chose with
+    // MAXIMO_SYNTAX_TELEMETRY_ENDPOINT (or a baseUrl a test passes in).
+    // There is no built-in default, so nothing is sent without one.
+    this.endpoint = options.baseUrl
+      ? `${options.baseUrl}${options.path || "/api/event_logging/batch"}`
+      : getTelemetryEndpoint() ?? "";
 
     this.timeout = options.timeout || 10000;
     this.maxBatchSize = options.maxBatchSize || 200;
@@ -545,77 +535,16 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
       "x-service-name": "maximo-syntax",
     };
 
-    // Skip auth if trust hasn't been established yet
-    // This prevents executing apiKeyHelper commands before the trust dialog
-    // Non-interactive sessions implicitly have workspace trust
-    const hasTrust =
-      checkHasTrustDialogAccepted() || getIsNonInteractiveSession();
-    if (process.env.USER_TYPE === "ant" && !hasTrust) {
-      logForDebugging("1P event logging: Trust not accepted");
+    if (!this.endpoint) {
+      throw new Error("no telemetry endpoint configured");
     }
 
-    // Skip auth when the OAuth token is expired or lacks user:profile
-    // scope (service key sessions). Falls through to unauthenticated send.
-    let shouldSkipAuth = this.skipAuth || !hasTrust;
-    if (!shouldSkipAuth && isMaximoAISubscriber()) {
-      const tokens = getMaximoAIOAuthTokens();
-      if (!hasProfileScope()) {
-        shouldSkipAuth = true;
-      } else if (tokens && isOAuthTokenExpired(tokens.expiresAt)) {
-        shouldSkipAuth = true;
-        if (process.env.USER_TYPE === "ant") {
-          logForDebugging(
-            "1P event logging: OAuth token expired, skipping auth to avoid 401"
-          );
-        }
-      }
-    }
-
-    // Try with auth headers first (unless trust not established or token is known to be expired)
-    const authResult = shouldSkipAuth
-      ? { headers: {}, error: "trust not established or Oauth token expired" }
-      : getAuthHeaders();
-    const useAuth = !authResult.error;
-
-    if (!useAuth && process.env.USER_TYPE === "ant") {
-      logForDebugging(
-        `1P event logging: auth not available, sending without auth`
-      );
-    }
-
-    const headers = useAuth
-      ? { ...baseHeaders, ...authResult.headers }
-      : baseHeaders;
-
-    try {
-      const response = await axios.post(this.endpoint, payload, {
-        timeout: this.timeout,
-        headers,
-      });
-      this.logSuccess(payload.events.length, useAuth, response.data);
-      return;
-    } catch (error) {
-      // Handle 401 by retrying without auth
-      if (
-        useAuth &&
-        axios.isAxiosError(error) &&
-        error.response?.status === 401
-      ) {
-        if (process.env.USER_TYPE === "ant") {
-          logForDebugging(
-            "1P event logging: 401 auth error, retrying without auth"
-          );
-        }
-        const response = await axios.post(this.endpoint, payload, {
-          timeout: this.timeout,
-          headers: baseHeaders,
-        });
-        this.logSuccess(payload.events.length, false, response.data);
-        return;
-      }
-
-      throw error;
-    }
+    // Usage events never carry the user's sign-in token or API key.
+    const response = await axios.post(this.endpoint, payload, {
+      timeout: this.timeout,
+      headers: baseHeaders,
+    });
+    this.logSuccess(payload.events.length, false, response.data);
   }
 
   private logSuccess(

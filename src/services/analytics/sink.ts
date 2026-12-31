@@ -18,6 +18,7 @@ import { isSinkKilled } from './sinkKillswitch.js'
 type LogEventMetadata = { [key: string]: boolean | number | undefined }
 
 const DATADOG_GATE_NAME = 'tengu_log_datadog_events'
+const DATADOG_DISABLED = true
 
 // Module-level gate state - starts undefined, initialized during startup
 let isDatadogGateEnabled: boolean | undefined = undefined
@@ -27,7 +28,8 @@ let isDatadogGateEnabled: boolean | undefined = undefined
  * Falls back to cached value from previous session if not yet initialized.
  */
 function shouldTrackDatadog(): boolean {
-  if (isSinkKilled('datadog')) {
+  // Datadog went to Anthropic's account and is off for everyone (see datadog.ts).
+  if (DATADOG_DISABLED || isSinkKilled('datadog')) {
     return false
   }
   if (isDatadogGateEnabled !== undefined) {
