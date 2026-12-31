@@ -40,7 +40,8 @@ import {
 } from "../../utils/teammateMailbox.js";
 import { resumeAgentBackground } from "../AgentTool/resumeAgent.js";
 import { SEND_MESSAGE_TOOL_NAME } from "./constants.js";
-import { DESCRIPTION, getPrompt } from "./prompt.js";
+import { DESCRIPTION, getContinuationOnlyPrompt, getPrompt } from "./prompt.js";
+import { canContinueAgents } from "../AgentTool/agentContinuation.js";
 import { renderToolResultMessage, renderToolUseMessage } from "./UI.js";
 
 const StructuredMessage = lazySchema(() =>
@@ -535,7 +536,8 @@ export const SendMessageTool: Tool<InputSchema, SendMessageToolOutput> =
     shouldDefer: true,
 
     isEnabled() {
-      return isAgentSwarmsEnabled();
+      // A7: also on (for continuing sub-agents) when teams are off.
+      return canContinueAgents();
     },
 
     isReadOnly(input) {
@@ -671,7 +673,11 @@ export const SendMessageTool: Tool<InputSchema, SendMessageToolOutput> =
         return { result: true };
       }
       if (typeof input.message === "string") {
-        if (!input.summary || input.summary.trim().length === 0) {
+        // A7: continuing a sub-agent (teams off) needs no summary.
+        if (
+          isAgentSwarmsEnabled() &&
+          (!input.summary || input.summary.trim().length === 0)
+        ) {
           return {
             result: false,
             message: "summary is required when message is a string",
@@ -728,7 +734,7 @@ export const SendMessageTool: Tool<InputSchema, SendMessageToolOutput> =
     },
 
     async prompt() {
-      return getPrompt();
+      return isAgentSwarmsEnabled() ? getPrompt() : getContinuationOnlyPrompt();
     },
 
     mapToolResultToToolResultBlockParam(data, toolUseID) {
@@ -883,6 +889,16 @@ export const SendMessageTool: Tool<InputSchema, SendMessageToolOutput> =
             }
           }
         }
+      }
+
+      // A7: without agent teams, only sub-agents (handled above) can be messaged.
+      if (!isAgentSwarmsEnabled()) {
+        return {
+          data: {
+            success: false,
+            message: `No sub-agent "${input.to}" to continue. Agent teams are off, so SendMessage only continues an agent you started with the Agent tool, by the agentId its result gave.`,
+          },
+        };
       }
 
       if (typeof input.message === "string") {

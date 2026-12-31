@@ -474,3 +474,60 @@ describe("A6: long results come back as a file", () => {
     }
   }, T);
 });
+
+describe("A7: continuing a sub-agent works without agent teams", () => {
+  test("the parent can continue a finished agent with SendMessage", async () => {
+    let agentId = "";
+    const mock = await startMockModel((body: any) => {
+      if (isSub(body, "FINISHER-MARKER")) {
+        // The resumed run sees the follow-up as its last user message.
+        return allText(body).includes("follow-up-please") ? { text: "second-answer" } : { text: "first-answer" };
+      }
+      const text = allText(body);
+      if (text.includes("second-answer")) return { text: "parent-done" };
+      if (lastIsTool(body)) {
+        const m = toolText(body).match(/agentId: (\S+)/);
+        if (m && !agentId) {
+          agentId = m[1]!;
+          return { toolCalls: [{ name: "SendMessage", arguments: { to: agentId, message: "follow-up-please" } }] };
+        }
+        return { text: "waiting" };
+      }
+      return callAgent("finisher");
+    });
+    try {
+      const r = await runPrompt("go", { env: mockEnv(home, mock), cwd: work, timeoutMs: T });
+      expect(r.code).toBe(0);
+      expect(agentId).not.toBe("");
+      const parent = mock.requests.filter((b: any) => !isSub(b, "FINISHER-MARKER"));
+      // SendMessage is a deferred tool: listed by name for the model to load.
+      expect(allText(parent[0]) + JSON.stringify(parent[0].tools)).toContain("SendMessage");
+      // The resumed agent kept its context: it saw its first answer and the follow-up.
+      const resumed = mock.requests.find((b: any) => isSub(b, "FINISHER-MARKER") && allText(b).includes("follow-up-please"));
+      expect(resumed).toBeDefined();
+      expect(allText(resumed)).toContain("first-answer");
+      expect(parent.some((b: any) => allText(b).includes("second-answer"))).toBe(true);
+    } finally {
+      await mock.close();
+    }
+  }, T);
+
+  test("turned off: results don't mention SendMessage and the tool isn't offered", async () => {
+    const mock = await startMockModel((body: any) => {
+      if (isSub(body, "FINISHER-MARKER")) return { text: "sub-answer" };
+      return lastIsTool(body) ? { text: "parent-done" } : callAgent("finisher");
+    });
+    try {
+      const env = { ...mockEnv(home, mock), MAXIMO_SYNTAX_AGENT_CONTINUATION: "0" };
+      const r = await runPrompt("go", { env, cwd: work, timeoutMs: T });
+      expect(r.code).toBe(0);
+      const parent = mock.requests.filter((b: any) => !isSub(b, "FINISHER-MARKER"));
+      expect(toolNames(parent[0])).not.toContain("SendMessage");
+      expect(toolText(parent.at(-1))).toContain("sub-answer");
+      expect(toolText(parent.at(-1))).not.toContain("SendMessage");
+      expect(allText(parent[0])).not.toContain("SendMessage");
+    } finally {
+      await mock.close();
+    }
+  }, T);
+});

@@ -2,6 +2,21 @@ import { feature } from "bun:bundle";
 
 export const DESCRIPTION = "Send a message to another agent";
 
+/** A7: with agent teams off, the tool only continues sub-agents. */
+export function getContinuationOnlyPrompt(): string {
+  return `
+# SendMessage
+
+Continue a sub-agent you started with the Agent tool. It keeps its full context.
+
+\`\`\`json
+{"to": "<agentId from the Agent result>", "message": "now also check the tests"}
+\`\`\`
+
+If the agent is still running, the message reaches it at its next step. If it has finished, it resumes in the background with your message and you're told when it's done. Agent teams are off, so there are no teammates to message and no broadcast.
+`.trim();
+}
+
 export function getPrompt(): string {
   const udsRow = feature("UDS_INBOX")
     ? `\n| \`"uds:/path/to.sock"\` | Local Maximo session's socket (same machine; use \`ListPeers\`) |

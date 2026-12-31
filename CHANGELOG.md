@@ -36,6 +36,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **A per-call agent model is accepted when the provider has no model catalog** (for example a plain OpenAI-compatible endpoint or Ollama), instead of being refused.
 - **Teammates no longer fall back to `gpt-4o` or an expired Gemini preview** on OpenAI-compatible endpoints and Gemini; they use the session's model unless you pick one in `/config`.
 - **A background agent's text can no longer break its completion notice.** Text such as `</result>` in a report used to end the notice early or fake another field; the notice's own tags are now escaped.
+- **Continuing a sub-agent works without agent teams.** Every result says to continue the agent with SendMessage, but that tool only existed with teams on. It's now available for continuing sub-agents by default (`agentContinuation`, `MAXIMO_SYNTAX_AGENT_CONTINUATION=0` to turn off; with it off, results no longer mention it). Continuing an agent right after it finished also no longer fails with "no transcript".
 - **A Code Mode script that times out no longer leaves sub-agents running.** Calls it started and didn't wait for are stopped when the script ends.
 - **Unexpected errors stop the CLI with a clear message** and save the session, instead of carrying on in an unknown state. Crash reports can be mapped back to the source with `scripts/symbolicate.mjs`.
 - README links point to `github.com/maximoai-co`, and the Bedrock, Foundry and Vertex sections explain the setup instead of linking to missing pages.

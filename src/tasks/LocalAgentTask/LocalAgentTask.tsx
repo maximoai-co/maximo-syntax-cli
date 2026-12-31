@@ -1,3 +1,4 @@
+import { continueInstruction } from "../../tools/AgentTool/agentContinuation.js";
 import { escapeNotificationText } from "../../utils/xml.js";
 import { getSdkAgentProgressSummariesEnabled } from "../../bootstrap/state.js";
 import {
@@ -319,9 +320,9 @@ export function enqueueAgentNotification({
   error = error ? escapeNotificationText(error) : error;
   const summary =
     status === "completed" && outcome === "partial_budget"
-      ? `Agent "${description}" stopped at ${budgetStop ? describeBudgetStop(budgetStop) : "its budget"} before finishing; the result is partial. Continue it with SendMessage to: '${taskId}'`
+      ? `Agent "${description}" stopped at ${budgetStop ? describeBudgetStop(budgetStop) : "its budget"} before finishing; the result is partial. ${continueInstruction(taskId)}`
       : status === "completed" && outcome === "partial_max_turns"
-      ? `Agent "${description}" stopped at its ${maxTurns ?? ""} turn limit before finishing; the result is partial. Continue it with SendMessage to: '${taskId}'`.replace("its  turn", "its turn")
+      ? `Agent "${description}" stopped at its ${maxTurns ?? ""} turn limit before finishing; the result is partial. ${continueInstruction(taskId)}`.replace("its  turn", "its turn")
       : status === "completed"
       ? `Agent "${description}" completed`
       : status === "failed"

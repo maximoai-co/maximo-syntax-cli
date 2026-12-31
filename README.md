@@ -263,6 +263,13 @@ the file's path. The parent reads the file when it needs the rest. Set
 `"agentResultFileThreshold"` (characters) or
 `MAXIMO_SYNTAX_AGENT_RESULT_FILE_THRESHOLD`; `0` always returns the whole text.
 
+### Continuing an agent
+
+The model can send a finished sub-agent a follow-up with SendMessage, using the
+agentId from its result; the agent picks up with its full context. This works
+without agent teams. Turn it off with `"agentContinuation": false` or
+`MAXIMO_SYNTAX_AGENT_CONTINUATION=0`; results then say to start a new agent.
+
 ### Limits
 
 Limits keep a runaway sub-agent from running up cost. The defaults are

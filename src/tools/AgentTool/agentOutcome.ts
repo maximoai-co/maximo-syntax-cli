@@ -10,6 +10,7 @@
  *   though its content blocks arrive as separate messages), and a cost
  *   estimate from the same price table as /cost.
  */
+import { continueInstruction } from './agentContinuation.js'
 import { calculateUSDCost } from '../../utils/modelCost.js'
 import { describeBudgetStop, type BudgetStop } from './agentLimits.js'
 
@@ -121,9 +122,9 @@ export function outcomeNote(
 ): string {
   switch (outcome) {
     case 'partial_budget':
-      return `status: partial (stopped at ${budgetStop ? describeBudgetStop(budgetStop) : 'its budget'} before finishing; the text above is its work so far. Continue it with SendMessage to: '${agentId}', or treat the result as incomplete.)`
+      return `status: partial (stopped at ${budgetStop ? describeBudgetStop(budgetStop) : 'its budget'} before finishing; the text above is its work so far. ${continueInstruction(agentId)}, or treat the result as incomplete.)`
     case 'partial_max_turns':
-      return `status: partial (stopped at its ${maxTurns ?? ''}-turn limit before finishing; the text above is its work so far. Continue it with SendMessage to: '${agentId}', or treat the result as incomplete.)`.replace('its -turn', 'its turn')
+      return `status: partial (stopped at its ${maxTurns ?? ''}-turn limit before finishing; the text above is its work so far. ${continueInstruction(agentId)}, or treat the result as incomplete.)`.replace('its -turn', 'its turn')
     case 'error':
       return 'status: error (the agent failed after the output above; treat it as incomplete)'
     case 'cancelled':

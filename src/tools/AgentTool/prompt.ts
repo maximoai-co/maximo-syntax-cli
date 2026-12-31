@@ -10,6 +10,7 @@ import { FILE_READ_TOOL_NAME } from '../FileReadTool/prompt.js'
 import { FILE_WRITE_TOOL_NAME } from '../FileWriteTool/prompt.js'
 import { GLOB_TOOL_NAME } from '../GlobTool/prompt.js'
 import { SEND_MESSAGE_TOOL_NAME } from '../SendMessageTool/constants.js'
+import { canContinueAgents } from './agentContinuation.js'
 import { AGENT_TOOL_NAME } from './constants.js'
 import {
   formatSubagentDelegationCatalog,
@@ -351,7 +352,7 @@ ${catalogText}
 
 Usage notes:${concurrencyNote}
 - The agent returns one message that the user does not see; summarise what matters for them.${bg}
-- To continue an agent, use ${SEND_MESSAGE_TOOL_NAME} with its ID or name as \`to\`; it keeps its context. ${forkEnabled ? 'A fresh agent (with subagent_type) starts without context: give it the whole task.' : 'Each new Agent call starts fresh: give it the whole task.'}
+- ${canContinueAgents() ? `To continue an agent, use ${SEND_MESSAGE_TOOL_NAME} with its ID or name as \`to\`; it keeps its context. ` : ''}${forkEnabled ? 'A fresh agent (with subagent_type) starts without context: give it the whole task.' : 'Each new Agent call starts fresh: give it the whole task.'}
 - Say whether you want code written or research only. Use agents whose description says "proactively" without being asked; "in parallel" means one message with several ${AGENT_TOOL_NAME} calls.
 - isolation: "worktree" gives the agent its own git worktree.${teammateNote}${whenToForkSection}
 ${leanModels}
@@ -375,7 +376,7 @@ Usage notes:
 - **Foreground vs background**: Use foreground (default) when you need the agent's results before you can proceed — e.g., research agents whose findings inform your next steps. Use background when you have genuinely independent work to do in parallel.`
       : ''
   }
-- To continue a previously spawned agent, use ${SEND_MESSAGE_TOOL_NAME} with the agent's ID or name as the \`to\` field. The agent resumes with its full context preserved. ${forkEnabled ? 'Each fresh Agent invocation with a subagent_type starts without context — provide a complete task description.' : 'Each Agent invocation starts fresh — provide a complete task description.'}
+- ${canContinueAgents() ? `To continue a previously spawned agent, use ${SEND_MESSAGE_TOOL_NAME} with the agent's ID or name as the \`to\` field. The agent resumes with its full context preserved. ` : ''}${forkEnabled ? 'Each fresh Agent invocation with a subagent_type starts without context — provide a complete task description.' : 'Each Agent invocation starts fresh — provide a complete task description.'}
 - The agent's outputs should generally be trusted
 - Clearly tell the agent whether you expect it to write code or just to do research (search, file reads, web fetches, etc.)${forkEnabled ? '' : ", since it is not aware of the user's intent"}
 - If the agent description mentions that it should be used proactively, then you should try your best to use it without the user having to ask for it first. Use your judgement.

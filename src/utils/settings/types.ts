@@ -336,6 +336,12 @@ export const SettingsSchema = lazySchema(() =>
         .describe(
           "Turn on the built-in read-only Explore (code search) and Plan (design) sub-agents (default: false). Plan mode uses them when on."
         ),
+      agentContinuation: z
+        .boolean()
+        .optional()
+        .describe(
+          "Let the model continue a finished sub-agent with SendMessage even when agent teams are off (default: true)."
+        ),
       agentResultFileThreshold: z
         .number()
         .int()
