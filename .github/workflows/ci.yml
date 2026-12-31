@@ -32,6 +32,8 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Typecheck (no new errors)
         run: bun run typecheck:ci
+      - name: Environment catalog is current
+        run: bun run scripts/env-catalog.ts --check
       - name: Unit tests
         run: bun run test
       - name: Build

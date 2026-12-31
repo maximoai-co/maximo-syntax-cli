@@ -67,6 +67,7 @@ Commands:
   agents [options]                                  List configured agents
   auth                                              Manage authentication
   auto-mode                                         Inspect auto mode classifier configuration
+  config                                            Inspect settings and environment variables
   doctor                                            Check the health of your Maximo Syntax auto-updater. Note: The workspace trust dialog is skipped and stdio servers from .mcp.json are spawned for health checks. Only use this command in directories you trust.
   install [options] [target]                        Install Maximo Syntax native build. Use [target] to specify version (stable, latest, or specific version)
   mcp                                               Configure and manage MCP servers

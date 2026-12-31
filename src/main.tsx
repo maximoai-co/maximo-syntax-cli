@@ -6298,6 +6298,29 @@ async function run(): Promise<CommanderCommand> {
       await agentsHandler();
       process.exit(0);
     });
+  // maximo config doctor / schema (C11)
+  const configCmd = program
+    .command("config")
+    .description("Inspect settings and environment variables");
+  configCmd
+    .command("doctor")
+    .description(
+      "Show each effective setting and where it comes from, the environment variables in use, and notices for old or unknown names"
+    )
+    .option("--json", "Print the report as JSON")
+    .action(async (options: { json?: boolean }) => {
+      const { configDoctorHandler } = await import("./cli/handlers/configDoctor.js");
+      await configDoctorHandler(options);
+      process.exit(0);
+    });
+  configCmd
+    .command("schema")
+    .description("Print the JSON schema for settings.json")
+    .action(async () => {
+      const { configSchemaHandler } = await import("./cli/handlers/configDoctor.js");
+      await configSchemaHandler();
+      process.exit(0);
+    });
   if (feature("TRANSCRIPT_CLASSIFIER")) {
     // Skip when tengu_auto_mode_config.enabled === 'disabled' (circuit breaker).
     // Reads from disk cache — GrowthBook isn't initialized at registration time.

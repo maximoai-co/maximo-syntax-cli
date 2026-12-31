@@ -473,6 +473,20 @@ Long sessions can use a lot of memory. When Node's default heap ceiling is small
 - `MAXIMO_SYNTAX_HEAP_MB=<n>` asks for a different size; `0` turns the restart off.
 - A `--max-old-space-size` you set in `NODE_OPTIONS` always wins.
 
+## Checking your settings
+
+`maximo config doctor` shows which settings files are in use, each effective
+setting and the file it comes from, the environment variables you've set that
+Maximo Syntax reads, and notices for older names (`CLAUDE_*`, `OPENCLAUDE_*`)
+or names this version doesn't read, which are often typos. It only reads;
+nothing is changed. Add `--json` for a machine-readable report. Secrets such as
+API keys are never printed.
+
+`maximo config schema` prints the JSON schema for `settings.json`, which is
+also in [docs/settings.schema.json](docs/settings.schema.json). Every
+environment variable, grouped by what it affects, is listed in
+[docs/environment.md](docs/environment.md).
+
 ## Settings saves
 
 Maximo Syntax saves its settings file (`~/.maximo.json`) with a file lock and a synchronous write. On slow disks, network home folders or Windows with antivirus this can make the screen stutter. Set `MAXIMO_SYNTAX_ASYNC_CONFIG_WRITES=1` to save in the background instead: a change takes effect at once, changes made close together are written as one, the file is replaced in one step (temp file, then rename, so a crash never leaves it half-written, and a symlinked file stays a symlink), and anything still waiting is written before the program exits.
