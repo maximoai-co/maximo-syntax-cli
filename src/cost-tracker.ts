@@ -22,7 +22,7 @@ import {
   getTotalWebSearchRequests,
   getUsageForModel,
   hasUnknownModelCost,
-  resetCostState,
+  resetCostState as resetBaseCostState,
   resetStateForTests,
   setCostStateForRestore,
   setHasUnknownModelCost,
@@ -46,6 +46,11 @@ import { formatDuration, formatNumber } from './utils/format.js'
 import type { FpsMetrics } from './utils/fpsTracker.js'
 import { getCanonicalName } from './utils/model/model.js'
 import { calculateUSDCost } from './utils/modelCost.js'
+import {
+  formatAgentUsage,
+  recordAgentApiUsage,
+  resetAgentUsage,
+} from './utils/agentUsage.js'
 export {
   getTotalCostUSD as getTotalCost,
   getTotalDuration,
@@ -62,10 +67,15 @@ export {
   formatCost,
   hasUnknownModelCost,
   resetStateForTests,
-  resetCostState,
   setHasUnknownModelCost,
   getModelUsage,
   getUsageForModel,
+}
+
+/** Reset the session's cost counters, including the per-agent ones (A9). */
+export function resetCostState(): void {
+  resetBaseCostState()
+  resetAgentUsage()
 }
 
 type StoredCostState = {
@@ -233,13 +243,14 @@ export function formatTotalCost(): string {
       : '')
 
   const modelUsageDisplay = formatModelUsage()
+  const agentUsageDisplay = formatAgentUsage(formatCost, formatNumber)
 
   return chalk.dim(
     `Total cost:            ${costDisplay}\n` +
       `Total duration (API):  ${formatDuration(getTotalAPIDuration())}
 Total duration (wall): ${formatDuration(getTotalDuration())}
 Total code changes:    ${getTotalLinesAdded()} ${getTotalLinesAdded() === 1 ? 'line' : 'lines'} added, ${getTotalLinesRemoved()} ${getTotalLinesRemoved() === 1 ? 'line' : 'lines'} removed
-${modelUsageDisplay}`,
+${modelUsageDisplay}${agentUsageDisplay ? `\n${agentUsageDisplay}` : ''}`,
   )
 }
 
@@ -282,6 +293,7 @@ export function addToTotalSessionCost(
 ): number {
   const modelUsage = addToTotalModelUsage(cost, usage, model)
   addToTotalCostState(cost, modelUsage, model)
+  recordAgentApiUsage(cost, usage)
 
   const attrs =
     isFastModeEnabled() && usage.speed === 'fast'

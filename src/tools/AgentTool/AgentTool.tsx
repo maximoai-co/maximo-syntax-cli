@@ -6,7 +6,7 @@ import { buildTool, type ToolDef, toolMatchesName } from 'src/Tool.js';
 import type { Message as MessageType, NormalizedUserMessage } from 'src/types/message.js';
 import { getQuerySourceForAgent } from 'src/utils/promptCategory.js';
 import { z } from 'zod/v4';
-import { clearInvokedSkillsForAgent, getSdkAgentProgressSummariesEnabled } from '../../bootstrap/state.js';
+import { clearInvokedSkillsForAgent, getIsNonInteractiveSession, getSdkAgentProgressSummariesEnabled } from '../../bootstrap/state.js';
 import { enhanceSystemPromptWithEnvDetails, getSystemPrompt } from '../../constants/prompts.js';
 import { isCoordinatorMode } from '../../coordinator/coordinatorMode.js';
 import { startAgentSummarization } from '../../services/AgentSummary/agentSummary.js';
@@ -18,6 +18,7 @@ import { checkRemoteAgentEligibility, formatPreconditionError, getRemoteTaskSess
 import { assembleToolPool } from '../../tools.js';
 import { asAgentId } from '../../types/ids.js';
 import { runWithAgentContext } from '../../utils/agentContext.js';
+import { AGENT_STREAM_EVENT, isAgentStreamTextOn } from './agentStreamText.js';
 import { isAgentSwarmsEnabled } from '../../utils/agentSwarmsEnabled.js';
 import { getCwd, runWithCwdOverride } from '../../utils/cwd.js';
 import { logForDebugging } from '../../utils/debug.js';
@@ -881,12 +882,26 @@ export const AgentTool = buildTool({
         const summaryTaskId = foregroundTaskId;
 
         // Get async iterator for the agent
+        // A9: optionally stream the agent's text to the parent's output.
+        // Partial events only in print mode, where the stream goes to a
+        // consumer; the terminal UI gets the agent's whole text messages.
+        const streamAgentText = isAgentStreamTextOn();
         const agentIterator = runAgent({
           ...runAgentParams,
           override: {
             ...runAgentParams.override,
             agentId: syncAgentId
           },
+          onStreamEvent: streamAgentText && onProgress && getIsNonInteractiveSession() ? (event: unknown) => {
+            onProgress({
+              toolUseID: `agent_stream_${syncAgentId}`,
+              data: {
+                type: AGENT_STREAM_EVENT,
+                event,
+                agentId: syncAgentId
+              } as never
+            });
+          } : undefined,
           onCacheSafeParams: summaryTaskId && getSdkAgentProgressSummariesEnabled() ? (params: CacheSafeParams) => {
             const {
               stop
@@ -1146,7 +1161,7 @@ export const AgentTool = buildTool({
             const normalizedNew = normalizeMessages([message]);
             for (const m of normalizedNew) {
               for (const content of m.message.content) {
-                if (content.type !== 'tool_use' && content.type !== 'tool_result') {
+                if (content.type !== 'tool_use' && content.type !== 'tool_result' && !(streamAgentText && content.type === 'text')) {
                   continue;
                 }
 

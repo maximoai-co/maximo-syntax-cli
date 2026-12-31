@@ -55,6 +55,14 @@
       "description": "Turn on the built-in read-only Explore (code search) and Plan (design) sub-agents (default: false). Plan mode uses them when on.",
       "type": "boolean"
     },
+    "agentStreamText": {
+      "description": "Forward a sub-agent's text to the parent's output: whole messages in the terminal and stream-json, and streaming deltas with --include-partial-messages (default: false).",
+      "type": "boolean"
+    },
+    "agentTracing": {
+      "description": "Export an OpenTelemetry span per sub-agent run (GenAI attributes: agent name, model, tokens, cost, tool calls, outcome) with model and tool spans nested under it. Needs MAXIMO_SYNTAX_ENABLE_TELEMETRY=1 and OTEL_TRACES_EXPORTER (default: false).",
+      "type": "boolean"
+    },
     "agentContinuation": {
       "description": "Let the model continue a finished sub-agent with SendMessage even when agent teams are off (default: true).",
       "type": "boolean"

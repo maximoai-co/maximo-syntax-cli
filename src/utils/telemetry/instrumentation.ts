@@ -291,10 +291,25 @@ async function getOtlpTraceExporters() {
           break;
         }
         case "http/json": {
-          const { OTLPTraceExporter } = await import(
-            "@opentelemetry/exporter-trace-otlp-http"
-          );
-          exporters.push(new OTLPTraceExporter(httpConfig));
+          // A9: the OTLP/HTTP package is not a dependency; fall back to the
+          // built-in JSON exporter so http/json traces work in every build.
+          try {
+            const { OTLPTraceExporter } = await import(
+              "@opentelemetry/exporter-trace-otlp-http"
+            );
+            exporters.push(new OTLPTraceExporter(httpConfig));
+          } catch {
+            const { OtlpJsonTraceExporter } = await import(
+              "./otlpJsonTraceExporter.js"
+            );
+            exporters.push(
+              new OtlpJsonTraceExporter({
+                headers: httpConfig.headers as
+                  | (() => Promise<Record<string, string>>)
+                  | undefined,
+              })
+            );
+          }
           break;
         }
         case "http/protobuf": {
@@ -618,6 +633,9 @@ export async function initializeTelemetry() {
   // Initialize tracing if enhanced telemetry is enabled (BETA)
   if (telemetryEnabled && isEnhancedTelemetryEnabled()) {
     const traceExporters = await getOtlpTraceExporters();
+    logForDebugging(
+      `[3P telemetry] Created ${traceExporters.length} trace exporter(s)`
+    );
     if (traceExporters.length > 0) {
       // Create span processors for each exporter
       const spanProcessors = traceExporters.map(

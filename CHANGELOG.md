@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Built-in Explore and Plan agents (opt-in)** with `explorePlanAgents` or `MAXIMO_SYNTAX_EXPLORE_PLAN_AGENTS=1`: read-only helpers for code search and planning.
 - **Each agent can use its own provider and model** by naming it as `provider:model`, for example `ollama:qwen2.5-coder` for search and `maximo:maximo-atlas` for planning. Built-in providers are `maximo`, `ollama`, `openrouter` and `gemini`; add your own with `modelProviders` in settings (an endpoint and the name of the variable that holds its key). The default is still `inherit`.
 - **Long sub-agent reports come back as a file.** A report over 20,000 characters is saved in the session's temp folder, and the parent gets its start, its end and the file's path, so its context stays small and nothing is cut off. Change the size with `agentResultFileThreshold` or `MAXIMO_SYNTAX_AGENT_RESULT_FILE_THRESHOLD` (0 turns it off).
+- **See what each agent did.** `/cost` and the stream-json result break usage down per agent (`agentUsage`). Opt-in OpenTelemetry tracing (`agentTracing`) gives each sub-agent an `invoke_agent` span with GenAI attributes, cost, tool calls and outcome, with its model and tool spans nested under it. Opt-in `agentStreamText` forwards a sub-agent's text, and its deltas with `--include-partial-messages`.
 - **Multi-agent evals** in `bench/agents`: 20 delegation tasks scored by fact checks and a model-graded 0 to 1 rubric (accuracy, completeness, efficiency), with cost, tokens, sub-agents and tool uses per build. A free dry run checks the wiring.
 - **Limits on sub-agents.** At most 20 run at once by default (foreground, background and Code Mode together), agents that set no turn limit stop after 200 turns, and optional time, token and cost budgets stop a run with its work so far. Set them with `agentLimits` or `MAXIMO_SYNTAX_MAX_CONCURRENT_AGENTS`, `MAXIMO_SYNTAX_AGENT_DEFAULT_MAX_TURNS`, `MAXIMO_SYNTAX_AGENT_TIMEOUT_MINUTES`, `MAXIMO_SYNTAX_AGENT_MAX_TOKENS` and `MAXIMO_SYNTAX_AGENT_MAX_COST_USD`; an agent file can set `timeoutMinutes`, `maxTokens` and `maxCostUSD`.
 
@@ -31,6 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- **Trace export over OTLP/HTTP JSON works.** It needed a package the CLI doesn't ship and failed at startup; a built-in exporter now sends the same format.
 - **Dead model streams no longer hang the session.** A stream that goes silent is retried after a time limit (`MAXIMO_SYNTAX_STREAM_IDLE_TIMEOUT_MS`), and `Retry-After` is respected.
 - **Plan mode no longer asks for agents that don't exist.** Its default workflow told the model to launch Explore and Plan agents even though they weren't available; it now reads the code directly unless they're turned on.
 - **A sub-agent can no longer get more permissions than its parent.** An agent file asking for `bypassPermissions` or `acceptEdits` used to get it even when you were in `default` or `plan` mode; it now runs in your mode. Agents can still narrow it (for example to `plan`).

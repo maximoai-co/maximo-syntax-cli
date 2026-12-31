@@ -336,6 +336,18 @@ export const SettingsSchema = lazySchema(() =>
         .describe(
           "Turn on the built-in read-only Explore (code search) and Plan (design) sub-agents (default: false). Plan mode uses them when on."
         ),
+      agentStreamText: z
+        .boolean()
+        .optional()
+        .describe(
+          "Forward a sub-agent's text to the parent's output: whole messages in the terminal and stream-json, and streaming deltas with --include-partial-messages (default: false)."
+        ),
+      agentTracing: z
+        .boolean()
+        .optional()
+        .describe(
+          "Export an OpenTelemetry span per sub-agent run (GenAI attributes: agent name, model, tokens, cost, tool calls, outcome) with model and tool spans nested under it. Needs MAXIMO_SYNTAX_ENABLE_TELEMETRY=1 and OTEL_TRACES_EXPORTER (default: false)."
+        ),
       agentContinuation: z
         .boolean()
         .optional()

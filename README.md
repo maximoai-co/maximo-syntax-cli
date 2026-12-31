@@ -270,6 +270,31 @@ agentId from its result; the agent picks up with its full context. This works
 without agent teams. Turn it off with `"agentContinuation": false` or
 `MAXIMO_SYNTAX_AGENT_CONTINUATION=0`; results then say to start a new agent.
 
+### What each agent did
+
+- **Cost per agent:** `/cost` adds a "Usage by agent" block (main and each
+  agent name, with runs, tokens, tool calls and cost), and the stream-json
+  `result` carries the same numbers as `agentUsage` whenever a sub-agent ran.
+- **Traces:** with `"agentTracing": true` (or `MAXIMO_SYNTAX_AGENT_TRACING=1`)
+  and telemetry export on, each sub-agent run becomes an `invoke_agent <name>`
+  span with the OpenTelemetry GenAI attributes (agent name and id, model,
+  tokens) plus `maximo.agent.cost_usd`, `maximo.agent.tool_uses` and
+  `maximo.agent.outcome`. Its model requests and tool calls nest under it.
+
+  ```sh
+  MAXIMO_SYNTAX_ENABLE_TELEMETRY=1 MAXIMO_SYNTAX_AGENT_TRACING=1 \
+  OTEL_TRACES_EXPORTER=otlp OTEL_EXPORTER_OTLP_PROTOCOL=http/json \
+  OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 maximo
+  ```
+
+- **Streaming an agent's text:** with `"agentStreamText": true` (or
+  `MAXIMO_SYNTAX_STREAM_AGENT_TEXT=1`) a foreground agent's text messages reach
+  the parent's output too, and with `-p --include-partial-messages` its
+  deltas arrive as `stream_event` lines carrying the Agent call's
+  `parent_tool_use_id`.
+
+All three tracing and streaming options are off by default.
+
 ### Limits
 
 Limits keep a runaway sub-agent from running up cost. The defaults are

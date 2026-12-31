@@ -1,4 +1,9 @@
 import { feature } from "bun:bundle";
+import { getAgentRunUsage, recordAgentStart } from "../../utils/agentUsage.js";
+import {
+  endAgentSpan,
+  startAgentSpan,
+} from "../../utils/telemetry/sessionTracing.js";
 import { markMaxTurnsReached } from "./agentOutcome.js";
 import {
   effectiveAgentPermissionMode,
@@ -287,6 +292,7 @@ export async function* runAgent({
   effort,
   transcriptSubdir,
   onQueryProgress,
+  onStreamEvent,
   applyAgentLimits,
   capPermissionModeToParent = true,
 }: {
@@ -351,6 +357,9 @@ export async function* runAgent({
    * during long single-block streams (e.g. thinking) where no assistant
    * message is yielded for >60s. */
   onQueryProgress?: () => void;
+  /** A9: receives the agent's raw stream events (text deltas and the
+   * events around them) when its text is streamed to the parent. */
+  onStreamEvent?: (event: unknown) => void;
   /** A2: apply the sub-agent limits (overall cap, default turn limit,
    * budgets). Set by the Agent tool and resume; other callers (skills,
    * teammates, background helpers) keep their own behaviour. */
@@ -812,6 +821,17 @@ export async function* runAgent({
   let pendingBudgetStop: ReturnType<BudgetTracker["observe"]>;
   const openToolCalls = new Set<string>();
 
+  // A9: per-agent usage and the optional agent span.
+  recordAgentStart(agentId, agentDefinition.agentType, resolvedAgentModel);
+  startAgentSpan({
+    agentId,
+    agentName: agentDefinition.agentType,
+    model: resolvedAgentModel,
+    description,
+  });
+  let agentFinished = false;
+  let agentError: unknown;
+
   try {
     if (limits && !toolUseContext.agentId) {
       if (
@@ -838,6 +858,9 @@ export async function* runAgent({
       maxTurns: effectiveMaxTurns,
     })) {
       onQueryProgress?.();
+      if (onStreamEvent && message.type === "stream_event") {
+        onStreamEvent(message.event);
+      }
       // Forward subagent API request starts to parent's metrics display
       // so TTFT/OTPS update during subagent execution.
       if (
@@ -915,7 +938,33 @@ export async function* runAgent({
     if (isBuiltInAgent(agentDefinition) && agentDefinition.callback) {
       agentDefinition.callback();
     }
+    agentFinished = true;
+  } catch (error) {
+    agentError = error;
+    throw error;
   } finally {
+    {
+      const usage = getAgentRunUsage(agentId);
+      const aborted =
+        agentAbortController.signal.aborted || agentError instanceof AbortError;
+      endAgentSpan(agentId, {
+        outcome: agentFinished
+          ? "completed"
+          : agentError && !aborted
+            ? "error"
+            : "aborted",
+        inputTokens: usage?.inputTokens,
+        outputTokens: usage?.outputTokens,
+        costUSD: usage?.costUSD,
+        toolUses: usage?.toolUses,
+        error:
+          agentError && !aborted
+            ? agentError instanceof Error
+              ? agentError.name
+              : "error"
+            : undefined,
+      });
+    }
     releaseSlot?.();
     // Clean up agent-specific MCP servers (runs on normal completion, abort, or error)
     await mcpCleanup();

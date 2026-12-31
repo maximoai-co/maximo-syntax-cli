@@ -107,6 +107,16 @@ import {
   isResultSuccessful,
   normalizeMessage,
 } from "./utils/queryHelpers.js";
+import { getAgentUsageByName } from "./utils/agentUsage.js";
+import { isAgentStreamEventProgress } from "./tools/AgentTool/agentStreamText.js";
+
+/** A9: `agentUsage` on the result, only when a sub-agent ran. */
+function agentUsageField(): {
+  agentUsage?: ReturnType<typeof getAgentUsageByName>;
+} {
+  const agentUsage = getAgentUsageByName();
+  return Object.keys(agentUsage).length > 0 ? { agentUsage } : {};
+}
 
 // Dead code elimination: conditional import for coordinator mode
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -649,6 +659,7 @@ export class QueryEngine {
         total_cost_usd: getTotalCost(),
         usage: this.totalUsage,
         modelUsage: getModelUsage(),
+        ...agentUsageField(),
         permission_denials: this.permissionDenials,
         fast_mode_state: getFastModeState(
           mainLoopModel,
@@ -795,6 +806,21 @@ export class QueryEngine {
           }
           break;
         case "progress":
+          // A9: a sub-agent's streamed text. Never stored; passed on as a
+          // stream_event tagged with the Agent call when partial messages
+          // are on.
+          if (isAgentStreamEventProgress(message.data)) {
+            if (includePartialMessages) {
+              yield {
+                type: "stream_event" as const,
+                event: message.data.event as never,
+                session_id: getSessionId(),
+                parent_tool_use_id: message.parentToolUseID ?? null,
+                uuid: randomUUID(),
+              };
+            }
+            break;
+          }
           this.mutableMessages.push(message);
           // Record inline so the dedup loop in the next ask() call sees it
           // as already-recorded. Without this, deferred progress interleaves
@@ -888,6 +914,7 @@ export class QueryEngine {
               total_cost_usd: getTotalCost(),
               usage: this.totalUsage,
               modelUsage: getModelUsage(),
+              ...agentUsageField(),
               permission_denials: this.permissionDenials,
               fast_mode_state: getFastModeState(
                 mainLoopModel,
@@ -1035,6 +1062,7 @@ export class QueryEngine {
           total_cost_usd: getTotalCost(),
           usage: this.totalUsage,
           modelUsage: getModelUsage(),
+          ...agentUsageField(),
           permission_denials: this.permissionDenials,
           fast_mode_state: getFastModeState(
             mainLoopModel,
@@ -1078,6 +1106,7 @@ export class QueryEngine {
             total_cost_usd: getTotalCost(),
             usage: this.totalUsage,
             modelUsage: getModelUsage(),
+            ...agentUsageField(),
             permission_denials: this.permissionDenials,
             fast_mode_state: getFastModeState(
               mainLoopModel,
@@ -1137,6 +1166,7 @@ export class QueryEngine {
         total_cost_usd: getTotalCost(),
         usage: this.totalUsage,
         modelUsage: getModelUsage(),
+        ...agentUsageField(),
         permission_denials: this.permissionDenials,
         fast_mode_state: getFastModeState(
           mainLoopModel,
@@ -1190,6 +1220,7 @@ export class QueryEngine {
       total_cost_usd: getTotalCost(),
       usage: this.totalUsage,
       modelUsage: getModelUsage(),
+      ...agentUsageField(),
       permission_denials: this.permissionDenials,
       structured_output: structuredOutputFromTool,
       fast_mode_state: getFastModeState(

@@ -3,6 +3,7 @@
 // the sub-agent's system prompt.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { assertBuilt, makeHome, mockEnv, runPrompt, startMockModel } from "../helpers/cliHarness.mjs";
@@ -526,6 +527,155 @@ describe("A7: continuing a sub-agent works without agent teams", () => {
       expect(toolText(parent.at(-1))).toContain("sub-answer");
       expect(toolText(parent.at(-1))).not.toContain("SendMessage");
       expect(allText(parent[0])).not.toContain("SendMessage");
+    } finally {
+      await mock.close();
+    }
+  }, T);
+});
+
+describe("A9: what each agent did", () => {
+  // Shelly runs one Glob, then answers.
+  const shellyThenAnswer = (body: any) => {
+    if (isSub(body, "SHELLY-MARKER")) return lastIsTool(body) ? { text: "shelly-text-done" } : { toolCalls: [{ name: "Glob", arguments: { pattern: "*.txt" } }] };
+    return lastIsTool(body) ? { text: "parent-done" } : callAgent("shelly");
+  };
+
+  async function startCollector() {
+    const bodies: any[] = [];
+    const server = http.createServer((req, res) => {
+      let data = "";
+      req.on("data", (c) => (data += c));
+      req.on("end", () => {
+        if (req.url === "/v1/traces") bodies.push(JSON.parse(data));
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end("{}");
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+    const spans = () =>
+      bodies.flatMap((b) => b.resourceSpans.flatMap((rs: any) => rs.scopeSpans.flatMap((ss: any) => ss.spans)));
+    return { url: `http://127.0.0.1:${(server.address() as any).port}`, spans, close: () => server.close() };
+  }
+  const attr = (span: any, key: string) => {
+    const v = span.attributes.find((a: any) => a.key === key)?.value;
+    return v ? Object.values(v)[0] : undefined;
+  };
+  const telemetryEnv = (url: string) => ({
+    MAXIMO_SYNTAX_ENABLE_TELEMETRY: "1",
+    OTEL_TRACES_EXPORTER: "otlp",
+    OTEL_METRICS_EXPORTER: "none",
+    OTEL_LOGS_EXPORTER: "none",
+    OTEL_EXPORTER_OTLP_PROTOCOL: "http/json",
+    OTEL_EXPORTER_OTLP_ENDPOINT: url,
+  });
+
+  test("the result carries usage per agent: main and each sub-agent, with tool calls", async () => {
+    const mock = await startMockModel(shellyThenAnswer);
+    try {
+      const r = await runPrompt("go", { env: mockEnv(home, mock), cwd: work, timeoutMs: T });
+      expect(r.code).toBe(0);
+      const result = r.events.find((e: any) => e.type === "result");
+      expect(Object.keys(result.agentUsage)).toEqual(["main", "shelly"]);
+      expect(result.agentUsage.main).toMatchObject({ runs: 1, inputTokens: 20, outputTokens: 4, toolUses: 1 });
+      expect(result.agentUsage.shelly).toMatchObject({ runs: 1, inputTokens: 20, outputTokens: 4, toolUses: 1 });
+      const total = result.agentUsage.main.costUSD + result.agentUsage.shelly.costUSD;
+      expect(total).toBeCloseTo(result.total_cost_usd, 10);
+    } finally {
+      await mock.close();
+    }
+  }, T);
+
+  test("with no sub-agent the result has no agentUsage", async () => {
+    const mock = await startMockModel(() => ({ text: "plain answer" }));
+    try {
+      const r = await runPrompt("go", { env: mockEnv(home, mock), cwd: work, timeoutMs: T });
+      expect(r.code).toBe(0);
+      expect(r.events.find((e: any) => e.type === "result").agentUsage).toBeUndefined();
+    } finally {
+      await mock.close();
+    }
+  }, T);
+
+  test("agent tracing exports an invoke_agent span with the agent's calls nested under it", async () => {
+    const mock = await startMockModel(shellyThenAnswer);
+    const collector = await startCollector();
+    try {
+      const env = mockEnv(home, mock, { ...telemetryEnv(collector.url), MAXIMO_SYNTAX_AGENT_TRACING: "1" });
+      const r = await runPrompt("go", { env, cwd: work, timeoutMs: T });
+      expect(r.code).toBe(0);
+      const spans = collector.spans();
+      const agent = spans.find((s: any) => s.name === "invoke_agent shelly");
+      expect(agent).toBeDefined();
+      expect(attr(agent, "gen_ai.operation.name")).toBe("invoke_agent");
+      expect(attr(agent, "gen_ai.agent.name")).toBe("shelly");
+      expect(attr(agent, "gen_ai.request.model")).toBe("smoke-model");
+      expect(attr(agent, "maximo.agent.outcome")).toBe("completed");
+      expect(attr(agent, "gen_ai.usage.input_tokens")).toBe("20");
+      expect(attr(agent, "maximo.agent.tool_uses")).toBe("1");
+      expect(typeof attr(agent, "maximo.agent.cost_usd")).toBe("number");
+      // Its parent is the Agent tool call; its Glob call and model requests nest under it.
+      const agentTool = spans.find((s: any) => attr(s, "gen_ai.tool.name") === "Agent");
+      expect(agent.parentSpanId).toBe(agentTool.spanId);
+      const glob = spans.find((s: any) => attr(s, "gen_ai.tool.name") === "Glob");
+      expect(glob.parentSpanId).toBe(agent.spanId);
+      expect(attr(glob, "gen_ai.operation.name")).toBe("execute_tool");
+      expect(attr(glob, "gen_ai.agent.name")).toBe("shelly");
+      const subChats = spans.filter((s: any) => attr(s, "gen_ai.operation.name") === "chat" && s.parentSpanId === agent.spanId);
+      expect(subChats).toHaveLength(2);
+      expect(attr(subChats[0], "gen_ai.usage.output_tokens")).toBe("2");
+    } finally {
+      await mock.close();
+      collector.close();
+    }
+  }, T);
+
+  test("off by default: telemetry on but no agent tracing sends no spans", async () => {
+    const mock = await startMockModel(shellyThenAnswer);
+    const collector = await startCollector();
+    try {
+      const r = await runPrompt("go", { env: mockEnv(home, mock, telemetryEnv(collector.url)), cwd: work, timeoutMs: T });
+      expect(r.code).toBe(0);
+      expect(collector.spans()).toHaveLength(0);
+    } finally {
+      await mock.close();
+      collector.close();
+    }
+  }, T);
+
+  test("streaming a sub-agent's text: its deltas and text arrive tagged with the Agent call", async () => {
+    const mock = await startMockModel(shellyThenAnswer);
+    try {
+      const env = mockEnv(home, mock, { MAXIMO_SYNTAX_STREAM_AGENT_TEXT: "1" });
+      const r = await runPrompt("go", { env, cwd: work, timeoutMs: T, extraArgs: ["--include-partial-messages"] });
+      expect(r.code).toBe(0);
+      const agentCall = r.events
+        .filter((e: any) => e.type === "assistant" && !e.parent_tool_use_id)
+        .flatMap((e: any) => e.message.content)
+        .find((c: any) => c.type === "tool_use" && c.name === "Agent");
+      const subDeltas = r.events.filter((e: any) => e.type === "stream_event" && e.parent_tool_use_id === agentCall.id);
+      const text = subDeltas
+        .filter((e: any) => e.event.type === "content_block_delta" && e.event.delta?.type === "text_delta")
+        .map((e: any) => e.event.delta.text)
+        .join("");
+      expect(text).toContain("shelly-text-done");
+      const subText = r.events.find(
+        (e: any) => e.type === "assistant" && e.parent_tool_use_id === agentCall.id && e.message.content.some((c: any) => c.type === "text"),
+      );
+      expect(JSON.stringify(subText.message.content)).toContain("shelly-text-done");
+    } finally {
+      await mock.close();
+    }
+  }, T);
+
+  test("off by default: only the sub-agent's tool calls reach the stream", async () => {
+    const mock = await startMockModel(shellyThenAnswer);
+    try {
+      const r = await runPrompt("go", { env: mockEnv(home, mock), cwd: work, timeoutMs: T, extraArgs: ["--include-partial-messages"] });
+      expect(r.code).toBe(0);
+      expect(r.events.some((e: any) => e.type === "stream_event" && e.parent_tool_use_id)).toBe(false);
+      const subEvents = r.events.filter((e: any) => e.type === "assistant" && e.parent_tool_use_id);
+      expect(subEvents.length).toBeGreaterThan(0);
+      expect(subEvents.some((e: any) => e.message.content.some((c: any) => c.type === "text"))).toBe(false);
     } finally {
       await mock.close();
     }

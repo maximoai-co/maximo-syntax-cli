@@ -1,4 +1,5 @@
 import { feature } from 'bun:bundle'
+import { recordToolUseForCurrentAgent } from '../../utils/agentUsage.js'
 import type {
   ContentBlockParam,
   ToolResultBlockParam,
@@ -908,6 +909,7 @@ async function checkPermissionsAndCallTool(
     }
   }
 
+  recordToolUseForCurrentAgent()
   startToolSpan(
     tool.name,
     toolAttributes,
