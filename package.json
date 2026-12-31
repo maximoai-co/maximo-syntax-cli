@@ -37,6 +37,7 @@
     "typecheck": "tsc --noEmit",
     "typecheck:ci": "node scripts/typecheck.mjs",
     "test": "node scripts/run-tests.mjs",
+    "test:cli": "bun run build && node scripts/run-tests.mjs --cli",
     "smoke": "bun run build && node dist/cli.mjs --version",
     "smoke:headless": "node scripts/smoke.mjs",
     "test:provider": "bun test src/services/api/*.test.ts src/utils/context.test.ts",

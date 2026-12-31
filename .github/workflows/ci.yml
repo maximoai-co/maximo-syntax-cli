@@ -36,5 +36,7 @@ jobs:
         run: bun run test
       - name: Build
         run: bun run build
+      - name: CLI contract tests
+        run: node scripts/run-tests.mjs --cli
       - name: Headless smoke test
         run: bun run smoke:headless

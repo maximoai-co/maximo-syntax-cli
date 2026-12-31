@@ -6,13 +6,18 @@
 // `node --test` cannot. Usage:
 //   node scripts/run-tests.mjs            # everything
 //   node scripts/run-tests.mjs src/tools  # only files under these paths
+//   node scripts/run-tests.mjs --cli      # only tests/cli (needs dist/cli.mjs)
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const filters = process.argv.slice(2).map((p) => path.resolve(p));
+const argv = process.argv.slice(2);
+const cliOnly = argv.includes("--cli");
+const filters = argv.filter((a) => a !== "--cli").map((p) => path.resolve(p));
+// tests/cli drives the built CLI, so it runs separately, after a build.
+const cliDir = path.join(root, "tests", "cli");
 const SKIP = new Set(["node_modules", "dist", ".git", "bench", "reports"]);
 const TEST_RE = /\.test\.(ts|tsx|mts|mjs)$/;
 
@@ -27,6 +32,7 @@ function walk(dir, out) {
 }
 
 const files = walk(root, [])
+  .filter((f) => (cliOnly ? f.startsWith(cliDir + path.sep) : !f.startsWith(cliDir + path.sep)))
   .filter((f) => !filters.length || filters.some((p) => f.startsWith(p)))
   .sort();
 

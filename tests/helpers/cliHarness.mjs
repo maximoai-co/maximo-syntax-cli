@@ -1,0 +1,185 @@
+// Shared helpers for tests that drive the built CLI (dist/cli.mjs) against a
+// local OpenAI-compatible mock model. No network, no API key, no model spend.
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+export const cliPath = path.join(repoRoot, "dist", "cli.mjs");
+
+export function assertBuilt() {
+  if (!fs.existsSync(cliPath)) {
+    throw new Error("dist/cli.mjs is missing. Run `bun run build` first.");
+  }
+}
+
+/**
+ * Starts a mock OpenAI-compatible server.
+ *
+ * `respond(body, index)` decides each chat completion. It returns either
+ * `{ text }` or `{ toolCalls: [{ name, arguments }] }` (arguments is an
+ * object). The default answers every call with `{ text: "smoke-ok" }`.
+ * The returned object records every request body in `requests`.
+ */
+export async function startMockModel(respond = () => ({ text: "smoke-ok" })) {
+  const requests = [];
+  const server = http.createServer((req, res) => {
+    let raw = "";
+    req.on("data", (d) => (raw += d));
+    req.on("end", () => {
+      if (req.method === "GET" && req.url.endsWith("/models")) {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ object: "list", data: [{ id: "smoke-model", object: "model" }] }));
+        return;
+      }
+      if (req.method !== "POST" || !req.url.includes("/chat/completions")) {
+        res.writeHead(404).end();
+        return;
+      }
+      let body = {};
+      try {
+        body = JSON.parse(raw || "{}");
+      } catch {}
+      const index = requests.length;
+      requests.push(body);
+      let answer;
+      try {
+        answer = respond(body, index) ?? { text: "" };
+      } catch (e) {
+        answer = { text: `mock error: ${e?.message ?? e}` };
+      }
+      const usage = { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 };
+      const toolCalls = (answer.toolCalls ?? []).map((c, i) => ({
+        index: i,
+        id: c.id ?? `call_${index}_${i}`,
+        type: "function",
+        function: { name: c.name, arguments: JSON.stringify(c.arguments ?? {}) },
+      }));
+      const finish = toolCalls.length ? "tool_calls" : "stop";
+      if (body.stream !== true) {
+        const message = { role: "assistant", content: answer.text ?? null };
+        if (toolCalls.length) message.tool_calls = toolCalls.map(({ index: _i, ...c }) => c);
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(
+          JSON.stringify({
+            id: `cmpl-${index}`,
+            object: "chat.completion",
+            model: "smoke-model",
+            choices: [{ index: 0, finish_reason: finish, message }],
+            usage,
+          })
+        );
+        return;
+      }
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+      const chunk = (delta, finishReason = null, extra = {}) =>
+        res.write(
+          `data: ${JSON.stringify({
+            id: `cmpl-${index}`,
+            object: "chat.completion.chunk",
+            model: "smoke-model",
+            choices: [{ index: 0, delta, finish_reason: finishReason }],
+            ...extra,
+          })}\n\n`
+        );
+      if (answer.text) chunk({ role: "assistant", content: answer.text });
+      if (toolCalls.length) chunk({ role: "assistant", tool_calls: toolCalls });
+      chunk({}, finish, { usage });
+      res.end("data: [DONE]\n\n");
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  return {
+    url: `http://127.0.0.1:${port}/v1`,
+    requests,
+    close: () => new Promise((resolve) => server.close(resolve)),
+  };
+}
+
+/** Env with every provider/config variable from the parent removed. */
+export function cleanEnv(extra = {}) {
+  const env = { ...process.env };
+  for (const k of Object.keys(env)) {
+    if (/^(MAXIMO_|OPENAI_|ANTHROPIC_|CLAUDE_|GEMINI_|OPENCLAUDE_|CODEX_|OLLAMA_)/.test(k)) delete env[k];
+  }
+  return { ...env, ...extra };
+}
+
+/** A throwaway HOME with a config folder that has finished onboarding. */
+export function makeHome() {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "msc-test-"));
+  const configDir = path.join(home, ".maximo");
+  fs.mkdirSync(configDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(configDir, ".maximo.json"),
+    JSON.stringify({ hasCompletedOnboarding: true, lastOnboardingVersion: "99.0.0", numStartups: 5 })
+  );
+  return { home, configDir, cleanup: () => fs.rmSync(home, { recursive: true, force: true }) };
+}
+
+/** Env for a headless run against the mock model. */
+export function mockEnv(home, mock, extra = {}) {
+  return cleanEnv({
+    HOME: home.home,
+    USERPROFILE: home.home,
+    MAXIMO_CONFIG_DIR: home.configDir,
+    MAXIMO_SYNTAX_USE_OPENAI: "1",
+    OPENAI_API_KEY: "smoke-key",
+    OPENAI_BASE_URL: mock.url,
+    OPENAI_MODEL: "smoke-model",
+    MAXIMO_SYNTAX_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+    DISABLE_AUTOUPDATER: "1",
+    IS_SANDBOX: "1",
+    NO_COLOR: "1",
+    ...extra,
+  });
+}
+
+/** Runs the built CLI and collects stdout, stderr and the exit code. */
+export function runCli(args, { env, cwd = repoRoot, timeoutMs = 120_000, input } = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [cliPath, ...args], {
+      env,
+      cwd,
+      stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
+    });
+    let out = "";
+    let err = "";
+    child.stdout.on("data", (d) => (out += d));
+    child.stderr.on("data", (d) => (err += d));
+    if (input !== undefined) child.stdin.end(input);
+    const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
+    child.on("close", (code, signal) => {
+      clearTimeout(timer);
+      resolve({ code, signal, out, err });
+    });
+  });
+}
+
+/** Parses newline-delimited JSON, skipping non-JSON lines. */
+export function parseEvents(out) {
+  return out
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => {
+      try {
+        return JSON.parse(l);
+      } catch {
+        return null;
+      }
+    })
+    .filter(Boolean);
+}
+
+/** Headless -p run in stream-json mode. */
+export async function runPrompt(prompt, { env, cwd, extraArgs = [], timeoutMs } = {}) {
+  const r = await runCli(
+    ["-p", prompt, "--output-format", "stream-json", "--verbose", ...extraArgs],
+    { env, cwd, timeoutMs }
+  );
+  return { ...r, events: parseEvents(r.out) };
+}

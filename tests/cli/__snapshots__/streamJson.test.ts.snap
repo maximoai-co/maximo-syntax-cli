@@ -1,0 +1,173 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`stream-json events a plain answer emits init, assistant and result events with a stable shape: init shape 1`] = `
+{
+  "agents": [
+    "string",
+  ],
+  "apiKeySource": "string",
+  "cwd": "string",
+  "fast_mode_state": "string",
+  "maximo_syntax_version": "string",
+  "mcp_servers": [],
+  "model": "string",
+  "output_style": "string",
+  "permissionMode": "string",
+  "plugins": [],
+  "session_id": "string",
+  "skills": [
+    "string",
+  ],
+  "slash_commands": [
+    "string",
+  ],
+  "subtype": "string",
+  "tools": [
+    "string",
+  ],
+  "type": "string",
+  "uuid": "string",
+}
+`;
+
+exports[`stream-json events a plain answer emits init, assistant and result events with a stable shape: assistant shape 1`] = `
+{
+  "message": {
+    "content": [
+      {
+        "text": "string",
+        "type": "string",
+      },
+    ],
+    "context_management": "null",
+    "id": "string",
+    "model": "string",
+    "role": "string",
+    "stop_reason": "null",
+    "stop_sequence": "null",
+    "type": "string",
+    "usage": {
+      "cache_creation_input_tokens": "number",
+      "cache_read_input_tokens": "number",
+      "input_tokens": "number",
+      "output_tokens": "number",
+    },
+  },
+  "parent_tool_use_id": "null",
+  "session_id": "string",
+  "type": "string",
+  "uuid": "string",
+}
+`;
+
+exports[`stream-json events a plain answer emits init, assistant and result events with a stable shape: result shape 1`] = `
+{
+  "duration_api_ms": "number",
+  "duration_ms": "number",
+  "fast_mode_state": "string",
+  "is_error": "boolean",
+  "modelUsage": {
+    "smoke-model": {
+      "cacheCreationInputTokens": "number",
+      "cacheReadInputTokens": "number",
+      "contextWindow": "number",
+      "costUSD": "number",
+      "inputTokens": "number",
+      "maxOutputTokens": "number",
+      "outputTokens": "number",
+      "webSearchRequests": "number",
+    },
+  },
+  "num_turns": "number",
+  "permission_denials": [],
+  "result": "string",
+  "session_id": "string",
+  "stop_reason": "string",
+  "subtype": "string",
+  "total_cost_usd": "number",
+  "type": "string",
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": "number",
+      "ephemeral_5m_input_tokens": "number",
+    },
+    "cache_creation_input_tokens": "number",
+    "cache_read_input_tokens": "number",
+    "inference_geo": "string",
+    "input_tokens": "number",
+    "iterations": [],
+    "output_tokens": "number",
+    "server_tool_use": {
+      "web_fetch_requests": "number",
+      "web_search_requests": "number",
+    },
+    "service_tier": "string",
+    "speed": "string",
+  },
+  "uuid": "string",
+}
+`;
+
+exports[`stream-json events a tool round trip emits a user event carrying the tool result: tool result user event shape 1`] = `
+{
+  "message": {
+    "content": [
+      {
+        "content": "string",
+        "is_error": "boolean",
+        "tool_use_id": "string",
+        "type": "string",
+      },
+    ],
+    "role": "string",
+  },
+  "parent_tool_use_id": "null",
+  "session_id": "string",
+  "timestamp": "string",
+  "tool_use_result": {
+    "interrupted": "boolean",
+    "isImage": "boolean",
+    "noOutputExpected": "boolean",
+    "stderr": "string",
+    "stdout": "string",
+  },
+  "type": "string",
+  "uuid": "string",
+}
+`;
+
+exports[`sub-agent result an Agent call returns the sub-agent's answer with id and usage: agent tool_use_result shape 1`] = `
+{
+  "agentId": "string",
+  "agentType": "string",
+  "content": [
+    {
+      "text": "string",
+      "type": "string",
+    },
+  ],
+  "prompt": "string",
+  "status": "string",
+  "totalDurationMs": "number",
+  "totalTokens": "number",
+  "totalToolUseCount": "number",
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": "number",
+      "ephemeral_5m_input_tokens": "number",
+    },
+    "cache_creation_input_tokens": "number",
+    "cache_read_input_tokens": "number",
+    "inference_geo": "string",
+    "input_tokens": "number",
+    "iterations": [],
+    "output_tokens": "number",
+    "server_tool_use": {
+      "web_fetch_requests": "number",
+      "web_search_requests": "number",
+    },
+    "service_tier": "string",
+    "speed": "string",
+  },
+}
+`;
