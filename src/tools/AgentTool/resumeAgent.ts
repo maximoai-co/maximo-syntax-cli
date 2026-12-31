@@ -8,6 +8,7 @@ import { registerAsyncAgent } from '../../tasks/LocalAgentTask/LocalAgentTask.js
 import { assembleToolPool } from '../../tools.js'
 import { asAgentId } from '../../types/ids.js'
 import { runWithAgentContext } from '../../utils/agentContext.js'
+import { getCurrentAgentDepth } from './agentNesting.js'
 import { runWithCwdOverride } from '../../utils/cwd.js'
 import { logForDebugging } from '../../utils/debug.js'
 import {
@@ -228,6 +229,8 @@ export async function resumeAgentBackground({
     invokingRequestId,
     invocationKind: 'resume' as const,
     invocationEmitted: false,
+    // A13: one level below whoever continues it.
+    depth: getCurrentAgentDepth() + 1,
   }
 
   const wrapWithCwd = <T>(fn: () => T): T =>

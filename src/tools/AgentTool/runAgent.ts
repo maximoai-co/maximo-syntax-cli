@@ -83,6 +83,7 @@ import { createUserMessage } from "../../utils/messages.js";
 import { getAgentModel } from "../../utils/model/agent.js";
 import { resolveAppliedEffort, type EffortValue } from "../../utils/effort.js";
 import { resolveAgentThinkingConfig } from "./agentThinking.js";
+import { canStartAgentsAtDepth, getCurrentAgentDepth } from "./agentNesting.js";
 import {
   clearAgentTranscriptSubdir,
   recordSidechainTranscript,
@@ -561,9 +562,21 @@ export async function* runAgent({
     };
   };
 
-  const resolvedTools = useExactTools
-    ? availableTools
-    : resolveAgentTools(agentDefinition, availableTools, isAsync).resolvedTools;
+  // A13: an agent may start agents of its own only while it is shallower
+  // than maxAgentDepth (default 1: only the main conversation does).
+  const allowAgentTool = canStartAgentsAtDepth(getCurrentAgentDepth());
+  const resolvedAgentTools = useExactTools
+    ? undefined
+    : resolveAgentTools(
+        agentDefinition,
+        availableTools,
+        isAsync,
+        false,
+        allowAgentTool
+      );
+  const resolvedTools = resolvedAgentTools
+    ? resolvedAgentTools.resolvedTools
+    : availableTools;
 
   const additionalWorkingDirectories = Array.from(
     appState.toolPermissionContext.additionalWorkingDirectories.keys()
@@ -756,7 +769,14 @@ export async function* runAgent({
         }),
     mcpClients: mergedMcpClients,
     mcpResources: toolUseContext.options.mcpResources,
-    agentDefinitions: toolUseContext.options.agentDefinitions,
+    // A13: a nested agent's Agent(type-a, type-b) limits what it may start.
+    agentDefinitions:
+      allowAgentTool && resolvedAgentTools
+        ? {
+            ...toolUseContext.options.agentDefinitions,
+            allowedAgentTypes: resolvedAgentTools.allowedAgentTypes,
+          }
+        : toolUseContext.options.agentDefinitions,
     // Fork children (useExactTools path) need querySource on context.options
     // for the recursive-fork guard at AgentTool.tsx call() — it checks
     // options.querySource === 'agent:builtin:fork'. This survives autocompact

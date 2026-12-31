@@ -78,6 +78,7 @@ export const ENV_DESCRIPTIONS: Record<string, string> = {
   DISABLE_TELEMETRY: 'Turn off usage telemetry.',
   MAXIMO_SYNTAX_AUTO_UPDATE_MODE: 'notify (default), on-start or background.',
   OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: 'Full URL for OTLP trace export (http/json); defaults to OTEL_EXPORTER_OTLP_ENDPOINT plus /v1/traces.',
+  MAXIMO_SYNTAX_MAX_AGENT_DEPTH: 'How deep sub-agents may nest (default 1: only the main conversation starts agents; up to 5). Setting: maxAgentDepth.',
   MAXIMO_SYNTAX_OTHER_TOOL_AGENTS: 'Load agents from .agents/agents and .claude/agents too (default on; 0 turns it off). Setting: loadOtherToolAgents.',
   MAXIMO_SYNTAX_AGENT_TRACING: 'Export an OpenTelemetry span per sub-agent run, with model and tool spans nested under it (1 on, 0 off; default off). Needs MAXIMO_SYNTAX_ENABLE_TELEMETRY=1 and OTEL_TRACES_EXPORTER. Setting: agentTracing.',
   MAXIMO_SYNTAX_STREAM_AGENT_TEXT: 'Forward a sub-agent\'s text to the parent\'s output, and its streaming deltas with --include-partial-messages (1 on, 0 off; default off). Setting: agentStreamText.',

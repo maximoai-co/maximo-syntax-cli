@@ -144,10 +144,14 @@ export async function toolToAPISchema(
   // call — name-only keying returned a stale schema (5.4% → 51% err rate, see
   // PR#25424). MCP tools also set inputJSONSchema but each has a stable schema,
   // so including it preserves their GB-flip cache stability.
+  // A13: a nested agent limited by Agent(type-a, type-b) gets its own
+  // Agent description listing only those types.
   const cacheKey =
     "inputJSONSchema" in tool && tool.inputJSONSchema
       ? `${tool.name}:${jsonStringify(tool.inputJSONSchema)}`
-      : tool.name;
+      : tool.name === AGENT_TOOL_NAME && options.allowedAgentTypes
+        ? `${tool.name}:allowed=${options.allowedAgentTypes.join(",")}`
+        : tool.name;
   const cache = getToolSchemaCache();
   let base = cache.get(cacheKey);
   if (!base) {

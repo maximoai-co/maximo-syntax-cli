@@ -360,6 +360,15 @@ export const SettingsSchema = lazySchema(() =>
         .describe(
           "Let the model continue a finished sub-agent with SendMessage even when agent teams are off (default: true)."
         ),
+      maxAgentDepth: z
+        .number()
+        .int()
+        .min(1)
+        .max(5)
+        .optional()
+        .describe(
+          "How deep sub-agents may nest: 1 (the default) means only the main conversation starts agents; 2 lets those agents start one more level (up to 5)."
+        ),
       agentResultFileThreshold: z
         .number()
         .int()

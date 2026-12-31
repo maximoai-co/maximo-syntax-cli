@@ -82,15 +82,21 @@ export function filterToolsForAgent({
   isBuiltIn,
   isAsync = false,
   permissionMode,
+  allowAgentTool = false,
 }: {
   tools: Tools
   isBuiltIn: boolean
   isAsync?: boolean
   permissionMode?: PermissionMode
+  /** A13: the agent is shallow enough to start agents of its own. */
+  allowAgentTool?: boolean
 }): Tools {
   return tools.filter(tool => {
     // Allow MCP tools for all agents
     if (tool.name.startsWith('mcp__')) {
+      return true
+    }
+    if (allowAgentTool && toolMatchesName(tool, AGENT_TOOL_NAME)) {
       return true
     }
     // Allow ExitPlanMode for agents in plan mode (e.g., in-process teammates)
@@ -137,6 +143,7 @@ export function resolveAgentTools(
   availableTools: Tools,
   isAsync = false,
   isMainThread = false,
+  allowAgentTool = false,
 ): ResolvedAgentTools {
   const {
     tools: agentTools,
@@ -154,6 +161,7 @@ export function resolveAgentTools(
         isBuiltIn: source === 'built-in',
         isAsync,
         permissionMode,
+        allowAgentTool,
       })
 
   // Create a set of disallowed tool names for quick lookup
@@ -205,7 +213,7 @@ export function resolveAgentTools(
       }
       // For sub-agents, Agent is excluded by filterToolsForAgent — mark the spec
       // valid for allowedAgentTypes tracking but skip tool resolution.
-      if (!isMainThread) {
+      if (!isMainThread && !allowAgentTool) {
         validTools.push(toolSpec)
         continue
       }

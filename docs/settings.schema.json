@@ -71,6 +71,12 @@
       "description": "Let the model continue a finished sub-agent with SendMessage even when agent teams are off (default: true).",
       "type": "boolean"
     },
+    "maxAgentDepth": {
+      "description": "How deep sub-agents may nest: 1 (the default) means only the main conversation starts agents; 2 lets those agents start one more level (up to 5).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
     "agentResultFileThreshold": {
       "description": "Sub-agent reports longer than this many characters are saved to a file and the parent gets an excerpt and the path (default: 20000; 0 turns this off).",
       "type": "integer",

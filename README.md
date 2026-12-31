@@ -289,6 +289,16 @@ with adaptive thinking choose their own depth. This applies to models with
 built-in thinking; Maximo's models and other OpenAI-compatible ones reason
 through the effort level, which works for sub-agents as before.
 
+### Agents that start agents
+
+By default only the main conversation starts agents. Set `"maxAgentDepth": 2`
+(or `MAXIMO_SYNTAX_MAX_AGENT_DEPTH=2`) to let those agents start one more
+level, and so on up to 5. An agent at the limit doesn't get the Agent tool,
+even if its file lists it. An agent can name the types it may start, such as
+`tools: Glob, Read, Agent(helper, tester)`; with plain `Agent` it may start any
+type. Every level adds cost, so keep budgets (`maxTokens`, `maxCostUSD`) on
+agents that delegate.
+
 ### Long results
 
 When a sub-agent's report is longer than 20,000 characters, the whole report is

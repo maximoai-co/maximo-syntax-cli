@@ -18,6 +18,7 @@ import { checkRemoteAgentEligibility, formatPreconditionError, getRemoteTaskSess
 import { assembleToolPool } from '../../tools.js';
 import { asAgentId } from '../../types/ids.js';
 import { runWithAgentContext } from '../../utils/agentContext.js';
+import { canStartAgentsAtDepth, getCurrentAgentDepth, getMaxAgentDepth } from './agentNesting.js';
 import { AGENT_STREAM_EVENT, isAgentStreamTextOn } from './agentStreamText.js';
 import { isAgentSwarmsEnabled } from '../../utils/agentSwarmsEnabled.js';
 import { getCwd, runWithCwdOverride } from '../../utils/cwd.js';
@@ -276,6 +277,12 @@ export const AgentTool = buildTool({
     cwd
   }: AgentToolInput, toolUseContext, canUseTool, assistantMessage, onProgress?) {
     const startTime = Date.now();
+    // A13: refuse to go deeper than maxAgentDepth. Fork children keep the
+    // Agent tool for cache reasons and have their own guard below.
+    const callerDepth = getCurrentAgentDepth();
+    if (!canStartAgentsAtDepth(callerDepth) && toolUseContext.options.querySource !== `agent:builtin:${FORK_AGENT.agentType}`) {
+      throw new Error(`Agents can only be nested ${getMaxAgentDepth()} level(s) deep (maxAgentDepth). Complete this task directly using your tools.`);
+    }
     const model = isCoordinatorMode() ? undefined : modelParam;
     const requestedEffort = isCoordinatorMode() ? undefined : normalizeEffortInput(effortParam);
     const requestedIsolation = isolation === 'none' ? undefined : isolation;
@@ -766,7 +773,8 @@ export const AgentTool = buildTool({
         isBuiltIn: isBuiltInAgent(selectedAgent),
         invokingRequestId: assistantMessage?.requestId,
         invocationKind: 'spawn' as const,
-        invocationEmitted: false
+        invocationEmitted: false,
+        depth: callerDepth + 1
       };
 
       // Workload propagation: handlePromptSubmit wraps the entire turn in
@@ -821,7 +829,8 @@ export const AgentTool = buildTool({
         isBuiltIn: isBuiltInAgent(selectedAgent),
         invokingRequestId: assistantMessage?.requestId,
         invocationKind: 'spawn' as const,
-        invocationEmitted: false
+        invocationEmitted: false,
+        depth: callerDepth + 1
       };
 
       // Wrap entire sync agent execution in context for analytics attribution

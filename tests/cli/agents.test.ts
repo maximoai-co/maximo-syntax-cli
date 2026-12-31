@@ -848,3 +848,62 @@ describe("A12: optional thinking for sub-agents", () => {
     expect(byName["confused.md"]).toEqual(["has invalid thinking 'maybe'. Use true, false or a token budget of at least 1024."]);
   }, T);
 });
+
+describe("A13: nested sub-agents with a depth limit", () => {
+  let dir: string;
+  let nHome: ReturnType<typeof makeHome>;
+  const agentDesc = (body: any) => JSON.stringify((body.tools ?? []).find((t: any) => (t.function?.name ?? t.name) === "Agent") ?? {});
+  beforeAll(() => {
+    nHome = makeHome();
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "msc-a13-"));
+    writeAgent(dir, "lead", { tools: "Glob, Agent(helper)" }, "LEAD-MARKER. Delegate.");
+    writeAgent(dir, "helper", { tools: "Glob, Agent" }, "HELPER-MARKER. Answer at once.");
+    writeAgent(dir, "other", { tools: "Glob" }, "OTHER-MARKER. Answer at once.");
+  });
+  afterAll(() => {
+    nHome?.cleanup();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  const respond = (body: any) => {
+    if (isSub(body, "HELPER-MARKER")) return { text: "helper-done" };
+    if (isSub(body, "LEAD-MARKER")) return lastIsTool(body) ? { text: "lead-done" } : callAgent("helper");
+    return lastIsTool(body) ? { text: "parent-done" } : callAgent("lead");
+  };
+
+  test("by default a sub-agent can't start agents", async () => {
+    const mock = await startMockModel(respond);
+    try {
+      const r = await runPrompt("go", { env: mockEnv(nHome, mock), cwd: dir, timeoutMs: T });
+      expect(r.code).toBe(0);
+      const lead = mock.requests.filter((b: any) => isSub(b, "LEAD-MARKER"));
+      expect(lead.length).toBeGreaterThan(0);
+      expect(toolNames(lead[0])).not.toContain("Agent");
+      expect(mock.requests.some((b: any) => isSub(b, "HELPER-MARKER"))).toBe(false);
+    } finally {
+      await mock.close();
+    }
+  }, T);
+
+  test("with maxAgentDepth 2 a sub-agent starts one more level, limited to the types it names", async () => {
+    const mock = await startMockModel(respond);
+    try {
+      const r = await runPrompt("go", { env: mockEnv(nHome, mock, { MAXIMO_SYNTAX_MAX_AGENT_DEPTH: "2" }), cwd: dir, timeoutMs: T });
+      expect(r.code).toBe(0);
+      const lead = mock.requests.filter((b: any) => isSub(b, "LEAD-MARKER"));
+      expect(toolNames(lead[0])).toContain("Agent");
+      // Agent(helper) limits the lead to helper.
+      expect(agentDesc(lead[0])).toContain("helper:");
+      expect(agentDesc(lead[0])).not.toContain("other:");
+      expect(agentDesc(lead[0])).not.toContain("general-purpose:");
+      // The helper is at the limit, so it gets no Agent tool even though it lists it.
+      const helper = mock.requests.filter((b: any) => isSub(b, "HELPER-MARKER"));
+      expect(helper.length).toBeGreaterThan(0);
+      expect(toolNames(helper[0])).not.toContain("Agent");
+      expect(toolText(lead.at(-1))).toContain("helper-done");
+      expect(toolText(mock.requests.at(-1))).toContain("lead-done");
+    } finally {
+      await mock.close();
+    }
+  }, T);
+});
