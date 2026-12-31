@@ -14,6 +14,8 @@
 //   node bench/startup.mjs --check         # fail if a median is over budget
 //   node bench/startup.mjs --via-bin       # start through bin/maximo-syntax-cli
 //                                          # (what users run; uses the compile cache)
+//   node bench/startup.mjs --binary dist/native/maximo-syntax-linux-x64
+//                                          # time a native single-file build
 //
 // Budgets live in bench/startup-budget.json. They are deliberately loose
 // (shared CI machines are noisy) and exist to catch large regressions, such
@@ -38,10 +40,15 @@ const opt = (name, fallback) => {
   return i >= 0 ? args[i + 1] : fallback;
 };
 const runs = Math.max(1, Number(opt("--runs", "7")));
+// --binary <path>: time a native single-file build (scripts/build-native.mjs).
+// It can't load the memory probe, so the memory column only covers first render.
+const binary = opt("--binary", null) ? path.resolve(opt("--binary", null)) : null;
+/** Command and arguments that start the CLI with `cliArgs`. */
+const launch = (cliArgs) => (binary ? [binary, cliArgs] : [process.execPath, ["--import", probe, entry, ...cliArgs]]);
 const jsonOut = opt("--json", null);
 const check = args.includes("--check");
 
-assertBuilt();
+if (!binary) assertBuilt();
 
 function percentile(values, p) {
   const s = [...values].sort((a, b) => a - b);
@@ -105,8 +112,8 @@ try {
 
   results.push(
     await measure("version", async () => ({
-      ms: await timed(process.execPath, ["--import", probe, entry, "--version"], baseEnv),
-      rssMb: readRssMb(),
+      ms: await timed(...launch(["--version"]), baseEnv),
+      rssMb: binary ? null : readRssMb(),
     }))
   );
 
@@ -115,8 +122,8 @@ try {
     const env = { ...mockEnv(home, mock), MAXIMO_BENCH_RSS_FILE: rssFile };
     results.push(
       await measure("print", async () => ({
-        ms: await timed(process.execPath, ["--import", probe, entry, "-p", "hi"], env),
-        rssMb: readRssMb(),
+        ms: await timed(...launch(["-p", "hi"]), env),
+        rssMb: binary ? null : readRssMb(),
       }))
     );
 
@@ -129,7 +136,7 @@ try {
         MAXIMO_SYNTAX_FIRST_RENDER_REPORT: report,
         TERM: "xterm-256color",
       };
-      const cmd = `"${process.execPath}" "${entry}"`;
+      const cmd = binary ? `"${binary}"` : `"${process.execPath}" "${entry}"`;
       // util-linux and BSD `script` take different arguments.
       const scriptArgs = process.platform === "darwin" ? ["-q", "/dev/null", "sh", "-c", cmd] : ["-qec", cmd, "/dev/null"];
       results.push(

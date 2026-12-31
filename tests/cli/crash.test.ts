@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { assertBuilt, makeHome, mockEnv, preloadArgs, runPrompt, startMockModel } from "../helpers/cliHarness.mjs";
+import { assertBuilt, makeHome, mockEnv, preloadArgs, runPrompt, startMockModel, usingBinary } from "../helpers/cliHarness.mjs";
 // @ts-ignore plain JS
 import { loadMap, symbolicate } from "../../scripts/symbolicate.mjs";
 
@@ -33,7 +33,8 @@ function findTranscripts(dir: string): string[] {
   return out;
 }
 
-describe("uncaught errors", () => {
+// Preloads a module into the CLI, which a native binary can't take.
+describe.skipIf(usingBinary)("uncaught errors", () => {
   test(
     "stop the CLI with a clear message and keep the transcript",
     async () => {

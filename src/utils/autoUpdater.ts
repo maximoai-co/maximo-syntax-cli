@@ -28,6 +28,7 @@ import {
   shouldInstallNow,
   type UpdateTrigger,
 } from "./updatePolicy.js";
+import { isCompiledBinary } from "./bundledMode.js";
 import { logForDebugging } from "./debug.js";
 import { logForDiagnosticsNoPII } from "./diagLogs.js";
 import { env } from "./env.js";
@@ -863,9 +864,11 @@ export async function checkAndInstallUpdate(
     }
 
     // Update mode: by default a newer release is announced, not installed in
-    // the background. Critical security releases still install.
-    const mode = getAutoUpdateMode();
-    if (!forcedSecurityVersion && !shouldInstallNow(mode, trigger)) {
+    // the background. Critical security releases still install. A native
+    // single-file build can't install through npm, so it only announces.
+    const compiled = isCompiledBinary();
+    const mode = compiled ? "notify" : getAutoUpdateMode();
+    if (compiled || (!forcedSecurityVersion && !shouldInstallNow(mode, trigger))) {
       if (getGlobalConfig().pendingUpdateVersion !== latestVersion) {
         saveGlobalConfig((current) => ({
           ...current,

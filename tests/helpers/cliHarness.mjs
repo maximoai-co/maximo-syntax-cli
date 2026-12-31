@@ -10,7 +10,23 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const cliPath = path.join(repoRoot, "dist", "cli.mjs");
 
+/**
+ * MAXIMO_TEST_CLI_BINARY=path runs the contract tests against a native
+ * single-file build (scripts/build-native.mjs) instead of dist/cli.mjs.
+ * Tests that preload code into the CLI can't do that with a binary and skip.
+ */
+export const cliBinary = process.env.MAXIMO_TEST_CLI_BINARY
+  ? path.resolve(process.env.MAXIMO_TEST_CLI_BINARY)
+  : null;
+export const usingBinary = cliBinary !== null;
+
 export function assertBuilt() {
+  if (cliBinary) {
+    if (!fs.existsSync(cliBinary)) {
+      throw new Error(`MAXIMO_TEST_CLI_BINARY points at ${cliBinary}, which doesn't exist.`);
+    }
+    return;
+  }
   if (!fs.existsSync(cliPath)) {
     throw new Error("dist/cli.mjs is missing. Run `bun run build` first.");
   }
@@ -186,9 +202,16 @@ export function readNetLog(file) {
 }
 
 /** `runtime` picks the program that runs the CLI (default: the one running the tests). */
-export function runCli(args, { env, cwd = repoRoot, timeoutMs = 120_000, input, preload, runtime = process.execPath } = {}) {
+export function runCli(args, { env, cwd = repoRoot, timeoutMs = 120_000, input, preload, runtime } = {}) {
+  if (cliBinary && !runtime && preload) {
+    throw new Error("preload can't be used with MAXIMO_TEST_CLI_BINARY; skip this test when usingBinary");
+  }
+  const [command, commandArgs] =
+    cliBinary && !runtime
+      ? [cliBinary, args]
+      : [runtime ?? process.execPath, [...(preload ? preloadArgs(preload, runtime ?? process.execPath) : []), cliPath, ...args]];
   return new Promise((resolve) => {
-    const child = spawn(runtime, [...(preload ? preloadArgs(preload, runtime) : []), cliPath, ...args], {
+    const child = spawn(command, commandArgs, {
       env,
       cwd,
       stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],

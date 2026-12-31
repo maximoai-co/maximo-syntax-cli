@@ -49,6 +49,31 @@ auto-updates available by default. Use `bun run dev` for local development;
 that command deliberately creates a development bundle and disables self-update
 checks for the source checkout.
 
+### Option C: Native single-file binary (optional)
+
+A single executable that doesn't need Node. It starts about ten times faster
+than the npm package (about 25 ms for `--version` instead of about 250 ms),
+but the file is large (about 160 MB) because it carries its own runtime.
+npm stays the recommended install.
+
+Download the file for your system from the
+[releases page](https://github.com/maximoai-co/maximo-syntax-cli/releases/latest)
+(`maximo-syntax-linux-x64`, `-linux-arm64`, `-darwin-arm64`, `-darwin-x64` or
+`-windows-x64.exe`), check it against its `.sha256` file, make it executable and
+put it on your PATH, for example as `maximo`. To build one yourself:
+
+```bash
+bun install
+bun run build:native        # dist/native/maximo-syntax-<os>-<arch>
+node scripts/build-native.mjs --target bun-linux-arm64   # another platform
+```
+
+A native build doesn't update itself. It tells you when a new version is out,
+and `maximo update` prints where to download it. Image resizing (see
+[Image resizing](#image-resizing)) isn't available in the native build yet;
+large images are sent unchanged. Builds that aren't signed may need
+`xattr -d com.apple.quarantine <file>` on macOS.
+
 ---
 
 ## Usage

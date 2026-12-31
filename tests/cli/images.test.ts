@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { execFileSync } from "node:child_process";
-import { assertBuilt, makeHome, mockEnv, runPrompt, startMockModel } from "../helpers/cliHarness.mjs";
+import { assertBuilt, makeHome, mockEnv, runPrompt, startMockModel, usingBinary } from "../helpers/cliHarness.mjs";
 
 const T = 60_000;
 let home: ReturnType<typeof makeHome>;
@@ -53,7 +53,8 @@ async function readBigImage(extraEnv: Record<string, string> = {}, opts: { prelo
 }
 
 describe("image resizing", () => {
-  test("a large image is resized before it is sent", async () => {
+  // The native binary carries no sharp, so it takes the unchanged path below.
+  test.skipIf(usingBinary)("a large image is resized before it is sent", async () => {
     const { r, images } = await readBigImage();
     expect(r.code).toBe(0);
     expect(images.length).toBeGreaterThan(0);
@@ -78,9 +79,9 @@ describe("image resizing", () => {
       return "";
     }
   })();
-  test.skipIf(!node)("without the sharp package the image goes through unchanged, as before", async () => {
+  test.skipIf(!node && !usingBinary)("without the sharp package the image goes through unchanged, as before", async () => {
     const preload = path.join(import.meta.dir, "..", "helpers", "noSharp.mjs");
-    const { r, images } = await readBigImage({}, { preload, runtime: node });
+    const { r, images } = usingBinary ? await readBigImage() : await readBigImage({}, { preload, runtime: node });
     expect(r.code).toBe(0);
     expect(images.length).toBeGreaterThan(0);
     const meta = await sharp(images[0]).metadata();

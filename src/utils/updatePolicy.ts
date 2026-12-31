@@ -129,3 +129,7 @@ export function parseNpmReleaseView(stdout: string): { version: string | null; r
   }
   return { version: null, rollout: {} };
 }
+
+/** Where single-file native builds are published (one asset per platform). */
+export const NATIVE_RELEASES_URL =
+  "https://github.com/maximoai-co/maximo-syntax-cli/releases/latest";

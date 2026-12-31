@@ -14,6 +14,7 @@ import {
   readNetLog,
   runPrompt,
   startMockModel,
+  usingBinary,
 } from "../helpers/cliHarness.mjs";
 
 const T = 90_000;
@@ -44,7 +45,8 @@ function defaultTelemetryEnv(extra: Record<string, string> = {}) {
 
 const ANALYTICS_PATHS = /\/api\/(event_logging|eval|maximo_syntax\/metrics|maximo_syntax\/organizations\/metrics_enabled)/;
 
-describe("telemetry defaults", () => {
+// Preloads a network recorder into the CLI, which a native binary can't take.
+describe.skipIf(usingBinary)("telemetry defaults", () => {
   test(
     "a normal run sends no analytics or flag requests and no key leaves the machine",
     async () => {
