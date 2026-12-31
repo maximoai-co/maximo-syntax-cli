@@ -15,6 +15,7 @@ import {
   isSecretName,
   type LegacyNotice,
 } from '../../utils/settings/envCatalog.js'
+import { writeToStdoutAndFlush } from '../../utils/process.js'
 
 export type SettingRow = { key: string; value: string; source: string }
 export type SourceRow = { source: string; path: string | null; exists: boolean; keys: number }
@@ -158,10 +159,10 @@ export function formatConfigReport(r: ConfigReport): string {
 
 export async function configDoctorHandler(options: { json?: boolean } = {}): Promise<void> {
   const report = await buildConfigReport()
-  process.stdout.write(options.json ? JSON.stringify(report, null, 2) + '\n' : formatConfigReport(report))
+  await writeToStdoutAndFlush(options.json ? JSON.stringify(report, null, 2) + '\n' : formatConfigReport(report))
 }
 
 export async function configSchemaHandler(): Promise<void> {
   const { generateSettingsJSONSchema } = await import('../../utils/settings/schemaOutput.js')
-  process.stdout.write(generateSettingsJSONSchema() + '\n')
+  await writeToStdoutAndFlush(generateSettingsJSONSchema() + '\n')
 }

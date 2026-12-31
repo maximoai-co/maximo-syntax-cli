@@ -16,6 +16,7 @@ import {
   getAgentDefinitionsWithOverrides,
 } from '../../tools/AgentTool/loadAgentsDir.js'
 import { getCwd } from '../../utils/cwd.js'
+import { writeToStdoutAndFlush } from '../../utils/process.js'
 
 function formatAgent(agent: ResolvedAgent): string {
   const model = resolveAgentModelDisplay(agent)
@@ -133,7 +134,7 @@ export async function agentsDoctorHandler(
   options: { json?: boolean } = {},
 ): Promise<number> {
   const report = await buildAgentDoctorReport()
-  process.stdout.write(
+  await writeToStdoutAndFlush(
     options.json
       ? JSON.stringify(report, null, 2) + '\n'
       : formatAgentDoctorReport(report),
