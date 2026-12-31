@@ -3,11 +3,11 @@ import { getDynamicConfig_CACHED_MAY_BE_STALE } from './featureFlags.js'
 // Mangled name: per-sink analytics killswitch
 const SINK_KILLSWITCH_CONFIG_NAME = 'maximo_frond_boric'
 
-export type SinkName = 'datadog' | 'firstParty'
+export type SinkName = 'firstParty'
 
 /**
  * GrowthBook JSON config that disables individual analytics sinks.
- * Shape: { datadog?: boolean, firstParty?: boolean }
+ * Shape: { firstParty?: boolean }
  * A value of true for a key stops all dispatch to that sink.
  * Default {} (nothing killed). Fail-open: missing/malformed config = sink stays on.
  *

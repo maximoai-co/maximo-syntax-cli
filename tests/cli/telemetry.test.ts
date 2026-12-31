@@ -268,3 +268,23 @@ test("X2: hint tags are still removed from tool output", async () => {
   expect(r.stripped).toContain("ok");
   expect(r.stripped).toContain("done");
 });
+
+test("X7: unused and stubbed packages are gone", () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(import.meta.dir, "../../package.json"), "utf8"));
+  const deps = { ...pkg.dependencies, ...pkg.optionalDependencies };
+  for (const name of ["@anthropic-ai/sandbox-runtime", "@growthbook/growthbook", "code-excerpt", "stack-utils"]) {
+    expect(name in deps).toBe(false);
+  }
+  // Providers listed in the README stay.
+  for (const name of ["@anthropic-ai/bedrock-sdk", "@anthropic-ai/vertex-sdk", "@anthropic-ai/foundry-sdk", "google-auth-library"]) {
+    expect(name in deps).toBe(true);
+  }
+  const build = fs.readFileSync(path.join(import.meta.dir, "../../scripts/build.ts"), "utf8");
+  for (const name of ["@anthropic-ai/sandbox-runtime", "code-excerpt", "stack-utils"]) {
+    expect(build.includes(`"${name}"`)).toBe(false);
+  }
+  const src = path.join(import.meta.dir, "../../src");
+  expect(fs.existsSync(path.join(src, "services/analytics/datadog.ts"))).toBe(false);
+  const bundle = fs.readFileSync(path.join(import.meta.dir, "../../dist/cli.mjs"), "utf8");
+  expect(bundle.includes("datadoghq.com")).toBe(false);
+});

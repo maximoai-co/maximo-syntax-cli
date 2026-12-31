@@ -6,7 +6,6 @@ import {
 } from "@ant/claude-for-chrome-mcp";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { format } from "util";
-import { shutdownDatadog } from "../../services/analytics/datadog.js";
 import { shutdown1PEventLogging } from "../../services/analytics/firstPartyEventLogger.js";
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -201,7 +200,6 @@ export async function runMaximoInChromeMcpServer(): Promise<void> {
     }
     exiting = true;
     await shutdown1PEventLogging();
-    await shutdownDatadog();
     // eslint-disable-next-line custom-rules/no-process-exit
     process.exit(0);
   };

@@ -135,7 +135,6 @@ import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
 } from "src/services/analytics/index.js";
-import { initializeAnalyticsGates } from "src/services/analytics/sink.js";
 import {
   getOriginalCwd,
   setAdditionalDirectoriesForMaximoMd,
@@ -549,7 +548,6 @@ export function startDeferredPrefetches(): void {
   void countFilesRoundedRg(getCwd(), AbortSignal.timeout(3000), []);
 
   // Analytics and feature flag initialization
-  void initializeAnalyticsGates();
   void refreshModelCapabilities();
   prefetchMaximoModels();
 
