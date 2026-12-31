@@ -1,0 +1,5 @@
+{
+  "version": { "median_ms": 1600, "peak_rss_mb": 350 },
+  "print": { "median_ms": 2800, "peak_rss_mb": 450 },
+  "first_render": { "median_ms": 2600, "peak_rss_mb": 450 }
+}

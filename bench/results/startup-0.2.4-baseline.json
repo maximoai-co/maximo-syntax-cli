@@ -1,0 +1,25 @@
+{
+  "runs": 7,
+  "node": "v22.24.0",
+  "platform": "linux-x64",
+  "results": [
+    {
+      "name": "version",
+      "median_ms": 507,
+      "p90_ms": 548,
+      "peak_rss_mb": 137
+    },
+    {
+      "name": "print",
+      "median_ms": 1045,
+      "p90_ms": 1136,
+      "peak_rss_mb": 202
+    },
+    {
+      "name": "first_render",
+      "median_ms": 969,
+      "p90_ms": 1141,
+      "peak_rss_mb": 202
+    }
+  ]
+}

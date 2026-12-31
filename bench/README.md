@@ -150,3 +150,9 @@ Every request is logged to `live/spend.jsonl` with its token usage and cost. Che
 - The mock suite fixes the model's decisions, so it shows the harness's share of the cost and the round trips it saves. It cannot show how often a real model picks the better path. The live suite covers that, but with few runs.
 - Live runs vary from run to run. A single run per task is a sample, not an average.
 - Maximo serves Atlas 1.5 from more than one upstream, and they count tokens differently (one about 2.1× o200k, one about 1.05×). Live token counts are therefore higher than mock ones and vary between requests of the same session; each upstream also keeps its own cache, so a session that moves between them loses its cached prefix. The ratios between versions still hold over several runs.
+
+## Startup benchmark
+
+`node bench/startup.mjs` (or `bun run bench:startup`) times the built CLI with no network: `--version`, a `-p` round trip against a local mock model, and the interactive UI's first render (Linux and macOS, through `script`). It reports the median and p90 time and the median peak memory of each. `--check` fails when a median goes over `bench/startup-budget.json`; CI runs it on Linux. The budgets are loose on purpose, because shared CI machines are noisy; they catch big regressions, not small ones.
+
+Baseline for 0.2.4 on a 4-core Linux machine (`results/startup-0.2.4-baseline.json`): `--version` 507 ms, `-p` 1,045 ms, first render 969 ms, with peak memory of 137, 202 and 202 MB.

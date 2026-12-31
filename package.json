@@ -40,6 +40,7 @@
     "test:cli": "bun run build && node scripts/run-tests.mjs --cli",
     "smoke": "bun run build && node dist/cli.mjs --version",
     "smoke:headless": "node scripts/smoke.mjs",
+    "bench:startup": "node bench/startup.mjs",
     "test:provider": "bun test src/services/api/*.test.ts src/utils/context.test.ts",
     "doctor:runtime": "bun run scripts/system-check.ts",
     "doctor:runtime:json": "bun run scripts/system-check.ts --json",
