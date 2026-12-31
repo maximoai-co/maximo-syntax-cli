@@ -12,13 +12,7 @@ import { env, getHostPlatformForAnalytics } from "../../utils/env.js";
 import { envDynamic } from "../../utils/envDynamic.js";
 import { getModelBetas } from "../../utils/betas.js";
 import { getMainLoopModel } from "../../utils/model/model.js";
-import {
-  getSessionId,
-  getIsInteractive,
-  getKairosActive,
-  getClientType,
-  getParentSessionId as getParentSessionIdFromState,
-} from "../../bootstrap/state.js";
+import { getSessionId, getIsInteractive, getClientType, getParentSessionId as getParentSessionIdFromState } from "../../bootstrap/state.js";
 import { isEnvTruthy } from "../../utils/envUtils.js";
 import { isOfficialMcpUrl } from "../mcp/officialRegistry.js";
 import { isMaximoAISubscriber, getSubscriptionType } from "../../utils/auth.js";
@@ -39,7 +33,6 @@ import {
   getTeamName,
   isTeammate,
 } from "../../utils/teammate.js";
-import { feature } from "bun:bundle";
 
 /**
  * Marker type for verifying analytics metadata doesn't contain sensitive data
@@ -127,13 +120,7 @@ export function isAnalyticsToolDetailsLoggingEnabled(
  */
 /* eslint-disable @typescript-eslint/no-require-imports */
 const BUILTIN_MCP_SERVER_NAMES: ReadonlySet<string> = new Set(
-  feature("CHICAGO_MCP")
-    ? [
-        (
-          require("../../utils/computerUse/common.js") as typeof import("../../utils/computerUse/common.js")
-        ).COMPUTER_USE_MCP_SERVER_NAME,
-      ]
-    : []
+  []
 );
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -602,11 +589,6 @@ const buildEnvContext = memoize(async (): Promise<EnvContext> => {
       remoteEnvironmentType: process.env.MAXIMO_SYNTAX_REMOTE_ENVIRONMENT_TYPE,
     }),
     // Gated by feature flag to prevent leaking "coworkerType" string in external builds
-    ...(feature("COWORKER_TYPE_TELEMETRY")
-      ? process.env.MAXIMO_SYNTAX_COWORKER_TYPE
-        ? { coworkerType: process.env.MAXIMO_SYNTAX_COWORKER_TYPE }
-        : {}
-      : {}),
     ...(process.env.MAXIMO_SYNTAX_CONTAINER_ID && {
       claudeCodeContainerId: process.env.MAXIMO_SYNTAX_CONTAINER_ID,
     }),
@@ -734,10 +716,6 @@ export async function getEventMetadata(
     // Assistant mode tag — lives outside memoized buildEnvContext() because
     // setKairosActive() runs at main.tsx:~1648, after the first event may
     // have already fired and memoized the env. Read fresh per-event instead.
-    ...(feature("KAIROS") && getKairosActive()
-      ? { kairosActive: true as const }
-      : {}),
-    // Repo remote hash for joining with server-side repo bundle data
     ...(repoRemoteHash && { rh: repoRemoteHash }),
   };
 
@@ -843,9 +821,6 @@ export function to1PEventFormat(
   // Add optional env fields
   if (envContext.remoteEnvironmentType) {
     env.remote_environment_type = envContext.remoteEnvironmentType;
-  }
-  if (feature("COWORKER_TYPE_TELEMETRY") && envContext.coworkerType) {
-    env.coworker_type = envContext.coworkerType;
   }
   if (envContext.claudeCodeContainerId) {
     env.maximo_syntax_container_id = envContext.claudeCodeContainerId;

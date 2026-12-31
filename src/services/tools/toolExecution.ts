@@ -927,7 +927,7 @@ async function checkPermissionsAndCallTool(
   // Stream-json hosts (desktop) need per-tool classifier outcomes. Interactive
   // TUI still uses classifierApprovals; this side-channel is host-agnostic.
   if (
-    (feature('TRANSCRIPT_CLASSIFIER') || feature('BASH_CLASSIFIER')) &&
+    (feature('TRANSCRIPT_CLASSIFIER')) &&
     permissionDecision.decisionReason?.type === 'classifier' &&
     (permissionDecision.behavior === 'allow' ||
       permissionDecision.behavior === 'deny')

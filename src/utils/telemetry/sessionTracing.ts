@@ -10,12 +10,10 @@
  * - Configure OTEL_TRACES_EXPORTER (console, otlp, etc.)
  */
 
-import { feature } from "bun:bundle";
 import { context as otelContext, type Span, trace } from "@opentelemetry/api";
 import { AsyncLocalStorage } from "async_hooks";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/featureFlags.js";
 import type { AssistantMessage, UserMessage } from "../../types/message.js";
-import { isEnvDefinedFalsy, isEnvTruthy } from "../envUtils.js";
+import { isEnvTruthy } from "../envUtils.js";
 import { getTelemetryAttributes } from "../telemetryAttributes.js";
 import { getAgentContext } from "../agentContext.js";
 import { isAgentTracingEnabled } from "./agentTracing.js";
@@ -133,20 +131,6 @@ export function isEnhancedTelemetryEnabled(): boolean {
   // A9: the agent tracing opt-in turns on the session spans it builds on.
   if (isAgentTracingEnabled()) {
     return true;
-  }
-  if (feature("ENHANCED_TELEMETRY_BETA")) {
-    const env =
-      process.env.MAXIMO_SYNTAX_ENHANCED_TELEMETRY_BETA ??
-      process.env.ENABLE_ENHANCED_TELEMETRY_BETA;
-    if (isEnvTruthy(env)) {
-      return true;
-    }
-    if (isEnvDefinedFalsy(env)) {
-      return false;
-    }
-    return (
-      getFeatureValue_CACHED_MAY_BE_STALE("enhanced_telemetry_beta", false)
-    );
   }
   return false;
 }

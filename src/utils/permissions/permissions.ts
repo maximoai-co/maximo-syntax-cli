@@ -147,7 +147,7 @@ export function createPermissionRequestMessage(
   // Handle different decision reason types
   if (decisionReason) {
     if (
-      (feature("BASH_CLASSIFIER") || feature("TRANSCRIPT_CLASSIFIER")) &&
+      (feature("TRANSCRIPT_CLASSIFIER")) &&
       decisionReason.type === "classifier"
     ) {
       return `Classifier '${decisionReason.classifier}' requires approval for this ${toolName} command: ${decisionReason.reason}`;
@@ -592,8 +592,7 @@ export const hasPermissionsToUseTool: CanUseToolFn = async (
       // and isDangerousPowerShellPermission strips iex/pwsh/Start-Process
       // prefix rules for ant users and auto mode entry.
       if (
-        tool.name === POWERSHELL_TOOL_NAME &&
-        !feature("POWERSHELL_AUTO_MODE")
+        tool.name === POWERSHELL_TOOL_NAME
       ) {
         if (appState.toolPermissionContext.shouldAvoidPermissionPrompts) {
           return {

@@ -1,15 +1,7 @@
 import { c as _c } from "react-compiler-runtime";
 // biome-ignore-all assist/source/organizeImports: ANT-ONLY import markers must not be reordered
 import { feature } from "bun:bundle";
-import { spawnSync } from "child_process";
-import {
-  snapshotOutputTokensForTurn,
-  getCurrentTurnTokenBudget,
-  getTurnOutputTokens,
-  getBudgetContinuationCount,
-  getTotalInputTokens,
-} from "../bootstrap/state.js";
-import { parseTokenBudget } from "../utils/tokenBudget.js";
+import { getTotalInputTokens } from "../bootstrap/state.js";
 import { count } from "../utils/array.js";
 import { dirname, join } from "path";
 import { tmpdir } from "os";
@@ -126,7 +118,6 @@ import { useRemoteSession } from "../hooks/useRemoteSession.js";
 import { useDirectConnect } from "../hooks/useDirectConnect.js";
 import type { DirectConnectConfig } from "../server/directConnectManager.js";
 import { useSSHSession } from "../hooks/useSSHSession.js";
-import { useAssistantHistory } from "../hooks/useAssistantHistory.js";
 import type { SSHSession } from "../ssh/createSSHSession.js";
 import { useSkillImprovementSurvey } from "../hooks/useSkillImprovementSurvey.js";
 import { useMoreRight } from "../moreright/useMoreRight.js";
@@ -170,7 +161,6 @@ import { useSwarmInitialization } from "../hooks/useSwarmInitialization.js";
 import { useTeammateViewAutoExit } from "../hooks/useTeammateViewAutoExit.js";
 import { errorMessage } from "../utils/errors.js";
 import { isHumanTurn } from "../utils/messagePredicates.js";
-import { logError } from "../utils/log.js";
 // Dead code elimination: conditional imports
 /* eslint-disable custom-rules/no-process-env-top-level, @typescript-eslint/no-require-imports */
 const useVoiceIntegration: typeof import("../hooks/useVoiceIntegration.js").useVoiceIntegration =
@@ -344,11 +334,7 @@ import {
   fileHistoryEnabled,
   fileHistoryHasAnyChanges,
 } from "../utils/fileHistory.js";
-import {
-  type AttributionState,
-  incrementPromptCount,
-} from "../utils/commitAttribution.js";
-import { recordAttributionSnapshot } from "../utils/sessionStorage.js";
+import { type AttributionState } from "../utils/commitAttribution.js";
 import {
   computeStandaloneAgentContext,
   restoreAgentFromSession,
@@ -356,34 +342,16 @@ import {
   restoreWorktreeForResume,
   exitRestoredWorktree,
 } from "../utils/sessionRestore.js";
-import {
-  isBgSession,
-  updateSessionName,
-  updateSessionActivity,
-} from "../utils/concurrentSessions.js";
+import { updateSessionName } from "../utils/concurrentSessions.js";
 import {
   isInProcessTeammateTask,
   type InProcessTeammateTaskState,
 } from "../tasks/InProcessTeammateTask/types.js";
 import { restoreRemoteAgentTasks } from "../tasks/RemoteAgentTask/RemoteAgentTask.js";
 import { useInboxPoller } from "../hooks/useInboxPoller.js";
-// Dead code elimination: conditional import for loop mode
-/* eslint-disable @typescript-eslint/no-require-imports */
-const proactiveModule =
-  feature("PROACTIVE") || feature("KAIROS")
-    ? require("../proactive/index.js")
-    : null;
 const PROACTIVE_NO_OP_SUBSCRIBE = (_cb: () => void) => () => {};
 const PROACTIVE_FALSE = () => false;
 const SUGGEST_BG_PR_NOOP = (_p: string, _n: string): boolean => false;
-const useProactive =
-  feature("PROACTIVE") || feature("KAIROS")
-    ? require("../proactive/useProactive.js").useProactive
-    : null;
-const useScheduledTasks = feature("AGENT_TRIGGERS")
-  ? require("../hooks/useScheduledTasks.js").useScheduledTasks
-  : null;
-/* eslint-enable @typescript-eslint/no-require-imports */
 import { isAgentSwarmsEnabled } from "../utils/agentSwarmsEnabled.js";
 import type {
   SandboxAskCallback,
@@ -424,13 +392,8 @@ import {
 import type { EffortValue } from "../utils/effort.js";
 import { RemoteCallout } from "../components/RemoteCallout.js";
 import { getAPIProvider } from "../utils/model/providers.js";
-/* eslint-disable custom-rules/no-process-env-top-level, @typescript-eslint/no-require-imports */
-const AntModelSwitchCallout =
-  null;
 const shouldShowAntModelSwitch =
   (): boolean => false;
-const UndercoverAutoCallout =
-  null;
 /* eslint-enable custom-rules/no-process-env-top-level, @typescript-eslint/no-require-imports */
 import { activityManager } from "../utils/activityManager.js";
 import { createAbortController } from "../utils/abortController.js";
@@ -440,7 +403,6 @@ import { useMemorySurvey } from "src/components/FeedbackSurvey/useMemorySurvey.j
 import { usePostCompactSurvey } from "src/components/FeedbackSurvey/usePostCompactSurvey.js";
 import { FeedbackSurvey } from "src/components/FeedbackSurvey/FeedbackSurvey.js";
 import { useInstallMessages } from "src/hooks/notifs/useInstallMessages.js";
-import { useAwaySummary } from "src/hooks/useAwaySummary.js";
 import { useChromeExtensionNotification } from "src/hooks/useChromeExtensionNotification.js";
 import { usePromptsFromMaximoInChrome } from "src/hooks/usePromptsFromClaudeInChrome.js";
 import {
@@ -455,7 +417,6 @@ import {
   useKickOffCheckAndDisableAutoModeIfNeeded,
 } from "src/utils/permissions/bypassPermissionsKillswitch.js";
 import { SandboxManager } from "src/utils/sandbox/sandbox-adapter.js";
-import { SANDBOX_NETWORK_ACCESS_TOOL_NAME } from "src/cli/structuredIO.js";
 import { useFileHistorySnapshotInit } from "src/hooks/useFileHistorySnapshotInit.js";
 import { SandboxPermissionRequest } from "src/components/permissions/SandboxPermissionRequest.js";
 import { SandboxViolationExpandedView } from "src/components/SandboxViolationExpandedView.js";
@@ -494,18 +455,9 @@ import {
   type AutoRunIssueReason,
 } from "../utils/autoRunIssue.js";
 import type { HookProgress } from "../types/hooks.js";
-/* eslint-disable @typescript-eslint/no-require-imports */
-const WebBrowserPanelModule = feature("WEB_BROWSER_TOOL")
-  ? (require("../tools/WebBrowserTool/WebBrowserPanel.js") as typeof import("../tools/WebBrowserTool/WebBrowserPanel.js"))
-  : null;
-/* eslint-enable @typescript-eslint/no-require-imports */
 import { IssueFlagBanner } from "../components/PromptInput/IssueFlagBanner.js";
 import { useIssueFlagBanner } from "../hooks/useIssueFlagBanner.js";
-import {
-  CompanionSprite,
-  CompanionFloatingBubble,
-  MIN_COLS_FOR_FULL_SPRITE,
-} from "../buddy/CompanionSprite.js";
+import { MIN_COLS_FOR_FULL_SPRITE } from "../buddy/CompanionSprite.js";
 // Session manager removed - using AppState now
 import type { RemoteSessionConfig } from "../remote/RemoteSessionManager.js";
 import { REMOTE_SAFE_COMMANDS } from "../commands.js";
@@ -1036,8 +988,8 @@ export function REPL({
 
   // Track proactive mode for tools dependency - SleepTool filters by proactive state
   const proactiveActive = React.useSyncExternalStore(
-    proactiveModule?.subscribeToProactiveChanges ?? PROACTIVE_NO_OP_SUBSCRIBE,
-    proactiveModule?.isProactiveActive ?? PROACTIVE_FALSE
+    PROACTIVE_NO_OP_SUBSCRIBE,
+    PROACTIVE_FALSE
   );
 
   // BriefTool.isEnabled() reads getUserMsgOptIn() from bootstrap state, which
@@ -1591,12 +1543,6 @@ export function REPL({
   // Push status to the PID file for `maximo ps`. Fire-and-forget; ps falls
   // back to transcript-tail derivation when this is missing/stale.
   useEffect(() => {
-    if (feature("BG_SESSIONS")) {
-      void updateSessionActivity({
-        status: sessionStatus,
-        waitingFor,
-      });
-    }
   }, [sessionStatus, waitingFor]);
 
   // 3P default: off — OSC 21337 is ant-only while the spec stabilizes.
@@ -1692,10 +1638,6 @@ export function REPL({
     jumpToNew,
     shiftDivider,
   } = useUnseenDivider(messages.length);
-  if (feature("AWAY_SUMMARY")) {
-    // biome-ignore lint/correctness/useHookAtTopLevel: feature() is a compile-time constant
-    useAwaySummary(messages, setMessages, isLoading);
-  }
   const [cursor, setCursor] = useState<MessageActionsState | null>(null);
   const [rawMessageView, setRawMessageView] = useState<{
     title: string;
@@ -1733,15 +1675,7 @@ export function REPL({
   // KAIROS build + config.viewerOnly. feature() is build-time constant so
   // the branch is dead-code-eliminated in non-KAIROS builds (same pattern
   // as useUnseenDivider above).
-  const { maybeLoadOlder } = feature("KAIROS")
-    ? // biome-ignore lint/correctness/useHookAtTopLevel: feature() is a compile-time constant
-      useAssistantHistory({
-        config: remoteSessionConfig,
-        setMessages,
-        scrollRef,
-        onPrepend: shiftDivider,
-      })
-    : HISTORY_STUB;
+  const { maybeLoadOlder } = HISTORY_STUB;
   // Compose useUnseenDivider's callbacks with the lazy-load trigger.
   const composedOnScroll = useCallback(
     (sticky: boolean, handle: ScrollBoxHandle) => {
@@ -1750,20 +1684,9 @@ export function REPL({
         onRepin();
       } else {
         onScrollAway(handle);
-        if (feature("KAIROS")) maybeLoadOlder(handle);
         // Dismiss the companion bubble on scroll — it's absolute-positioned
         // at bottom-right and covers transcript content. Scrolling = user is
         // trying to read something under it.
-        if (feature("BUDDY")) {
-          setAppState((prev) =>
-            prev.companionReaction === undefined
-              ? prev
-              : {
-                  ...prev,
-                  companionReaction: undefined,
-                }
-          );
-        }
       }
     },
     [onRepin, onScrollAway, maybeLoadOlder, setAppState]
@@ -2694,20 +2617,6 @@ export function REPL({
     if (allowDialogsWithAnimation && elicitation.queue[0]) return "elicitation";
     if (allowDialogsWithAnimation && showingCostDialog) return "cost";
     if (allowDialogsWithAnimation && idleReturnPending) return "idle-return";
-    if (
-      feature("ULTRAPLAN") &&
-      allowDialogsWithAnimation &&
-      !isLoading &&
-      ultraplanPendingChoice
-    )
-      return "ultraplan-choice";
-    if (
-      feature("ULTRAPLAN") &&
-      allowDialogsWithAnimation &&
-      !isLoading &&
-      ultraplanLaunchPending
-    )
-      return "ultraplan-launch";
 
     // Onboarding dialogs (special conditions)
     if (allowDialogsWithAnimation && showIdeOnboarding) return "ide-onboarding";
@@ -2793,9 +2702,6 @@ export function REPL({
 
     // Pause proactive mode so the user gets control back.
     // It will resume when they submit their next input (see onSubmit).
-    if (feature("PROACTIVE") || feature("KAIROS")) {
-      proactiveModule?.pauseProactive();
-    }
     queryGuard.forceEnd();
     skipIdleCheckRef.current = false;
 
@@ -2815,9 +2721,6 @@ export function REPL({
 
     // Clear any active token budget so the backstop doesn't fire on
     // a stale budget if the query generator hasn't exited yet.
-    if (feature("TOKEN_BUDGET")) {
-      snapshotOutputTokensForTurn(null);
-    }
     if (focusedInputDialog === "tool-permission") {
       // Tool use confirm handles the abort signal itself
       toolUseConfirmQueue[0]?.onAbort();
@@ -2962,64 +2865,6 @@ export function REPL({
         // When the REPL bridge is connected, also forward the sandbox
         // permission request as a can_use_tool control_request so the
         // remote user (e.g. on maximo.ai) can approve it too.
-        if (feature("BRIDGE_MODE")) {
-          const bridgeCallbacks =
-            store.getState().replBridgePermissionCallbacks;
-          if (bridgeCallbacks) {
-            const bridgeRequestId = randomUUID();
-            bridgeCallbacks.sendRequest(
-              bridgeRequestId,
-              SANDBOX_NETWORK_ACCESS_TOOL_NAME,
-              {
-                host: hostPattern.host,
-              },
-              randomUUID(),
-              `Allow network connection to ${hostPattern.host}?`
-            );
-            const unsubscribe = bridgeCallbacks.onResponse(
-              bridgeRequestId,
-              (response) => {
-                unsubscribe();
-                const allow = response.behavior === "allow";
-                // Resolve ALL pending requests for the same host, not just
-                // this one — mirrors the local dialog handler pattern.
-                setSandboxPermissionRequestQueue((queue) => {
-                  queue
-                    .filter(
-                      (item) => item.hostPattern.host === hostPattern.host
-                    )
-                    .forEach((item) => item.resolvePromise(allow));
-                  return queue.filter(
-                    (item) => item.hostPattern.host !== hostPattern.host
-                  );
-                });
-                // Clean up all sibling bridge subscriptions for this host
-                // (other concurrent same-host requests) before deleting.
-                const siblingCleanups = sandboxBridgeCleanupRef.current.get(
-                  hostPattern.host
-                );
-                if (siblingCleanups) {
-                  for (const fn of siblingCleanups) {
-                    fn();
-                  }
-                  sandboxBridgeCleanupRef.current.delete(hostPattern.host);
-                }
-              }
-            );
-
-            // Register cleanup so the local dialog handler can cancel
-            // the remote prompt and unsubscribe when the local user
-            // responds first.
-            const cleanup = () => {
-              unsubscribe();
-              bridgeCallbacks.cancelRequest(bridgeRequestId);
-            };
-            const existing =
-              sandboxBridgeCleanupRef.current.get(hostPattern.host) ?? [];
-            existing.push(cleanup);
-            sandboxBridgeCleanupRef.current.set(hostPattern.host, existing);
-          }
-        }
       });
     },
     [setAppState, store]
@@ -3277,7 +3122,7 @@ export function REPL({
         },
         resume,
         setConversationId,
-        requestPrompt: feature("HOOK_PROMPTS") ? requestPrompt : undefined,
+        requestPrompt: undefined,
         contentReplacementState: contentReplacementStateRef.current,
       };
     },
@@ -3433,9 +3278,6 @@ export function REPL({
             // stale memoized rows remount with post-compact content.
             setConversationId(randomUUID());
             // Compaction succeeded — clear the context-blocked flag so ticks resume
-            if (feature("PROACTIVE") || feature("KAIROS")) {
-              proactiveModule?.setContextBlocked(false);
-            }
           } else if (
             newMessage.type === "progress" &&
             isEphemeralToolProgress(newMessage.data.type)
@@ -3469,17 +3311,6 @@ export function REPL({
           // Block ticks on API errors to prevent tick → error → tick
           // runaway loops (e.g., auth failure, rate limit, blocking limit).
           // Cleared on compact boundary (above) or successful response (below).
-          if (feature("PROACTIVE") || feature("KAIROS")) {
-            if (
-              newMessage.type === "assistant" &&
-              "isApiErrorMessage" in newMessage &&
-              newMessage.isApiErrorMessage
-            ) {
-              proactiveModule?.setContextBlocked(true);
-            } else if (newMessage.type === "assistant") {
-              proactiveModule?.setContextBlocked(false);
-            }
-          }
         },
         (newContent) => {
           // setResponseLength handles updating both responseLengthRef (for
@@ -3633,9 +3464,6 @@ export function REPL({
           // Bump conversationId so Messages.tsx row keys change and
           // stale memoized rows remount with post-compact content.
           setConversationId(randomUUID());
-          if (feature("PROACTIVE") || feature("KAIROS")) {
-            proactiveModule?.setContextBlocked(false);
-          }
         }
         resetLoadingState();
         setAbortController(null);
@@ -3698,14 +3526,6 @@ export function REPL({
           freshMcpClients,
           isScratchpadEnabled() ? getScratchpadDir() : undefined
         ),
-        ...((feature("PROACTIVE") || feature("KAIROS")) &&
-        proactiveModule?.isProactiveActive() &&
-        !terminalFocusRef.current
-          ? {
-              terminalFocus:
-                "The terminal is unfocused \u2014 the user is not actively watching.",
-            }
-          : {}),
       };
       queryCheckpoint("query_context_loading_end");
       const systemPrompt = buildEffectiveSystemPrompt({
@@ -3730,18 +3550,6 @@ export function REPL({
         querySource: getQuerySourceForREPL(),
       })) {
         onQueryEvent(event);
-      }
-      if (feature("BUDDY")) {
-        void fireCompanionObserver(messagesRef.current, (reaction) =>
-          setAppState((prev) =>
-            prev.companionReaction === reaction
-              ? prev
-              : {
-                  ...prev,
-                  companionReaction: reaction,
-                }
-          )
-        );
       }
       queryCheckpoint("query_end");
 
@@ -3826,12 +3634,6 @@ export function REPL({
         resetTimingRefs();
         setMessages((oldMessages) => [...oldMessages, ...newMessages]);
         responseLengthRef.current = 0;
-        if (feature("TOKEN_BUDGET")) {
-          const parsedBudget = input ? parseTokenBudget(input) : null;
-          snapshotOutputTokensForTurn(
-            parsedBudget ?? getCurrentTurnTokenBudget()
-          );
-        }
         apiMetricsRef.current = [];
         setStreamingToolUses([]);
         setStreamingText(null);
@@ -3900,20 +3702,6 @@ export function REPL({
                 nudges: number;
               }
             | undefined;
-          if (feature("TOKEN_BUDGET")) {
-            if (
-              getCurrentTurnTokenBudget() !== null &&
-              getCurrentTurnTokenBudget()! > 0 &&
-              !abortController.signal.aborted
-            ) {
-              budgetInfo = {
-                tokens: getTurnOutputTokens(),
-                limit: getCurrentTurnTokenBudget()!,
-                nudges: getBudgetContinuationCount(),
-              };
-            }
-            snapshotOutputTokensForTurn(null);
-          }
 
           // Add turn duration message for turns longer than 30s or with a budget
           // Skip if user aborted or if in loop mode (too noisy between ticks)
@@ -4163,9 +3951,6 @@ export function REPL({
       repinScroll();
 
       // Resume loop mode if paused
-      if (feature("PROACTIVE") || feature("KAIROS")) {
-        proactiveModule?.resumeProactive();
-      }
 
       // Handle immediate commands - these bypass the queue and execute right away
       // even while Maximo is processing. Commands opt-in via `immediate: true`.
@@ -4461,18 +4246,6 @@ export function REPL({
 
         // Increment prompt count for attribution tracking and save snapshot
         // The snapshot persists promptCount so it survives compaction
-        if (feature("COMMIT_ATTRIBUTION")) {
-          setAppState((prev) => ({
-            ...prev,
-            attribution: incrementPromptCount(prev.attribution, (snapshot) => {
-              void recordAttributionSnapshot(snapshot).catch((error) => {
-                logForDebugging(
-                  `Attribution: Failed to save snapshot: ${error}`
-                );
-              });
-            }),
-          }));
-        }
       }
 
       // Handle speculation acceptance
@@ -4794,13 +4567,6 @@ export function REPL({
     // In bg sessions, always detach instead of kill — even when a worktree is
     // active. Without this guard, the worktree branch below short-circuits into
     // ExitFlow (which calls gracefulShutdown) before exit.tsx is ever loaded.
-    if (feature("BG_SESSIONS") && isBgSession()) {
-      spawnSync("tmux", ["detach-client"], {
-        stdio: "ignore",
-      });
-      setIsExiting(false);
-      return;
-    }
     const showWorktree = getCurrentWorktreeSession() !== null;
     if (showWorktree) {
       setExitFlow(
@@ -4851,19 +4617,6 @@ export function REPL({
       // Reset cached microcompact state so stale pinned cache edits
       // don't reference tool_use_ids from truncated messages
       resetMicrocompactState();
-      if (feature("CONTEXT_COLLAPSE")) {
-        // Rewind truncates the REPL array. Commits whose archived span
-        // was past the rewind point can't be projected anymore
-        // (projectView silently skips them) but the staged queue and ID
-        // maps reference stale uuids. Simplest safe reset: drop
-        // everything. The ctx-agent will re-stage on the next
-        // threshold crossing.
-        /* eslint-disable @typescript-eslint/no-require-imports */
-        (
-          require("../services/contextCollapse/index.js") as typeof import("../services/contextCollapse/index.js")
-        ).resetContextCollapse();
-        /* eslint-enable @typescript-eslint/no-require-imports */
-      }
 
       // Restore state from the message we're rewinding to
       setAppState((prev) => ({
@@ -5336,21 +5089,6 @@ export function REPL({
   });
 
   // Scheduled tasks from .maximo/scheduled_tasks.json (CronCreate/Delete/List)
-  if (feature("AGENT_TRIGGERS")) {
-    // Assistant mode bypasses the isLoading gate (the proactive tick →
-    // Sleep → tick loop would otherwise starve the scheduler).
-    // kairosEnabled is set once in initialState (main.tsx) and never mutated — no
-    // subscription needed. The maximo_kairos_cron runtime gate is checked inside
-    // useScheduledTasks's effect (not here) since wrapping a hook call in a dynamic
-    // condition would break rules-of-hooks.
-    const assistantMode = store.getState().kairosEnabled;
-    // biome-ignore lint/correctness/useHookAtTopLevel: feature() is a compile-time constant
-    useScheduledTasks!({
-      isLoading,
-      assistantMode,
-      setMessages,
-    });
-  }
 
   // Note: Permission polling is now handled by useInboxPoller
   // - Workers receive permission responses via mailbox messages
@@ -6055,11 +5793,6 @@ export function REPL({
         <FullscreenLayout
           scrollRef={scrollRef}
           overlay={toolPermissionOverlay}
-          bottomFloat={
-            feature("BUDDY") && companionVisible && !companionNarrow ? (
-              <CompanionFloatingBubble />
-            ) : undefined
-          }
           modal={centeredModal}
           modalScrollRef={modalScrollRef}
           dividerYRef={dividerYRef}
@@ -6127,11 +5860,7 @@ export function REPL({
                     {toolJSX.jsx}
                   </Box>
                 )}
-              {feature("WEB_BROWSER_TOOL")
-                ? WebBrowserPanelModule && (
-                    <WebBrowserPanelModule.WebBrowserPanel />
-                  )
-                : null}
+              {null}
               <Box flexGrow={1} />
               {showSpinner && (
                 <SpinnerWithVerb
@@ -6163,19 +5892,14 @@ export function REPL({
           bottom={
             <Box
               flexDirection={
-                feature("BUDDY") && companionNarrow ? "column" : "row"
+                "row"
               }
               width="100%"
               alignItems={
-                feature("BUDDY") && companionNarrow ? undefined : "flex-end"
+                "flex-end"
               }
             >
-              {feature("BUDDY") &&
-              companionNarrow &&
-              isFullscreenEnvEnabled() &&
-              companionVisible ? (
-                <CompanionSprite />
-              ) : null}
+              {null}
               <Box flexDirection="column" flexGrow={1}>
                 {permissionStickyFooter}
                 {/* Immediate local-jsx commands (/btw, /sandbox, /assistant,
@@ -6544,86 +6268,9 @@ export function REPL({
                   />
                 )}
 
-                {feature("ULTRAPLAN")
-                  ? focusedInputDialog === "ultraplan-choice" &&
-                    ultraplanPendingChoice && (
-                      <UltraplanChoiceDialog
-                        plan={ultraplanPendingChoice.plan}
-                        sessionId={ultraplanPendingChoice.sessionId}
-                        taskId={ultraplanPendingChoice.taskId}
-                        setMessages={setMessages}
-                        readFileState={readFileState.current}
-                        getAppState={() => store.getState()}
-                        setConversationId={setConversationId}
-                      />
-                    )
-                  : null}
+                {null}
 
-                {feature("ULTRAPLAN")
-                  ? focusedInputDialog === "ultraplan-launch" &&
-                    ultraplanLaunchPending && (
-                      <UltraplanLaunchDialog
-                        onChoice={(choice, opts) => {
-                          const blurb = ultraplanLaunchPending.blurb;
-                          setAppState((prev) =>
-                            prev.ultraplanLaunchPending
-                              ? {
-                                  ...prev,
-                                  ultraplanLaunchPending: undefined,
-                                }
-                              : prev
-                          );
-                          if (choice === "cancel") return;
-                          // Command's onDone used display:'skip', so add the
-                          // echo here — gives immediate feedback before the
-                          // ~5s teleportToRemote resolves.
-                          setMessages((prev) => [
-                            ...prev,
-                            createCommandInputMessage(
-                              formatCommandInputTags("ultraplan", blurb)
-                            ),
-                          ]);
-                          const appendStdout = (msg: string) =>
-                            setMessages((prev) => [
-                              ...prev,
-                              createCommandInputMessage(
-                                `<${LOCAL_COMMAND_STDOUT_TAG}>${escapeXml(
-                                  msg
-                                )}</${LOCAL_COMMAND_STDOUT_TAG}>`
-                              ),
-                            ]);
-                          // Defer the second message if a query is mid-turn
-                          // so it lands after the assistant reply, not
-                          // between the user's prompt and the reply.
-                          const appendWhenIdle = (msg: string) => {
-                            if (!queryGuard.isActive) {
-                              appendStdout(msg);
-                              return;
-                            }
-                            const unsub = queryGuard.subscribe(() => {
-                              if (queryGuard.isActive) return;
-                              unsub();
-                              // Skip if the user stopped ultraplan while we
-                              // were waiting — avoids a stale "Monitoring
-                              // <url>" message for a session that's gone.
-                              if (!store.getState().ultraplanSessionUrl) return;
-                              appendStdout(msg);
-                            });
-                          };
-                          void launchUltraplan({
-                            blurb,
-                            getAppState: () => store.getState(),
-                            setAppState,
-                            signal: createAbortController().signal,
-                            disconnectedBridge: opts?.disconnectedBridge,
-                            onSessionReady: appendWhenIdle,
-                          })
-                            .then(appendStdout)
-                            .catch(logError);
-                        }}
-                      />
-                    )
-                  : null}
+                {null}
 
                 {mrRender()}
 
@@ -6870,9 +6517,6 @@ export function REPL({
                       }
                       // Partial compact bypasses handleMessageFromStream — clear
                       // the context-blocked flag so proactive ticks resume.
-                      if (feature("PROACTIVE") || feature("KAIROS")) {
-                        proactiveModule?.setContextBlocked(false);
-                      }
                       setConversationId(randomUUID());
                       runPostCompactCleanup(context.options.querySource);
                       if (direction === "from") {
@@ -6904,11 +6548,7 @@ export function REPL({
                   />
                 )}
               </Box>
-              {feature("BUDDY") &&
-              !(companionNarrow && isFullscreenEnvEnabled()) &&
-              companionVisible ? (
-                <CompanionSprite />
-              ) : null}
+              {null}
             </Box>
           }
         />

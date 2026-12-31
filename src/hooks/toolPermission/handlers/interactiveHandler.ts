@@ -1,30 +1,8 @@
-import { feature } from "bun:bundle";
 import type { ContentBlockParam } from "@anthropic-ai/sdk/resources/messages.mjs";
 import { randomUUID } from "crypto";
-import { logForDebugging } from "src/utils/debug.js";
-import { getAllowedChannels } from "../../../bootstrap/state.js";
 import type { BridgePermissionCallbacks } from "../../../bridge/bridgePermissionCallbacks.js";
-import { getTerminalFocused } from "../../../ink/terminal-focus-state.js";
-import {
-  CHANNEL_PERMISSION_REQUEST_METHOD,
-  type ChannelPermissionRequestParams,
-  findChannelEntry,
-} from "../../../services/mcp/channelNotification.js";
 import type { ChannelPermissionCallbacks } from "../../../services/mcp/channelPermissions.js";
-import {
-  filterPermissionRelayClients,
-  shortRequestId,
-  truncateForPreview,
-} from "../../../services/mcp/channelPermissions.js";
-import { executeAsyncClassifierCheck } from "../../../tools/BashTool/bashPermissions.js";
-import { BASH_TOOL_NAME } from "../../../tools/BashTool/toolName.js";
-import {
-  clearClassifierChecking,
-  setClassifierApproval,
-  setClassifierChecking,
-  setYoloClassifierApproval,
-} from "../../../utils/classifierApprovals.js";
-import { errorMessage } from "../../../utils/errors.js";
+import { clearClassifierChecking } from "../../../utils/classifierApprovals.js";
 import type { PermissionDecision } from "../../../utils/permissions/PermissionResult.js";
 import type { PermissionUpdate } from "../../../utils/permissions/PermissionUpdateSchema.js";
 import { hasPermissionsToUseTool } from "../../../utils/permissions/permissions.js";
@@ -88,9 +66,6 @@ function handleInteractivePermission(
   const displayInput = result.updatedInput ?? ctx.input;
 
   function clearClassifierIndicator(): void {
-    if (feature("BASH_CLASSIFIER")) {
-      ctx.updateQueueItem({ classifierCheckInProgress: false });
-    }
   }
 
   ctx.pushToQueue({
@@ -102,13 +77,6 @@ function handleInteractivePermission(
     toolUseID: ctx.toolUseID,
     permissionResult: result,
     permissionPromptStartTimeMs,
-    ...(feature("BASH_CLASSIFIER")
-      ? {
-          classifierCheckInProgress:
-            !!result.pendingClassifierCheck &&
-            !awaitAutomatedChecksBeforeDialog,
-        }
-      : {}),
     onUserInteraction() {
       // Called when user starts interacting with the permission dialog
       // (e.g., arrow keys, tab, typing feedback)
@@ -317,101 +285,6 @@ function handleInteractivePermission(
   // Fire-and-forget send: if callTool fails (channel down, tool missing),
   // the subscription never fires and another racer wins. Graceful degradation
   // — the local dialog is always there as the floor.
-  if (
-    (feature("KAIROS") || feature("KAIROS_CHANNELS")) &&
-    channelCallbacks &&
-    !ctx.tool.requiresUserInteraction?.()
-  ) {
-    const channelRequestId = shortRequestId(ctx.toolUseID);
-    const allowedChannels = getAllowedChannels();
-    const channelClients = filterPermissionRelayClients(
-      ctx.toolUseContext.getAppState().mcp.clients,
-      (name) => findChannelEntry(name, allowedChannels) !== undefined
-    );
-
-    if (channelClients.length > 0) {
-      // Outbound is structured too (Kenneth's symmetry ask) — server owns
-      // message formatting for its platform (Telegram markdown, iMessage
-      // rich text, Discord embed). CC sends the RAW parts; server composes.
-      // The old callTool('send_message', {text,content,message}) triple-key
-      // hack is gone — no more guessing which arg name each plugin takes.
-      const params: ChannelPermissionRequestParams = {
-        request_id: channelRequestId,
-        tool_name: ctx.tool.name,
-        description,
-        input_preview: truncateForPreview(displayInput),
-      };
-
-      for (const client of channelClients) {
-        if (client.type !== "connected") continue; // refine for TS
-        void client.client
-          .notification({
-            method: CHANNEL_PERMISSION_REQUEST_METHOD,
-            params,
-          })
-          .catch((e) => {
-            logForDebugging(
-              `Channel permission_request failed for ${
-                client.name
-              }: ${errorMessage(e)}`,
-              { level: "error" }
-            );
-          });
-      }
-
-      const channelSignal = ctx.toolUseContext.abortController.signal;
-      // Wrap so BOTH the map delete AND the abort-listener teardown happen
-      // at every call site. The 6 channelUnsubscribe?.() sites after local/
-      // hook/classifier wins previously only deleted the map entry — the
-      // dead closure stayed registered on the session-scoped abort signal
-      // until the session ended. Not a functional bug (Map.delete is
-      // idempotent), but it held the closure alive.
-      const mapUnsub = channelCallbacks.onResponse(
-        channelRequestId,
-        (response) => {
-          if (!claim()) return; // Another racer won
-          channelUnsubscribe?.(); // both: map delete + listener remove
-          clearClassifierChecking(ctx.toolUseID);
-          clearClassifierIndicator();
-          ctx.removeFromQueue();
-          // Bridge is the other remote — tell it we're done.
-          if (bridgeCallbacks && bridgeRequestId) {
-            bridgeCallbacks.cancelRequest(bridgeRequestId);
-          }
-
-          if (response.behavior === "allow") {
-            ctx.logDecision(
-              {
-                decision: "accept",
-                source: { type: "user", permanent: false },
-              },
-              { permissionPromptStartTimeMs }
-            );
-            resolveOnce(ctx.buildAllow(displayInput));
-          } else {
-            ctx.logDecision(
-              {
-                decision: "reject",
-                source: { type: "user_reject", hasFeedback: false },
-              },
-              { permissionPromptStartTimeMs }
-            );
-            resolveOnce(
-              ctx.cancelAndAbort(`Denied via channel ${response.fromServer}`)
-            );
-          }
-        }
-      );
-      channelUnsubscribe = () => {
-        mapUnsub();
-        channelSignal.removeEventListener("abort", channelUnsubscribe!);
-      };
-
-      channelSignal.addEventListener("abort", channelUnsubscribe, {
-        once: true,
-      });
-    }
-  }
 
   // Skip hooks if they were already awaited in the coordinator branch above
   if (!awaitAutomatedChecksBeforeDialog) {
@@ -437,103 +310,6 @@ function handleInteractivePermission(
   }
 
   // Execute bash classifier check asynchronously (if applicable)
-  if (
-    feature("BASH_CLASSIFIER") &&
-    result.pendingClassifierCheck &&
-    ctx.tool.name === BASH_TOOL_NAME &&
-    !awaitAutomatedChecksBeforeDialog
-  ) {
-    // UI indicator for "classifier running" — set here (not in
-    // toolExecution.ts) so commands that auto-allow via prefix rules
-    // don't flash the indicator for a split second before allow returns.
-    setClassifierChecking(ctx.toolUseID);
-    void executeAsyncClassifierCheck(
-      result.pendingClassifierCheck,
-      ctx.toolUseContext.abortController.signal,
-      ctx.toolUseContext.options.isNonInteractiveSession,
-      {
-        shouldContinue: () => !isResolved() && !userInteracted,
-        onComplete: () => {
-          clearClassifierChecking(ctx.toolUseID);
-          clearClassifierIndicator();
-        },
-        onAllow: (decisionReason) => {
-          if (!claim()) return;
-          if (bridgeCallbacks && bridgeRequestId) {
-            bridgeCallbacks.cancelRequest(bridgeRequestId);
-          }
-          channelUnsubscribe?.();
-          clearClassifierChecking(ctx.toolUseID);
-
-          const matchedRule =
-            decisionReason.type === "classifier"
-              ? decisionReason.reason.match(
-                  /^Allowed by prompt rule: "(.+)"$/
-                )?.[1] ?? decisionReason.reason
-              : undefined;
-
-          // Show auto-approved transition with dimmed options
-          if (feature("TRANSCRIPT_CLASSIFIER")) {
-            ctx.updateQueueItem({
-              classifierCheckInProgress: false,
-              classifierAutoApproved: true,
-              classifierMatchedRule: matchedRule,
-            });
-          }
-
-          if (
-            feature("TRANSCRIPT_CLASSIFIER") &&
-            decisionReason.type === "classifier"
-          ) {
-            if (decisionReason.classifier === "auto-mode") {
-              setYoloClassifierApproval(ctx.toolUseID, decisionReason.reason);
-            } else if (matchedRule) {
-              setClassifierApproval(ctx.toolUseID, matchedRule);
-            }
-          }
-
-          ctx.logDecision(
-            { decision: "accept", source: { type: "classifier" } },
-            { permissionPromptStartTimeMs }
-          );
-          resolveOnce(ctx.buildAllow(ctx.input, { decisionReason }));
-
-          // Keep checkmark visible, then remove dialog.
-          // 3s if terminal is focused (user can see it), 1s if not.
-          // User can dismiss early with Esc via onDismissCheckmark.
-          const signal = ctx.toolUseContext.abortController.signal;
-          checkmarkAbortHandler = () => {
-            if (checkmarkTransitionTimer) {
-              clearTimeout(checkmarkTransitionTimer);
-              checkmarkTransitionTimer = undefined;
-              // Sibling Bash error can fire this (StreamingToolExecutor
-              // cascades via siblingAbortController) — must drop the
-              // cosmetic ✓ dialog or it blocks the next queued item.
-              ctx.removeFromQueue();
-            }
-          };
-          const checkmarkMs = getTerminalFocused() ? 3000 : 1000;
-          checkmarkTransitionTimer = setTimeout(() => {
-            checkmarkTransitionTimer = undefined;
-            if (checkmarkAbortHandler) {
-              signal.removeEventListener("abort", checkmarkAbortHandler);
-              checkmarkAbortHandler = undefined;
-            }
-            ctx.removeFromQueue();
-          }, checkmarkMs);
-          signal.addEventListener("abort", checkmarkAbortHandler, {
-            once: true,
-          });
-        },
-      }
-    ).catch((error) => {
-      // Log classifier API errors for debugging but don't propagate them as interruptions
-      // These errors can be network failures, rate limits, or model issues - not user cancellations
-      logForDebugging(`Async classifier check failed: ${errorMessage(error)}`, {
-        level: "error",
-      });
-    });
-  }
 }
 
 // --

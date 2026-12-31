@@ -1,5 +1,4 @@
 import { c as _c } from "react-compiler-runtime";
-import { feature } from "bun:bundle";
 import * as React from "react";
 import { useExitOnCtrlCDWithKeybindings } from "../hooks/useExitOnCtrlCDWithKeybindings.js";
 import { useTerminalSize } from "../hooks/useTerminalSize.js";
@@ -120,14 +119,6 @@ export function ThemePicker(t0) {
   let t10;
   if ($[7] === Symbol.for("react.memo_cache_sentinel")) {
     t10 = [
-      ...(feature("AUTO_THEME")
-        ? [
-            {
-              label: "Auto (match terminal)",
-              value: "auto" as const,
-            },
-          ]
-        : []),
       {
         label: "Dark mode",
         value: "dark",

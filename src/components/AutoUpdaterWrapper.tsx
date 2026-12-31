@@ -1,8 +1,6 @@
 import { c as _c } from "react-compiler-runtime";
-import { feature } from 'bun:bundle';
 import * as React from 'react';
 import type { AutoUpdaterResult } from '../utils/autoUpdater.js';
-import { isAutoUpdaterDisabled } from '../utils/config.js';
 import { logForDebugging } from '../utils/debug.js';
 import { getCurrentInstallationType } from '../utils/doctorDiagnostic.js';
 import { AutoUpdater } from './AutoUpdater.js';
@@ -33,10 +31,6 @@ export function AutoUpdaterWrapper(t0) {
   if ($[0] === Symbol.for("react.memo_cache_sentinel")) {
     t1 = () => {
       const checkInstallation = async function checkInstallation() {
-        if (feature("SKIP_DETECTION_WHEN_AUTOUPDATES_DISABLED") && isAutoUpdaterDisabled()) {
-          logForDebugging("AutoUpdaterWrapper: Skipping detection, auto-updates disabled");
-          return;
-        }
         const installationType = await getCurrentInstallationType();
         logForDebugging(`AutoUpdaterWrapper: Installation type: ${installationType}`);
         setUseNativeInstaller(installationType === "native");

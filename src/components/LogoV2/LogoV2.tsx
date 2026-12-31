@@ -44,19 +44,6 @@ import { isEnvTruthy } from "src/utils/envUtils.js";
 import { EmergencyTip } from "./EmergencyTip.js";
 import { VoiceModeNotice } from "./VoiceModeNotice.js";
 import { Opus1mMergeNotice } from "./Opus1mMergeNotice.js";
-import { feature } from "bun:bundle";
-
-// Conditional require so ChannelsNotice.tsx tree-shakes when both flags are
-// false. A module-scope helper component inside a feature() ternary does NOT
-// tree-shake (docs/feature-gating.md); the require pattern eliminates the
-// whole file. VoiceModeNotice uses the unsafe helper pattern but VOICE_MODE
-// is external: true so it's moot there.
-/* eslint-disable @typescript-eslint/no-require-imports */
-const ChannelsNoticeModule =
-  feature("KAIROS") || feature("KAIROS_CHANNELS")
-    ? (require("./ChannelsNotice.js") as typeof import("./ChannelsNotice.js"))
-    : null;
-/* eslint-enable @typescript-eslint/no-require-imports */
 import { SandboxManager } from "src/utils/sandbox/sandbox-adapter.js";
 import {
   useShowGuestPassesUpsell,
@@ -264,7 +251,7 @@ export function LogoV2() {
       t11 = <CondensedLogo />;
       t12 = <VoiceModeNotice />;
       t13 = <Opus1mMergeNotice />;
-      t14 = ChannelsNoticeModule && <ChannelsNoticeModule.ChannelsNotice />;
+      t14 = false;
       t15 = isDebugMode() && (
         <Box paddingLeft={2} flexDirection="column">
           <Text color="warning">Debug mode enabled</Text>
@@ -427,7 +414,7 @@ export function LogoV2() {
     if ($[37] === Symbol.for("react.memo_cache_sentinel")) {
       t14 = <VoiceModeNotice />;
       t15 = <Opus1mMergeNotice />;
-      t16 = ChannelsNoticeModule && <ChannelsNoticeModule.ChannelsNotice />;
+      t16 = false;
       $[37] = t14;
       $[38] = t15;
       $[39] = t16;
@@ -730,7 +717,7 @@ export function LogoV2() {
   if ($[75] === Symbol.for("react.memo_cache_sentinel")) {
     t29 = <VoiceModeNotice />;
     t30 = <Opus1mMergeNotice />;
-    t31 = ChannelsNoticeModule && <ChannelsNoticeModule.ChannelsNotice />;
+    t31 = false;
     t32 = isDebugMode() && (
       <Box paddingLeft={2} flexDirection="column">
         <Text color="warning">Debug mode enabled</Text>

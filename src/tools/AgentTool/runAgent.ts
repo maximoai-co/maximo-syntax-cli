@@ -1,4 +1,3 @@
-import { feature } from "bun:bundle";
 import { getAgentRunUsage, recordAgentStart } from "../../utils/agentUsage.js";
 import {
   endAgentSpan,
@@ -38,7 +37,6 @@ import { getSystemContext, getUserContext } from "../../context.js";
 import type { CanUseToolFn } from "../../hooks/useCanUseTool.js";
 import { query } from "../../query.js";
 import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/featureFlags.js";
-import { cleanupAgentTracking } from "../../services/api/promptCacheBreakDetection.js";
 import {
   connectToServer,
   fetchToolsForClient,
@@ -997,9 +995,6 @@ export async function* runAgent({
       clearSessionHooks(rootSetAppState, agentId);
     }
     // Clean up prompt cache tracking state for this agent
-    if (feature("PROMPT_CACHE_BREAK_DETECTION")) {
-      cleanupAgentTracking(agentId);
-    }
     // Release cloned file state cache memory
     agentToolUseContext.readFileState.clear();
     // Release the cloned fork context messages
@@ -1025,17 +1020,6 @@ export async function* runAgent({
       toolUseContext.getAppState,
       rootSetAppState
     );
-    /* eslint-disable @typescript-eslint/no-require-imports */
-    if (feature("MONITOR_TOOL")) {
-      const mcpMod =
-        require("../../tasks/MonitorMcpTask/MonitorMcpTask.js") as typeof import("../../tasks/MonitorMcpTask/MonitorMcpTask.js");
-      mcpMod.killMonitorMcpTasksForAgent(
-        agentId,
-        toolUseContext.getAppState,
-        rootSetAppState
-      );
-    }
-    /* eslint-enable @typescript-eslint/no-require-imports */
   }
 }
 

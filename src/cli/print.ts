@@ -2,10 +2,6 @@
 import { feature } from "bun:bundle";
 import { readFile, stat } from "fs/promises";
 import { dirname } from "path";
-import {
-  downloadUserSettings,
-  redownloadUserSettings,
-} from "src/services/settingsSync/index.js";
 import { waitForRemoteManagedSettingsToLoad } from "src/services/remoteManagedSettings/index.js";
 import { StructuredIO } from "src/cli/structuredIO.js";
 import { RemoteIO } from "src/cli/remoteIO.js";
@@ -14,7 +10,6 @@ import {
   formatDescriptionWithSource,
   getCommandName,
 } from "src/commands.js";
-import { createStreamlinedTransformer } from "src/utils/streamlinedTransform.js";
 import { installStreamJsonStdoutGuard } from "src/utils/streamJsonStdoutGuard.js";
 import type { ToolPermissionContext } from "src/Tool.js";
 import type { ThinkingConfig } from "src/utils/thinking.js";
@@ -75,17 +70,6 @@ import type {
   McpSdkServerConfig,
   ScopedMcpServerConfig,
 } from "src/services/mcp/types.js";
-import {
-  ChannelMessageNotificationSchema,
-  gateChannelServer,
-  wrapChannelMessage,
-  findChannelEntry,
-} from "src/services/mcp/channelNotification.js";
-import {
-  isChannelAllowlisted,
-  isChannelsEnabled,
-} from "src/services/mcp/channelAllowlist.js";
-import { parsePluginIdentifier } from "src/utils/plugins/pluginIdentifier.js";
 import { validateUuid } from "src/utils/uuid.js";
 import { fromArray } from "src/utils/generators.js";
 import { ask } from "src/QueryEngine.js";
@@ -99,7 +83,6 @@ import { expandPath } from "src/utils/path.js";
 import { extractReadFilesFromMessages } from "src/utils/queryHelpers.js";
 import { registerHookEventHandler } from "src/utils/hooks/hookEvents.js";
 import { registerClassifierDecisionHandler } from "src/utils/classifierDecisionEvents.js";
-import { executeFilePersistence } from "src/utils/filePersistence/filePersistence.js";
 import { finalizePendingAsyncHooks } from "src/utils/hooks/AsyncHookRegistry.js";
 import {
   gracefulShutdown,
@@ -161,7 +144,7 @@ import {
   DEFAULT_OUTPUT_STYLE_NAME,
   getAllOutputStyles,
 } from "src/constants/outputStyles.js";
-import { TEAMMATE_MESSAGE_TAG, TICK_TAG } from "src/constants/xml.js";
+import { TEAMMATE_MESSAGE_TAG } from "src/constants/xml.js";
 import {
   getSettings_DEPRECATED,
   getSettingsWithSources,
@@ -203,19 +186,7 @@ import {
 } from "src/bootstrap/state.js";
 import { createSyntheticOutputTool } from "src/tools/SyntheticOutputTool/SyntheticOutputTool.js";
 import { parseSessionIdentifier } from "src/utils/sessionUrl.js";
-import {
-  hydrateRemoteSession,
-  hydrateFromCCRv2InternalEvents,
-  resetSessionFilePointer,
-  doesMessageExistInSession,
-  findUnresolvedToolUse,
-  recordAttributionSnapshot,
-  saveAgentSetting,
-  saveMode,
-  saveAiGeneratedTitle,
-  restoreSessionMetadata,
-} from "src/utils/sessionStorage.js";
-import { incrementPromptCount } from "src/utils/commitAttribution.js";
+import { hydrateRemoteSession, hydrateFromCCRv2InternalEvents, resetSessionFilePointer, doesMessageExistInSession, findUnresolvedToolUse, saveAgentSetting, saveMode, saveAiGeneratedTitle, restoreSessionMetadata } from "src/utils/sessionStorage.js";
 import {
   setupSdkMcpClients,
   connectToServer,
@@ -281,21 +252,8 @@ import {
 import { modelSupportsAdaptiveThinking } from "src/utils/thinking.js";
 import { modelSupportsAutoMode } from "src/utils/betas.js";
 import { ensureModelStringsInitialized } from "src/utils/model/modelStrings.js";
-import {
-  getSessionId,
-  setMainLoopModelOverride,
-  setMainThreadAgentType,
-  switchSession,
-  isSessionPersistenceDisabled,
-  getIsRemoteMode,
-  getFlagSettingsInline,
-  setFlagSettingsInline,
-  getMainThreadAgentType,
-  getAllowedChannels,
-  setAllowedChannels,
-  type ChannelEntry,
-} from "src/bootstrap/state.js";
-import { runWithWorkload, WORKLOAD_CRON } from "src/utils/workloadContext.js";
+import { getSessionId, setMainLoopModelOverride, setMainThreadAgentType, switchSession, isSessionPersistenceDisabled, getFlagSettingsInline, setFlagSettingsInline, getMainThreadAgentType } from "src/bootstrap/state.js";
+import { runWithWorkload } from "src/utils/workloadContext.js";
 import type { UUID } from "crypto";
 import { randomUUID } from "crypto";
 import type { ContentBlockParam } from "@anthropic-ai/sdk/resources/messages.mjs";
@@ -352,28 +310,11 @@ import { drainSdkEvents } from "../utils/sdkEventQueue.js";
 import { initializeGrowthBook } from "../services/analytics/featureFlags.js";
 import { errorMessage, toError } from "../utils/errors.js";
 import { sleep } from "../utils/sleep.js";
-import { isExtractModeActive } from "../memdir/paths.js";
 
 // Dead code elimination: conditional imports
 /* eslint-disable @typescript-eslint/no-require-imports */
 const coordinatorModeModule = feature("COORDINATOR_MODE")
   ? (require("../coordinator/coordinatorMode.js") as typeof import("../coordinator/coordinatorMode.js"))
-  : null;
-const proactiveModule =
-  feature("PROACTIVE") || feature("KAIROS")
-    ? (require("../proactive/index.js") as typeof import("../proactive/index.js"))
-    : null;
-const cronSchedulerModule = feature("AGENT_TRIGGERS")
-  ? (require("../utils/cronScheduler.js") as typeof import("../utils/cronScheduler.js"))
-  : null;
-const cronJitterConfigModule = feature("AGENT_TRIGGERS")
-  ? (require("../utils/cronJitterConfig.js") as typeof import("../utils/cronJitterConfig.js"))
-  : null;
-const cronGate = feature("AGENT_TRIGGERS")
-  ? (require("../tools/ScheduleCronTool/prompt.js") as typeof import("../tools/ScheduleCronTool/prompt.js"))
-  : null;
-const extractMemoriesModule = feature("EXTRACT_MEMORIES")
-  ? (require("../services/extractMemories/extractMemories.js") as typeof import("../services/extractMemories/extractMemories.js"))
   : null;
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -498,12 +439,6 @@ export async function runHeadless(
   // user settings a similar head start. The cached promise is joined in
   // installPluginsAndApplyMcpInBackground before plugin install reads
   // enabledPlugins.
-  if (
-    feature("DOWNLOAD_USER_SETTINGS") &&
-    (isEnvTruthy(process.env.MAXIMO_SYNTAX_REMOTE) || getIsRemoteMode())
-  ) {
-    void downloadUserSettings();
-  }
 
   // In headless mode there is no React tree, so the useSettingsChange hook
   // never runs. Subscribe directly so that settings changes (including
@@ -526,14 +461,6 @@ export async function runHeadless(
   // SleepTool passes isEnabled() filtering. This fallback covers the case
   // where MAXIMO_SYNTAX_PROACTIVE is set but main.tsx's check didn't fire
   // (e.g. env was injected by the SDK transport after argv parsing).
-  if (
-    (feature("PROACTIVE") || feature("KAIROS")) &&
-    proactiveModule &&
-    !proactiveModule.isProactiveActive() &&
-    isEnvTruthy(process.env.MAXIMO_SYNTAX_PROACTIVE)
-  ) {
-    proactiveModule.activateProactive("command");
-  }
 
   // Periodically force a full GC to keep memory usage in check
   if (typeof Bun !== "undefined") {
@@ -816,15 +743,6 @@ export async function runHeadless(
 
   // Callback for when a permission prompt is shown
   const onPermissionPrompt = (details: RequiresActionDetails) => {
-    if (feature("COMMIT_ATTRIBUTION")) {
-      setAppState((prev) => ({
-        ...prev,
-        attribution: {
-          ...prev.attribution,
-          permissionPromptCount: prev.attribution.permissionPromptCount + 1,
-        },
-      }));
-    }
     notifySessionStateChanged("requires_action", details);
   };
 
@@ -861,14 +779,6 @@ export async function runHeadless(
   const needsFullArray = options.outputFormat === "json" && options.verbose;
   const messages: SDKMessage[] = [];
   let lastMessage: SDKMessage | undefined;
-  // Streamlined mode transforms messages when MAXIMO_SYNTAX_STREAMLINED_OUTPUT=true and using stream-json
-  // Build flag gates this out of external builds; env var is the runtime opt-in for ant builds
-  const transformToStreamlined =
-    feature("STREAMLINED_OUTPUT") &&
-    isEnvTruthy(process.env.MAXIMO_SYNTAX_STREAMLINED_OUTPUT) &&
-    options.outputFormat === "stream-json"
-      ? createStreamlinedTransformer()
-      : null;
 
   headlessProfilerCheckpoint("before_runHeadlessStreaming");
   for await (const message of runHeadlessStreaming(
@@ -885,13 +795,7 @@ export async function runHeadless(
     options,
     turnInterruptionState
   )) {
-    if (transformToStreamlined) {
-      // Streamlined mode: transform messages and stream immediately
-      const transformed = transformToStreamlined(message);
-      if (transformed) {
-        await structuredIO.write(transformed);
-      }
-    } else if (options.outputFormat === "stream-json" && options.verbose) {
+    if (options.outputFormat === "stream-json" && options.verbose) {
       await structuredIO.write(message);
     }
     // Should not be getting control messages or stream events in non-stream mode.
@@ -974,9 +878,6 @@ export async function runHeadless(
   // delays process exit so gracefulShutdownSync's 5s failsafe doesn't kill
   // the forked agent mid-flight. Gated by isExtractModeActive so the
   // maximo_slate_thimble flag controls non-interactive extraction end-to-end.
-  if (feature("EXTRACT_MEMORIES") && isExtractModeActive()) {
-    await extractMemoriesModule!.drainPendingExtraction();
-  }
 
   gracefulShutdownSync(
     lastMessage?.type === "result" && lastMessage?.is_error ? 1 : 0
@@ -1684,23 +1585,6 @@ function runHeadlessStreaming(
       // actually pass the allowlist. Not a security boundary (the
       // handler re-runs the full gate); just avoids dead buttons.
       let capabilities: { experimental?: Record<string, unknown> } | undefined;
-      if (
-        (feature("KAIROS") || feature("KAIROS_CHANNELS")) &&
-        connection.type === "connected" &&
-        connection.capabilities.experimental
-      ) {
-        const exp = { ...connection.capabilities.experimental };
-        if (
-          exp["maximo/channel"] &&
-          (!isChannelsEnabled() ||
-            !isChannelAllowlisted(connection.config.pluginSource))
-        ) {
-          delete exp["maximo/channel"];
-        }
-        if (Object.keys(exp).length > 0) {
-          capabilities = { experimental: exp };
-        }
-      }
       return {
         name: connection.name,
         status: connection.type,
@@ -1722,12 +1606,7 @@ function runHeadlessStreaming(
       // settings (fired in main.tsx preAction). downloadUserSettings() caches
       // its promise so this awaits the same in-flight request.
       await Promise.all([
-        feature("DOWNLOAD_USER_SETTINGS") &&
-        (isEnvTruthy(process.env.MAXIMO_SYNTAX_REMOTE) || getIsRemoteMode())
-          ? withDiagnosticsTiming("headless_user_settings_download", () =>
-              downloadUserSettings()
-            )
-          : Promise.resolve(),
+        Promise.resolve(),
         withDiagnosticsTiming("headless_managed_settings_wait", () =>
           waitForRemoteManagedSettingsToLoad()
         ),
@@ -1849,28 +1728,7 @@ function runHeadlessStreaming(
   // setTimeout(0) yields to the event loop so pending stdin messages
   // (interrupts, user messages) are processed before the tick fires.
   const scheduleProactiveTick =
-    feature("PROACTIVE") || feature("KAIROS")
-      ? () => {
-          setTimeout(() => {
-            if (
-              !proactiveModule?.isProactiveActive() ||
-              proactiveModule.isProactivePaused() ||
-              inputClosed
-            ) {
-              return;
-            }
-            const tickContent = `<${TICK_TAG}>${new Date().toLocaleTimeString()}</${TICK_TAG}>`;
-            enqueue({
-              mode: "prompt" as const,
-              value: tickContent,
-              uuid: randomUUID(),
-              priority: "later",
-              isMeta: true,
-            });
-            void run();
-          }, 0);
-        }
-      : undefined;
+    undefined;
 
   // Abort the current operation when a 'now' priority message arrives.
   subscribeToCommandQueue(() => {
@@ -2150,9 +2008,7 @@ function runHeadlessStreaming(
           }
 
           abortController = createAbortController();
-          const turnStartTime = feature("FILE_PERSISTENCE")
-            ? Date.now()
-            : undefined;
+          const turnStartTime = undefined;
 
           headlessProfilerCheckpoint("before_ask");
           startQueryProfile();
@@ -2272,23 +2128,6 @@ function runHeadlessStreaming(
           forwardMessagesToBridge();
           bridgeHandle?.sendResult();
 
-          if (feature("FILE_PERSISTENCE") && turnStartTime !== undefined) {
-            void executeFilePersistence(
-              turnStartTime,
-              abortController.signal,
-              (result) => {
-                output.enqueue({
-                  type: "system" as const,
-                  subtype: "files_persisted" as const,
-                  files: result.files,
-                  failed: result.failed,
-                  processed_at: new Date().toISOString(),
-                  uuid: randomUUID(),
-                  session_id: getSessionId(),
-                });
-              }
-            );
-          }
 
           // Generate and emit prompt suggestion for SDK consumers
           if (
@@ -2492,16 +2331,6 @@ function runHeadlessStreaming(
     }
 
     // Proactive tick: if proactive is active and queue is empty, inject a tick
-    if (
-      (feature("PROACTIVE") || feature("KAIROS")) &&
-      proactiveModule?.isProactiveActive() &&
-      !proactiveModule.isProactivePaused()
-    ) {
-      if (peek(isMainThread) === undefined && !inputClosed) {
-        scheduleProactiveTick!();
-        return;
-      }
-    }
 
     // Re-check the queue after releasing the mutex. A message may have
     // arrived (and called run()) between the last dequeue() returning
@@ -2702,59 +2531,6 @@ function runHeadlessStreaming(
     }
   };
 
-  // Set up UDS inbox callback so the query loop is kicked off
-  // when a message arrives via the UDS socket in headless mode.
-  if (feature("UDS_INBOX")) {
-    /* eslint-disable @typescript-eslint/no-require-imports */
-    const { setOnEnqueue } = require("../utils/udsMessaging.js");
-    /* eslint-enable @typescript-eslint/no-require-imports */
-    setOnEnqueue(() => {
-      if (!inputClosed) {
-        void run();
-      }
-    });
-  }
-
-  // Cron scheduler: runs scheduled_tasks.json tasks in SDK/-p mode.
-  // Mirrors REPL's useScheduledTasks hook. Fired prompts enqueue + kick
-  // off run() directly — unlike REPL, there's no queue subscriber here
-  // that drains on enqueue while idle. The run() mutex makes this safe
-  // during an active turn: the call no-ops and the post-run recheck at
-  // the end of run() picks up the queued command.
-  let cronScheduler: import("../utils/cronScheduler.js").CronScheduler | null =
-    null;
-  if (
-    feature("AGENT_TRIGGERS") &&
-    cronSchedulerModule &&
-    cronGate?.isKairosCronEnabled()
-  ) {
-    cronScheduler = cronSchedulerModule.createCronScheduler({
-      onFire: (prompt) => {
-        if (inputClosed) return;
-        enqueue({
-          mode: "prompt",
-          value: prompt,
-          uuid: randomUUID(),
-          priority: "later",
-          // System-generated — matches useScheduledTasks.ts REPL equivalent.
-          // Without this, messages.ts metaProp eval is {} → prompt leaks
-          // into visible transcript when cron fires mid-turn in -p mode.
-          isMeta: true,
-          // Threaded to cc_workload= in the billing-header attribution block
-          // so the API can serve cron requests at lower QoS. drainCommandQueue
-          // reads this per-iteration and hoists it into bootstrap state for
-          // the ask() call.
-          workload: WORKLOAD_CRON,
-        });
-        void run();
-      },
-      isLoading: () => running || inputClosed,
-      getJitterConfig: cronJitterConfigModule?.getCronJitterConfig,
-      isKilled: () => !cronGate?.isKairosCronEnabled(),
-    });
-    cronScheduler.start();
-  }
-
   const sendControlResponseSuccess = function (
     message: SDKControlRequest,
     response?: Record<string, unknown>
@@ -2852,15 +2628,6 @@ function runHeadlessStreaming(
       if (message.type === "control_request") {
         if (message.request.subtype === "interrupt") {
           // Track escapes for attribution (ant-only feature)
-          if (feature("COMMIT_ATTRIBUTION")) {
-            setAppState((prev) => ({
-              ...prev,
-              attribution: {
-                ...prev.attribution,
-                escapeCount: prev.attribution.escapeCount + 1,
-              },
-            }));
-          }
           if (abortController) {
             abortController.abort();
           }
@@ -3101,17 +2868,6 @@ function runHeadlessStreaming(
           }
         } else if (message.request.subtype === "reload_plugins") {
           try {
-            if (
-              feature("DOWNLOAD_USER_SETTINGS") &&
-              (isEnvTruthy(process.env.MAXIMO_SYNTAX_REMOTE) || getIsRemoteMode())
-            ) {
-              // Re-pull user settings so enabledPlugins pushed from the
-              // user's local CLI take effect before the cache sweep.
-              const applied = await redownloadUserSettings();
-              if (applied) {
-                settingsChangeDetector.notifyChange("userSettings");
-              }
-            }
 
             const r = await refreshActivePlugins(setAppState);
 
@@ -3932,23 +3688,6 @@ function runHeadlessStreaming(
               sendControlResponseError(message, errorMessage(e));
             }
           })();
-        } else if (
-          (feature("PROACTIVE") || feature("KAIROS")) &&
-          (message.request as { subtype: string }).subtype === "set_proactive"
-        ) {
-          const req = message.request as unknown as {
-            subtype: string;
-            enabled: boolean;
-          };
-          if (req.enabled) {
-            if (!proactiveModule!.isProactiveActive()) {
-              proactiveModule!.activateProactive("command");
-              scheduleProactiveTick!();
-            }
-          } else {
-            proactiveModule!.deactivateProactive();
-          }
-          sendControlResponseSuccess(message);
         } else if (message.request.subtype === "remote_control") {
           if (message.request.enabled) {
             if (bridgeHandle) {
@@ -4173,20 +3912,10 @@ function runHeadlessStreaming(
       });
       // Increment prompt count for attribution tracking and save snapshot
       // The snapshot persists promptCount so it survives compaction
-      if (feature("COMMIT_ATTRIBUTION")) {
-        setAppState((prev) => ({
-          ...prev,
-          attribution: incrementPromptCount(prev.attribution, (snapshot) => {
-            void recordAttributionSnapshot(snapshot).catch((error) => {
-              logForDebugging(`Attribution: Failed to save snapshot: ${error}`);
-            });
-          }),
-        }));
-      }
       void run();
     }
     inputClosed = true;
-    cronScheduler?.stop();
+    undefined;
     if (!running) {
       // If a push-suggestion is in-flight, wait for it to emit before closing
       // the output stream (5 s safety timeout to prevent hanging).
@@ -4742,100 +4471,7 @@ function handleChannelEnable(
       response: { subtype: "error", request_id: requestId, error },
     });
 
-  if (!(feature("KAIROS") || feature("KAIROS_CHANNELS"))) {
-    return respondError("channels feature not available in this build");
-  }
-
-  // Only a 'connected' client has .capabilities and .client to register the
-  // handler on. The pool spread at the call site matches mcp_status.
-  const connection = connectionPool.find(
-    (c) => c.name === serverName && c.type === "connected"
-  );
-  if (!connection || connection.type !== "connected") {
-    return respondError(`server ${serverName} is not connected`);
-  }
-
-  const pluginSource = connection.config.pluginSource;
-  const parsed = pluginSource ? parsePluginIdentifier(pluginSource) : undefined;
-  if (!parsed?.marketplace) {
-    // No pluginSource or @-less source — can never pass the {plugin,
-    // marketplace}-keyed allowlist. Short-circuit with the same reason the
-    // gate would produce.
-    return respondError(
-      `server ${serverName} is not plugin-sourced; channel_enable requires a marketplace plugin`
-    );
-  }
-
-  const entry: ChannelEntry = {
-    kind: "plugin",
-    name: parsed.name,
-    marketplace: parsed.marketplace,
-  };
-  // Idempotency: don't double-append on repeat enable.
-  const prior = getAllowedChannels();
-  const already = prior.some(
-    (e) =>
-      e.kind === "plugin" &&
-      e.name === entry.name &&
-      e.marketplace === entry.marketplace
-  );
-  if (!already) setAllowedChannels([...prior, entry]);
-
-  const gate = gateChannelServer(
-    serverName,
-    connection.capabilities,
-    pluginSource
-  );
-  if (gate.action === "skip") {
-    // Rollback — only remove the entry we appended.
-    if (!already) setAllowedChannels(prior);
-    return respondError(gate.reason);
-  }
-
-  const pluginId =
-    `${entry.name}@${entry.marketplace}` as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS;
-  logMCPDebug(serverName, "Channel notifications registered");
-  logEvent("maximo_mcp_channel_enable", { plugin: pluginId });
-
-  // Identical enqueue shape to the interactive register block in
-  // useManageMCPConnections. drainCommandQueue processes it between turns —
-  // channel messages queue at priority 'next' and are seen by the model on
-  // the turn after they arrive.
-  connection.client.setNotificationHandler(
-    ChannelMessageNotificationSchema(),
-    async (notification) => {
-      const { content, meta } = notification.params;
-      logMCPDebug(
-        serverName,
-        `notifications/maximo/channel: ${content.slice(0, 80)}`
-      );
-      logEvent("maximo_mcp_channel_message", {
-        content_length: content.length,
-        meta_key_count: Object.keys(meta ?? {}).length,
-        entry_kind:
-          "plugin" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-        is_dev: false,
-        plugin: pluginId,
-      });
-      enqueue({
-        mode: "prompt",
-        value: wrapChannelMessage(serverName, content, meta),
-        priority: "next",
-        isMeta: true,
-        origin: { kind: "channel", server: serverName },
-        skipSlashCommands: true,
-      });
-    }
-  );
-
-  output.enqueue({
-    type: "control_response",
-    response: {
-      subtype: "success",
-      request_id: requestId,
-      response: undefined,
-    },
-  });
+  return respondError("channels feature not available in this build");
 }
 
 /**
@@ -4857,52 +4493,7 @@ function handleChannelEnable(
 function reregisterChannelHandlerAfterReconnect(
   connection: MCPServerConnection
 ): void {
-  if (!(feature("KAIROS") || feature("KAIROS_CHANNELS"))) return;
-  if (connection.type !== "connected") return;
-
-  const gate = gateChannelServer(
-    connection.name,
-    connection.capabilities,
-    connection.config.pluginSource
-  );
-  if (gate.action !== "register") return;
-
-  const entry = findChannelEntry(connection.name, getAllowedChannels());
-  const pluginId =
-    entry?.kind === "plugin"
-      ? (`${entry.name}@${entry.marketplace}` as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS)
-      : undefined;
-
-  logMCPDebug(
-    connection.name,
-    "Channel notifications re-registered after reconnect"
-  );
-  connection.client.setNotificationHandler(
-    ChannelMessageNotificationSchema(),
-    async (notification) => {
-      const { content, meta } = notification.params;
-      logMCPDebug(
-        connection.name,
-        `notifications/maximo/channel: ${content.slice(0, 80)}`
-      );
-      logEvent("maximo_mcp_channel_message", {
-        content_length: content.length,
-        meta_key_count: Object.keys(meta ?? {}).length,
-        entry_kind:
-          entry?.kind as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-        is_dev: entry?.dev ?? false,
-        plugin: pluginId,
-      });
-      enqueue({
-        mode: "prompt",
-        value: wrapChannelMessage(connection.name, content, meta),
-        priority: "next",
-        isMeta: true,
-        origin: { kind: "channel", server: connection.name },
-        skipSlashCommands: true,
-      });
-    }
-  );
+  return;
 }
 
 /**

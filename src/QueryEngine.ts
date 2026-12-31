@@ -135,15 +135,6 @@ function getCoordinatorSystemPromptIfActive(): string[] | null {
   const mod = require("./coordinator/coordinatorMode.js") as typeof import("./coordinator/coordinatorMode.js");
   return mod.isCoordinatorMode() ? [mod.getCoordinatorSystemPrompt()] : null;
 }
-
-// Dead code elimination: conditional import for snip compaction
-/* eslint-disable @typescript-eslint/no-require-imports */
-const snipModule = feature("HISTORY_SNIP")
-  ? (require("./services/compact/snipCompact.js") as typeof import("./services/compact/snipCompact.js"))
-  : null;
-const snipProjection = feature("HISTORY_SNIP")
-  ? (require("./services/compact/snipProjection.js") as typeof import("./services/compact/snipProjection.js"))
-  : null;
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 export type QueryEngineConfig = {
@@ -1368,15 +1359,6 @@ export async function* ask({
     setSDKStatus,
     abortController,
     orphanedPermission,
-    ...(feature("HISTORY_SNIP")
-      ? {
-          snipReplay: (yielded: Message, store: Message[]) => {
-            if (!snipProjection!.isSnipBoundaryMessage(yielded))
-              return undefined;
-            return snipModule!.snipCompactIfNeeded(store, { force: true });
-          },
-        }
-      : {}),
   });
 
   try {

@@ -1,7 +1,5 @@
 // biome-ignore-all assist/source/organizeImports: ANT-ONLY import markers must not be reordered
 import type { Theme } from "./theme.js";
-import { feature } from "bun:bundle";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../services/analytics/featureFlags.js";
 import { getCanonicalName } from "./model/model.js";
 import { get3PModelCapabilityOverride } from "./model/modelSupportOverrides.js";
 import { getAPIProvider } from "./model/providers.js";
@@ -17,10 +15,7 @@ export type ThinkingConfig =
  * controls code inclusion in external builds; the GB flag controls rollout.
  */
 export function isUltrathinkEnabled(): boolean {
-  if (!feature("ULTRATHINK")) {
-    return false;
-  }
-  return getFeatureValue_CACHED_MAY_BE_STALE("maximo_turtle_carbon", true);
+  return false;
 }
 
 /**

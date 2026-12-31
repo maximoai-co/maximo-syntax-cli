@@ -920,16 +920,6 @@ export const SettingsSchema = lazySchema(() =>
         .describe(
           "Register a daily OS task (launchd, cron or Task Scheduler) that checks for updates when the CLI isn't running. Off by default."
         ),
-      ...(feature("LODESTONE")
-        ? {
-            disableDeepLinkRegistration: z
-              .enum(["disable"])
-              .optional()
-              .describe(
-                "Prevent maximo-syntax:// protocol handler registration with the OS"
-              ),
-          }
-        : {}),
       minimumVersion: z
         .string()
         .optional()
@@ -943,29 +933,6 @@ export const SettingsSchema = lazySchema(() =>
           "Custom directory for plan files, relative to project root. " +
             "If not set, defaults to ~/.maximo/plans/"
         ),
-      ...(feature("PROACTIVE") || feature("KAIROS")
-        ? {
-            minSleepDurationMs: z
-              .number()
-              .nonnegative()
-              .int()
-              .optional()
-              .describe(
-                "Minimum duration in milliseconds that the Sleep tool must sleep for. " +
-                  "Useful for throttling proactive tick frequency."
-              ),
-            maxSleepDurationMs: z
-              .number()
-              .int()
-              .min(-1)
-              .optional()
-              .describe(
-                "Maximum duration in milliseconds that the Sleep tool can sleep for. " +
-                  "Set to -1 for indefinite sleep (waits for user input). " +
-                  "Useful for limiting idle time in remote/managed environments."
-              ),
-          }
-        : {}),
       ...(feature("VOICE_MODE")
         ? {
             voiceEnabled: z
@@ -974,30 +941,6 @@ export const SettingsSchema = lazySchema(() =>
               .describe("Enable voice mode (hold-to-talk dictation)"),
           }
         : {}),
-      ...(feature("KAIROS")
-        ? {
-            assistant: z
-              .boolean()
-              .optional()
-              .describe(
-                "Start Maximo in assistant mode (custom system prompt, brief view, scheduled check-in skills)"
-              ),
-            assistantName: z
-              .string()
-              .optional()
-              .describe(
-                "Display name for the assistant, shown in the maximo.ai session list"
-              ),
-          }
-        : {}),
-      // Teams/Enterprise opt-IN for channel notifications. Default OFF.
-      // MCP servers that declare the maximo/channel capability can push
-      // inbound messages into the conversation; for managed orgs this only
-      // works when explicitly enabled. Which servers can connect at all is
-      // still governed by allowedMcpServers/deniedMcpServers. Not
-      // feature-spread: KAIROS_CHANNELS is external:true, and the spread
-      // wrecks type inference for allowedChannelPlugins (the .passthrough()
-      // catch-all gives {} instead of the array type).
       channelsEnabled: z
         .boolean()
         .optional()
@@ -1024,16 +967,6 @@ export const SettingsSchema = lazySchema(() =>
             "plugins may push inbound messages. Undefined falls back to the default. " +
             "Requires channelsEnabled: true."
         ),
-      ...(feature("KAIROS") || feature("KAIROS_BRIEF")
-        ? {
-            defaultView: z
-              .enum(["chat", "transcript"])
-              .optional()
-              .describe(
-                "Default transcript view: chat (SendUserMessage checkpoints only) or transcript (full)"
-              ),
-          }
-        : {}),
       prefersReducedMotion: z
         .boolean()
         .optional()

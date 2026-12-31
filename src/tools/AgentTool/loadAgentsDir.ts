@@ -1,4 +1,3 @@
-import { feature } from "bun:bundle";
 import { warnAgentFile } from "./agentFileWarnings.js";
 import {
   type AgentThinkingSetting,
@@ -57,10 +56,6 @@ import {
   setAgentColor,
 } from "./agentColorManager.js";
 import { type AgentMemoryScope, loadAgentMemoryPrompt } from "./agentMemory.js";
-import {
-  checkAgentMemorySnapshot,
-  initializeFromSnapshot,
-} from "./agentMemorySnapshot.js";
 import { getBuiltInAgents } from "./builtInAgents.js";
 
 // Type for MCP server specification in agent definitions
@@ -277,45 +272,6 @@ export function filterAgentsByMcpRequirements(
   );
 }
 
-/**
- * Check for and initialize agent memory from project snapshots.
- * For agents with memory enabled, copies snapshot to local if no local memory exists.
- * For agents with newer snapshots, logs a debug message (user prompt TODO).
- */
-async function initializeAgentMemorySnapshots(
-  agents: CustomAgentDefinition[]
-): Promise<void> {
-  await Promise.all(
-    agents.map(async (agent) => {
-      if (agent.memory !== "user") return;
-      const result = await checkAgentMemorySnapshot(
-        agent.agentType,
-        agent.memory
-      );
-      switch (result.action) {
-        case "initialize":
-          logForDebugging(
-            `Initializing ${agent.agentType} memory from project snapshot`
-          );
-          await initializeFromSnapshot(
-            agent.agentType,
-            agent.memory,
-            result.snapshotTimestamp!
-          );
-          break;
-        case "prompt-update":
-          agent.pendingSnapshotUpdate = {
-            snapshotTimestamp: result.snapshotTimestamp!,
-          };
-          logForDebugging(
-            `Newer snapshot available for ${agent.agentType} memory (snapshot: ${result.snapshotTimestamp})`
-          );
-          break;
-      }
-    })
-  );
-}
-
 export const getAgentDefinitionsWithOverrides = memoize(
   async (cwd: string): Promise<AgentDefinitionsResult> => {
     // Simple mode: skip custom agents, only return built-ins
@@ -369,13 +325,6 @@ export const getAgentDefinitionsWithOverrides = memoize(
       // loadPluginAgents is memoized and takes no args, so it's independent.
       // Join both so neither becomes a floating promise if the other throws.
       let pluginAgentsPromise = loadPluginAgents();
-      if (feature("AGENT_MEMORY_SNAPSHOT") && isAutoMemoryEnabled()) {
-        const [pluginAgents_] = await Promise.all([
-          pluginAgentsPromise,
-          initializeAgentMemorySnapshots(customAgents),
-        ]);
-        pluginAgentsPromise = Promise.resolve(pluginAgents_);
-      }
       const pluginAgents = await pluginAgentsPromise;
 
       const builtInAgents = getBuiltInAgents();

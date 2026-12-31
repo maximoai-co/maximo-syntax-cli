@@ -1,4 +1,3 @@
-import { feature } from "bun:bundle";
 import type {
   Base64ImageSource,
   ContentBlockParam,
@@ -57,10 +56,6 @@ import {
 import { queryCheckpoint } from "../queryProfiler.js";
 import { parseSlashCommand } from "../slashCommandParsing.js";
 import { parseSkillMentions } from "../../skills/skillMentions.js";
-import {
-  hasUltraplanKeyword,
-  replaceUltraplanKeyword,
-} from "../ultraplan/keyword.js";
 import { processTextPrompt } from "./processTextPrompt.js";
 export type ProcessUserInputContext = ToolUseContext & LocalJSXCommandContext;
 
@@ -472,33 +467,6 @@ async function processUserInputBase(
   // Runs before attachment extraction so this path matches the slash-command
   // path below (no await between setUserInputOnProcessing and setAppState —
   // React batches both into one render, no flash).
-  if (
-    feature("ULTRAPLAN") &&
-    mode === "prompt" &&
-    !context.options.isNonInteractiveSession &&
-    inputString !== null &&
-    !effectiveSkipSlash &&
-    !inputString.startsWith("/") &&
-    !context.getAppState().ultraplanSessionUrl &&
-    !context.getAppState().ultraplanLaunching &&
-    hasUltraplanKeyword(preExpansionInput ?? inputString)
-  ) {
-    logEvent("maximo_ultraplan_keyword", {});
-    const rewritten = replaceUltraplanKeyword(inputString).trim();
-    const { processSlashCommand } = await import("./processSlashCommand.js");
-    const slashResult = await processSlashCommand(
-      `/ultraplan ${rewritten}`,
-      precedingInputBlocks,
-      imageContentBlocks,
-      [],
-      context,
-      setToolJSX,
-      uuid,
-      isAlreadyProcessing,
-      canUseTool
-    );
-    return addImageMetadataMessage(slashResult, imageMetadataTexts);
-  }
 
   // For slash commands, attachments will be extracted within getMessagesForSlashCommand
   const shouldExtractAttachments =

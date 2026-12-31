@@ -2,23 +2,10 @@ import { c as _c } from "react-compiler-runtime";
 // biome-ignore-all assist/source/organizeImports: ANT-ONLY import markers must not be reordered
 import { Box, Text } from "../ink.js";
 import * as React from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  computeGlimmerIndex,
-  computeShimmerSegments,
-  SHIMMER_INTERVAL_MS,
-} from "../bridge/bridgeStatusUtil.js";
-import { feature } from "bun:bundle";
-import { getKairosActive, getUserMsgOptIn } from "../bootstrap/state.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../services/analytics/featureFlags.js";
-import { isEnvTruthy } from "../utils/envUtils.js";
+import { useEffect, useRef, useState } from "react";
 import { count } from "../utils/array.js";
 import sample from "lodash-es/sample.js";
-import {
-  formatDuration,
-  formatNumber,
-  formatSecondsShort,
-} from "../utils/format.js";
+import { formatDuration, formatSecondsShort } from "../utils/format.js";
 import type { Theme } from "src/utils/theme.js";
 import { activityManager } from "../utils/activityManager.js";
 import { getSpinnerVerbs } from "../constants/spinnerVerbs.js";
@@ -39,11 +26,6 @@ import { getEffortSuffix } from "../utils/effort.js";
 import { getMainLoopModel } from "../utils/model/model.js";
 import { getViewedTeammateTask } from "../state/selectors.js";
 import { TEARDROP_ASTERISK } from "../constants/figures.js";
-import figures from "figures";
-import {
-  getCurrentTurnTokenBudget,
-  getTurnOutputTokens,
-} from "../bootstrap/state.js";
 import { TeammateSpinnerTree } from "./Spinner/TeammateSpinnerTree.js";
 import { useAnimationFrame } from "../ink.js";
 import { getGlobalConfig } from "../utils/config.js";
@@ -82,27 +64,11 @@ export function SpinnerWithVerb(props: Props): React.ReactNode {
   const viewingAgentTaskId = useAppState((s_0) => s_0.viewingAgentTaskId);
   // Hoisted to mount-time — this component re-renders at animation framerate.
   const briefEnvEnabled =
-    feature("KAIROS") || feature("KAIROS_BRIEF")
-      ? // biome-ignore lint/correctness/useHookAtTopLevel: feature() is a compile-time constant
-        useMemo(() => isEnvTruthy(process.env.MAXIMO_SYNTAX_BRIEF), [])
-      : false;
+    false;
 
   // Runtime gate mirrors isBriefEnabled() but inlined — importing from
   // BriefTool.ts would leak tool-name strings into external builds. Single
   // spinner instance → hooks stay unconditional (two subs, negligible).
-  if (
-    (feature("KAIROS") || feature("KAIROS_BRIEF")) &&
-    (getKairosActive() ||
-      (getUserMsgOptIn() &&
-        (briefEnvEnabled ||
-          getFeatureValue_CACHED_MAY_BE_STALE("maximo_kairos_brief", false)))) &&
-    isBriefOnly &&
-    !viewingAgentTaskId
-  ) {
-    return (
-      <BriefSpinner mode={props.mode} overrideMessage={props.overrideMessage} />
-    );
-  }
   return <SpinnerWithVerbInner {...props} />;
 }
 function SpinnerWithVerbInner({
@@ -258,13 +224,6 @@ function SpinnerWithVerbInner({
   const messageColor = overrideColor ?? defaultColor;
   const shimmerColor = overrideShimmerColor ?? defaultShimmerColor;
 
-  // Compute TTFT string here (off the 50ms animation clock) and pass to
-  // SpinnerAnimationRow so it folds into the `(thought for Ns · ...)` status
-  // line instead of taking a separate row. apiMetricsRef is a ref so this
-  // doesn't trigger re-renders; we pick up updates on the parent's ~25x/turn
-  // re-render cadence, same as the old ApiMetricsLine did.
-  let ttftText: string | null = null;
-
   // When leader is idle but teammates are running (and we're viewing the leader),
   // show a static dim idle display instead of the animated spinner — otherwise
   // useStalledAnimation detects no new tokens after 3s and turns the spinner red.
@@ -331,36 +290,6 @@ function SpinnerWithVerbInner({
     : showBtwTip && !nextTask
     ? "Use /btw to ask a quick side question without interrupting Maximo's current work"
     : spinnerTip;
-
-  // Budget text (ant-only) — shown above the tip line
-  let budgetText: string | null = null;
-  if (feature("TOKEN_BUDGET")) {
-    const budget = getCurrentTurnTokenBudget();
-    if (budget !== null && budget > 0) {
-      const tokens = getTurnOutputTokens();
-      if (tokens >= budget) {
-        budgetText = `Target: ${formatNumber(tokens)} used (${formatNumber(
-          budget
-        )} min ${figures.tick})`;
-      } else {
-        const pct = Math.round((tokens / budget) * 100);
-        const remaining = budget - tokens;
-        const rate =
-          elapsedSnapshot > 5000 && tokens >= 2000
-            ? tokens / elapsedSnapshot
-            : 0;
-        const eta =
-          rate > 0
-            ? ` \u00B7 ~${formatDuration(remaining / rate, {
-                mostSignificantOnly: true,
-              })}`
-            : "";
-        budgetText = `Target: ${formatNumber(tokens)} / ${formatNumber(
-          budget
-        )} (${pct}%)${eta}`;
-      }
-    }
-  }
   return (
     <Box flexDirection="column" width="100%" alignItems="flex-start">
       <SpinnerAnimationRow
@@ -400,16 +329,11 @@ function SpinnerWithVerbInner({
             <TaskListV2 tasks={tasksV2} />
           </MessageResponse>
         </Box>
-      ) : nextTask || effectiveTip || budgetText ? (
+      ) : (nextTask || effectiveTip) ? (
         // IMPORTANT: we need this width="100%" to avoid an Ink bug where the
         // tip gets duplicated over and over while the spinner is running if
         // the terminal is very small. TODO: fix this in Ink.
         <Box width="100%" flexDirection="column">
-          {budgetText && (
-            <MessageResponse>
-              <Text dimColor>{budgetText}</Text>
-            </MessageResponse>
-          )}
           {(nextTask || effectiveTip) && (
             <MessageResponse>
               <Text dimColor>
@@ -438,175 +362,6 @@ type BriefSpinnerProps = {
   mode: SpinnerMode;
   overrideMessage?: string | null;
 };
-function BriefSpinner(t0) {
-  const $ = _c(31);
-  const { mode, overrideMessage } = t0;
-  const settings = useSettings();
-  const reducedMotion = settings.prefersReducedMotion ?? false;
-  const [randomVerb] = useState(_temp4);
-  const verb = overrideMessage ?? randomVerb;
-  const connStatus = useAppState(_temp5);
-  let t1;
-  let t2;
-  if ($[0] !== mode) {
-    t1 = () => {
-      const operationId = "spinner-" + mode;
-      activityManager.startCLIActivity(operationId);
-      return () => {
-        activityManager.endCLIActivity(operationId);
-      };
-    };
-    t2 = [mode];
-    $[0] = mode;
-    $[1] = t1;
-    $[2] = t2;
-  } else {
-    t1 = $[1];
-    t2 = $[2];
-  }
-  useEffect(t1, t2);
-  const [, time] = useAnimationFrame(reducedMotion ? null : 120);
-  const runningCount = useAppState(_temp6);
-  const showConnWarning =
-    connStatus === "reconnecting" || connStatus === "disconnected";
-  const connText =
-    connStatus === "reconnecting" ? "Reconnecting" : "Disconnected";
-  const dotFrame = Math.floor(time / 300) % 3;
-  let t3;
-  if ($[3] !== dotFrame || $[4] !== reducedMotion) {
-    t3 = reducedMotion ? "\u2026  " : ".".repeat(dotFrame + 1).padEnd(3);
-    $[3] = dotFrame;
-    $[4] = reducedMotion;
-    $[5] = t3;
-  } else {
-    t3 = $[5];
-  }
-  const dots = t3;
-  let t4;
-  if ($[6] !== verb) {
-    t4 = stringWidth(verb);
-    $[6] = verb;
-    $[7] = t4;
-  } else {
-    t4 = $[7];
-  }
-  const verbWidth = t4;
-  let t5;
-  if (
-    $[8] !== reducedMotion ||
-    $[9] !== showConnWarning ||
-    $[10] !== time ||
-    $[11] !== verb ||
-    $[12] !== verbWidth
-  ) {
-    const glimmerIndex =
-      reducedMotion || showConnWarning
-        ? -100
-        : computeGlimmerIndex(
-            Math.floor(time / SHIMMER_INTERVAL_MS),
-            verbWidth
-          );
-    t5 = computeShimmerSegments(verb, glimmerIndex);
-    $[8] = reducedMotion;
-    $[9] = showConnWarning;
-    $[10] = time;
-    $[11] = verb;
-    $[12] = verbWidth;
-    $[13] = t5;
-  } else {
-    t5 = $[13];
-  }
-  const { before, shimmer, after } = t5;
-  const { columns } = useTerminalSize();
-  const rightText = runningCount > 0 ? `${runningCount} in background` : "";
-  let t6;
-  if ($[14] !== connText || $[15] !== showConnWarning || $[16] !== verbWidth) {
-    t6 = showConnWarning ? stringWidth(connText) : verbWidth;
-    $[14] = connText;
-    $[15] = showConnWarning;
-    $[16] = verbWidth;
-    $[17] = t6;
-  } else {
-    t6 = $[17];
-  }
-  const leftWidth = t6 + 3;
-  const pad = Math.max(1, columns - 2 - leftWidth - stringWidth(rightText));
-  let t7;
-  if (
-    $[18] !== after ||
-    $[19] !== before ||
-    $[20] !== connText ||
-    $[21] !== dots ||
-    $[22] !== shimmer ||
-    $[23] !== showConnWarning
-  ) {
-    t7 = showConnWarning ? (
-      <Text color="error">{connText + dots}</Text>
-    ) : (
-      <>
-        {before ? <Text dimColor={true}>{before}</Text> : null}
-        {shimmer ? <Text>{shimmer}</Text> : null}
-        {after ? <Text dimColor={true}>{after}</Text> : null}
-        <Text dimColor={true}>{dots}</Text>
-      </>
-    );
-    $[18] = after;
-    $[19] = before;
-    $[20] = connText;
-    $[21] = dots;
-    $[22] = shimmer;
-    $[23] = showConnWarning;
-    $[24] = t7;
-  } else {
-    t7 = $[24];
-  }
-  let t8;
-  if ($[25] !== pad || $[26] !== rightText) {
-    t8 = rightText ? (
-      <>
-        <Text>{" ".repeat(pad)}</Text>
-        <Text color="subtle">{rightText}</Text>
-      </>
-    ) : null;
-    $[25] = pad;
-    $[26] = rightText;
-    $[27] = t8;
-  } else {
-    t8 = $[27];
-  }
-  let t9;
-  if ($[28] !== t7 || $[29] !== t8) {
-    t9 = (
-      <Box flexDirection="row" width="100%" marginTop={1} paddingLeft={2}>
-        {t7}
-        {t8}
-      </Box>
-    );
-    $[28] = t7;
-    $[29] = t8;
-    $[30] = t9;
-  } else {
-    t9 = $[30];
-  }
-  return t9;
-}
-
-// Idle placeholder for brief mode. Same 2-row [blank, content] footprint
-// as BriefSpinner so the input bar never jumps when toggling between
-// working/idle/disconnected. See BriefSpinner's comment for the
-// Notifications overlay coupling.
-function _temp6(s_0) {
-  return (
-    count(Object.values(s_0.tasks), isBackgroundTask) +
-    s_0.remoteBackgroundTaskCount
-  );
-}
-function _temp5(s) {
-  return s.remoteConnectionStatus;
-}
-function _temp4() {
-  return sample(getSpinnerVerbs()) ?? "Working";
-}
 export function BriefIdleStatus() {
   const $ = _c(9);
   const connStatus = useAppState(_temp7);

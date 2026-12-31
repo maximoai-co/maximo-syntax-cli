@@ -128,12 +128,7 @@ const coordinatorModeModule = feature("COORDINATOR_MODE")
 /* eslint-enable @typescript-eslint/no-require-imports */
 // Dead code elimination: conditional import for KAIROS (assistant mode)
 /* eslint-disable @typescript-eslint/no-require-imports */
-const assistantModule = feature("KAIROS")
-  ? (require("./assistant/index.js") as typeof import("./assistant/index.js"))
-  : null;
-const kairosGate = feature("KAIROS")
-  ? (require("./assistant/gate.js") as typeof import("./assistant/gate.js"))
-  : null;
+const assistantModule = null;
 import { resolve } from "path";
 import { isAnalyticsDisabled } from "src/services/analytics/config.js";
 import { getFeatureValue_CACHED_MAY_BE_STALE } from "src/services/analytics/featureFlags.js";
@@ -152,23 +147,9 @@ import {
 } from "./bootstrap/state.js";
 import { filterCommandsForRemoteMode, getCommands } from "./commands.js";
 import type { StatsStore } from "./context/stats.js";
-import {
-  launchAssistantInstallWizard,
-  launchAssistantSessionChooser,
-  launchInvalidSettingsDialog,
-  launchResumeChooser,
-  launchSnapshotUpdateDialog,
-  launchTeleportRepoMismatchDialog,
-  launchTeleportResumeWrapper,
-} from "./dialogLaunchers.js";
+import { launchInvalidSettingsDialog, launchResumeChooser, launchTeleportRepoMismatchDialog, launchTeleportResumeWrapper } from "./dialogLaunchers.js";
 import { SHOW_CURSOR } from "./ink/termio/dec.js";
-import {
-  exitWithError,
-  exitWithMessage,
-  getRenderContext,
-  renderAndRun,
-  showSetupScreens,
-} from "./interactiveHelpers.js";
+import { exitWithError, getRenderContext, renderAndRun, showSetupScreens } from "./interactiveHelpers.js";
 import { initBuiltinPlugins } from "./plugins/bundled/index.js";
 /* eslint-enable @typescript-eslint/no-require-imports */
 import { checkQuotaStatus } from "./services/claudeAiLimits.js";
@@ -182,13 +163,7 @@ import {
 } from "./services/plugins/pluginCliCommands.js";
 import { initBundledSkills } from "./skills/bundled/index.js";
 import type { AgentColorName } from "./tools/AgentTool/agentColorManager.js";
-import {
-  getActiveAgentsFromList,
-  getAgentDefinitionsWithOverrides,
-  isBuiltInAgent,
-  isCustomAgent,
-  parseAgentsFromJson,
-} from "./tools/AgentTool/loadAgentsDir.js";
+import { getActiveAgentsFromList, getAgentDefinitionsWithOverrides, isBuiltInAgent, parseAgentsFromJson } from "./tools/AgentTool/loadAgentsDir.js";
 import type { LogOption } from "./types/logs.js";
 import type { Message as MessageType } from "./types/message.js";
 import {
@@ -197,10 +172,7 @@ import {
 } from "./utils/autoUpdater.js";
 import { reconcileAutoUpdateScheduler } from "./utils/autoUpdateSchedulerSetup.js";
 import { startMemoryGuard } from "./utils/memoryGuard.js";
-import {
-  CLAUDE_IN_CHROME_SKILL_HINT,
-  CLAUDE_IN_CHROME_SKILL_HINT_WITH_WEBBROWSER,
-} from "./utils/claudeInChrome/prompt.js";
+import { CLAUDE_IN_CHROME_SKILL_HINT } from "./utils/claudeInChrome/prompt.js";
 import {
   setupMaximoInChrome,
   shouldAutoEnableMaximoInChrome,
@@ -208,7 +180,6 @@ import {
 } from "./utils/claudeInChrome/setup.js";
 import { getContextWindowForModel } from "./utils/context.js";
 import { loadConversationForResume } from "./utils/conversationRecovery.js";
-import { buildDeepLinkBanner } from "./utils/deepLink/banner.js";
 import {
   hasNodeOption,
   isBareMode,
@@ -231,7 +202,7 @@ import {
 } from "./utils/model/model.js";
 import { ensureModelStringsInitialized } from "./utils/model/modelStrings.js";
 import { PERMISSION_MODES } from "./utils/permissions/PermissionMode.js";
-import { checkAndDisableBypassPermissions, getAutoModeEnabledStateIfCached, initializeToolPermissionContext, initialPermissionModeFromCLI, isDefaultPermissionModeAuto, parseToolListFromCLI, stripDangerousPermissionsForAutoMode, verifyAutoModeGateAccess } from "./utils/permissions/permissionSetup.js";
+import { checkAndDisableBypassPermissions, getAutoModeEnabledStateIfCached, initializeToolPermissionContext, initialPermissionModeFromCLI, isDefaultPermissionModeAuto, stripDangerousPermissionsForAutoMode, verifyAutoModeGateAccess } from "./utils/permissions/permissionSetup.js";
 import { cleanupOrphanedPluginVersionsInBackground } from "./utils/plugins/cacheUtils.js";
 import { initializeVersionedPlugins } from "./utils/plugins/installedPluginsManager.js";
 import { getManagedPluginNames } from "./utils/plugins/managedPlugins.js";
@@ -324,33 +295,7 @@ import {
 } from "src/utils/sessionRestore.js";
 import { parseSettingSourcesFlag } from "src/utils/settings/constants.js";
 import { plural } from "src/utils/stringUtils.js";
-import {
-  type ChannelEntry,
-  getInitialMainLoopModel,
-  getIsNonInteractiveSession,
-  getSdkBetas,
-  getSessionId,
-  getUserMsgOptIn,
-  setAllowedChannels,
-  setAllowedSettingSources,
-  setChromeFlagOverride,
-  setClientType,
-  setCwdState,
-  setDirectConnectServerUrl,
-  setFlagSettingsPath,
-  setInitialMainLoopModel,
-  setInlinePlugins,
-  setIsInteractive,
-  setKairosActive,
-  setOriginalCwd,
-  setQuestionPreviewFormat,
-  setSdkBetas,
-  setSessionBypassPermissionsMode,
-  setSessionPersistenceDisabled,
-  setSessionSource,
-  setUserMsgOptIn,
-  switchSession,
-} from "./bootstrap/state.js";
+import { type ChannelEntry, getInitialMainLoopModel, getIsNonInteractiveSession, getSdkBetas, getSessionId, setAllowedSettingSources, setChromeFlagOverride, setClientType, setFlagSettingsPath, setInitialMainLoopModel, setInlinePlugins, setIsInteractive, setOriginalCwd, setQuestionPreviewFormat, setSdkBetas, setSessionBypassPermissionsMode, setSessionPersistenceDisabled, setSessionSource, switchSession } from "./bootstrap/state.js";
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 const autoModeStateModule = feature("TRANSCRIPT_CLASSIFIER")
@@ -371,10 +316,6 @@ import { resetProToOpusDefault } from "./migrations/resetProToOpusDefault.js";
 import { createRemoteSessionConfig } from "./remote/RemoteSessionManager.js";
 /* eslint-enable @typescript-eslint/no-require-imports */
 // teleportWithProgress dynamically imported at call site
-import {
-  createDirectConnectSession,
-  DirectConnectError,
-} from "./server/createDirectConnectSession.js";
 import { initializeLspServerManager } from "./services/lsp/manager.js";
 import { shouldEnablePromptSuggestion } from "./services/PromptSuggestion/promptSuggestion.js";
 import {
@@ -770,27 +711,14 @@ type PendingConnect = {
   authToken: string | undefined;
   dangerouslySkipPermissions: boolean;
 };
-const _pendingConnect: PendingConnect | undefined = feature("DIRECT_CONNECT")
-  ? {
-      url: undefined,
-      authToken: undefined,
-      dangerouslySkipPermissions: false,
-    }
-  : undefined;
+const _pendingConnect: PendingConnect | undefined = undefined;
 
 // Set by early argv processing when `maximo assistant [sessionId]` is detected
 type PendingAssistantChat = {
   sessionId?: string;
   discover: boolean;
 };
-const _pendingAssistantChat: PendingAssistantChat | undefined = feature(
-  "KAIROS"
-)
-  ? {
-      sessionId: undefined,
-      discover: false,
-    }
-  : undefined;
+const _pendingAssistantChat: PendingAssistantChat | undefined = undefined;
 
 // `maximo ssh <host> [dir]` — parsed from argv early (same pattern as
 // DIRECT_CONNECT above) so the main command path can pick it up and hand
@@ -805,16 +733,7 @@ type PendingSSH = {
   /** Extra CLI args to forward to the remote CLI on initial spawn (--resume, -c). */
   extraCliArgs: string[];
 };
-const _pendingSSH: PendingSSH | undefined = feature("SSH_REMOTE")
-  ? {
-      host: undefined,
-      cwd: undefined,
-      permissionMode: undefined,
-      dangerouslySkipPermissions: false,
-      local: false,
-      extraCliArgs: [],
-    }
-  : undefined;
+const _pendingSSH: PendingSSH | undefined = undefined;
 export async function main() {
   profileCheckpoint("main_function_start");
 
@@ -842,84 +761,10 @@ export async function main() {
   // Check for cc:// or cc+unix:// URL in argv — rewrite so the main command
   // handles it, giving the full interactive TUI instead of a stripped-down subcommand.
   // For headless (-p), we rewrite to the internal `open` subcommand.
-  if (feature("DIRECT_CONNECT")) {
-    const rawCliArgs = process.argv.slice(2);
-    const ccIdx = rawCliArgs.findIndex(
-      (a) => a.startsWith("cc://") || a.startsWith("cc+unix://")
-    );
-    if (ccIdx !== -1 && _pendingConnect) {
-      const ccUrl = rawCliArgs[ccIdx]!;
-      const { parseConnectUrl } = await import("./server/parseConnectUrl.js");
-      const parsed = parseConnectUrl(ccUrl);
-      _pendingConnect.dangerouslySkipPermissions =
-        rawCliArgs.includes("--dangerously-skip-permissions") ||
-        rawCliArgs.includes("--always-approve") ||
-        rawCliArgs.includes("--yolo");
-      const stripBypassFlags = (args: string[]): string[] =>
-        args.filter(
-          a =>
-            a !== "--dangerously-skip-permissions" &&
-            a !== "--always-approve" &&
-            a !== "--yolo",
-        );
-      if (rawCliArgs.includes("-p") || rawCliArgs.includes("--print")) {
-        // Headless: rewrite to internal `open` subcommand
-        const stripped = stripBypassFlags(
-          rawCliArgs.filter((_, i) => i !== ccIdx),
-        );
-        process.argv = [
-          process.argv[0]!,
-          process.argv[1]!,
-          "open",
-          ccUrl,
-          ...stripped,
-        ];
-      } else {
-        // Interactive: strip cc:// URL and flags, run main command
-        _pendingConnect.url = parsed.serverUrl;
-        _pendingConnect.authToken = parsed.authToken;
-        const stripped = stripBypassFlags(
-          rawCliArgs.filter((_, i) => i !== ccIdx),
-        );
-        process.argv = [process.argv[0]!, process.argv[1]!, ...stripped];
-      }
-    }
-  }
 
   // Handle deep link URIs early — this is invoked by the OS protocol handler
   // and should bail out before full init since it only needs to parse the URI
   // and open a terminal.
-  if (feature("LODESTONE")) {
-    const handleUriIdx = process.argv.indexOf("--handle-uri");
-    if (handleUriIdx !== -1 && process.argv[handleUriIdx + 1]) {
-      const { enableConfigs } = await import("./utils/config.js");
-      enableConfigs();
-      const uri = process.argv[handleUriIdx + 1]!;
-      const { handleDeepLinkUri } = await import(
-        "./utils/deepLink/protocolHandler.js"
-      );
-      const exitCode = await handleDeepLinkUri(uri);
-      process.exit(exitCode);
-    }
-
-    // macOS URL handler: when LaunchServices launches our .app bundle, the
-    // URL arrives via Apple Event (not argv). LaunchServices overwrites
-    // __CFBundleIdentifier to the launching bundle's ID, which is a precise
-    // positive signal — cheaper than importing and guessing with heuristics.
-    if (
-      process.platform === "darwin" &&
-      process.env.__CFBundleIdentifier ===
-        "com.maximoai.maximo-syntax-url-handler"
-    ) {
-      const { enableConfigs } = await import("./utils/config.js");
-      enableConfigs();
-      const { handleUrlSchemeLaunch } = await import(
-        "./utils/deepLink/protocolHandler.js"
-      );
-      const urlSchemeResult = await handleUrlSchemeLaunch();
-      process.exit(urlSchemeResult ?? 1);
-    }
-  }
 
   // `maximo assistant [sessionId]` — stash and strip so the main
   // command handles it, giving the full interactive TUI. Position-0 only
@@ -927,141 +772,11 @@ export async function main() {
   // `maximo -p "explain assistant"`. Root-flag-before-subcommand
   // (e.g. `--debug assistant`) falls through to the stub, which
   // prints usage.
-  if (feature("KAIROS") && _pendingAssistantChat) {
-    const rawArgs = process.argv.slice(2);
-    if (rawArgs[0] === "assistant") {
-      const nextArg = rawArgs[1];
-      if (nextArg && !nextArg.startsWith("-")) {
-        _pendingAssistantChat.sessionId = nextArg;
-        rawArgs.splice(0, 2); // drop 'assistant' and sessionId
-        process.argv = [process.argv[0]!, process.argv[1]!, ...rawArgs];
-      } else if (!nextArg) {
-        _pendingAssistantChat.discover = true;
-        rawArgs.splice(0, 1); // drop 'assistant'
-        process.argv = [process.argv[0]!, process.argv[1]!, ...rawArgs];
-      }
-      // else: `maximo assistant --help` → fall through to stub
-    }
-  }
 
   // `maximo ssh <host> [dir]` — strip from argv so the main command handler
   // runs (full interactive TUI), stash the host/dir for the REPL branch at
   // ~line 3720 to pick up. Headless (-p) mode not supported in v1: SSH
   // sessions need the local REPL to drive them (interrupt, permissions).
-  if (feature("SSH_REMOTE") && _pendingSSH) {
-    const rawCliArgs = process.argv.slice(2);
-    // SSH-specific flags can appear before the host positional (e.g.
-    // `ssh --permission-mode auto host /tmp` — standard POSIX flags-before-
-    // positionals). Pull them all out BEFORE checking whether a host was
-    // given, so `maximo ssh --permission-mode auto host` and `maximo ssh host
-    // --permission-mode auto` are equivalent. The host check below only needs
-    // to guard against `-h`/`--help` (which commander should handle).
-    if (rawCliArgs[0] === "ssh") {
-      const localIdx = rawCliArgs.indexOf("--local");
-      if (localIdx !== -1) {
-        _pendingSSH.local = true;
-        rawCliArgs.splice(localIdx, 1);
-      }
-      for (const flag of [
-        "--dangerously-skip-permissions",
-        "--always-approve",
-        "--yolo",
-      ]) {
-        const dspIdx = rawCliArgs.indexOf(flag);
-        if (dspIdx !== -1) {
-          _pendingSSH.dangerouslySkipPermissions = true;
-          rawCliArgs.splice(dspIdx, 1);
-        }
-      }
-      const pmIdx = rawCliArgs.indexOf("--permission-mode");
-      if (
-        pmIdx !== -1 &&
-        rawCliArgs[pmIdx + 1] &&
-        !rawCliArgs[pmIdx + 1]!.startsWith("-")
-      ) {
-        _pendingSSH.permissionMode = rawCliArgs[pmIdx + 1];
-        rawCliArgs.splice(pmIdx, 2);
-      }
-      const pmEqIdx = rawCliArgs.findIndex((a) =>
-        a.startsWith("--permission-mode=")
-      );
-      if (pmEqIdx !== -1) {
-        _pendingSSH.permissionMode = rawCliArgs[pmEqIdx]!.split("=")[1];
-        rawCliArgs.splice(pmEqIdx, 1);
-      }
-      // Forward session-resume + model flags to the remote CLI's initial spawn.
-      // --continue/-c and --resume <uuid> operate on the REMOTE session history
-      // (which persists under the remote's ~/.maximo/projects/<cwd>/).
-      // --model controls which model the remote uses.
-      const extractFlag = (
-        flag: string,
-        opts: {
-          hasValue?: boolean;
-          as?: string;
-        } = {}
-      ) => {
-        const i = rawCliArgs.indexOf(flag);
-        if (i !== -1) {
-          _pendingSSH.extraCliArgs.push(opts.as ?? flag);
-          const val = rawCliArgs[i + 1];
-          if (opts.hasValue && val && !val.startsWith("-")) {
-            _pendingSSH.extraCliArgs.push(val);
-            rawCliArgs.splice(i, 2);
-          } else {
-            rawCliArgs.splice(i, 1);
-          }
-        }
-        const eqI = rawCliArgs.findIndex((a) => a.startsWith(`${flag}=`));
-        if (eqI !== -1) {
-          _pendingSSH.extraCliArgs.push(
-            opts.as ?? flag,
-            rawCliArgs[eqI]!.slice(flag.length + 1)
-          );
-          rawCliArgs.splice(eqI, 1);
-        }
-      };
-      extractFlag("-c", {
-        as: "--continue",
-      });
-      extractFlag("--continue");
-      extractFlag("--resume", {
-        hasValue: true,
-      });
-      extractFlag("--model", {
-        hasValue: true,
-      });
-    }
-    // After pre-extraction, any remaining dash-arg at [1] is either -h/--help
-    // (commander handles) or an unknown-to-ssh flag (fall through to commander
-    // so it surfaces a proper error). Only a non-dash arg is the host.
-    if (
-      rawCliArgs[0] === "ssh" &&
-      rawCliArgs[1] &&
-      !rawCliArgs[1].startsWith("-")
-    ) {
-      _pendingSSH.host = rawCliArgs[1];
-      // Optional positional cwd.
-      let consumed = 2;
-      if (rawCliArgs[2] && !rawCliArgs[2].startsWith("-")) {
-        _pendingSSH.cwd = rawCliArgs[2];
-        consumed = 3;
-      }
-      const rest = rawCliArgs.slice(consumed);
-
-      // Headless (-p) mode is not supported with SSH in v1 — reject early
-      // so the flag doesn't silently cause local execution.
-      if (rest.includes("-p") || rest.includes("--print")) {
-        process.stderr.write(
-          "Error: headless (-p/--print) mode is not supported with maximo ssh\n"
-        );
-        gracefulShutdownSync(1);
-        return;
-      }
-
-      // Rewrite argv so the main command sees remaining flags but not `ssh`.
-      process.argv = [process.argv[0]!, process.argv[1]!, ...rest];
-    }
-  }
 
   // Check for -p/--print and --init-only flags early to set isInteractiveSession before init()
   // This is needed because telemetry initialization calls auth functions that need this flag
@@ -1256,11 +971,6 @@ async function run(): Promise<CommanderCommand> {
 
     // Load settings sync (non-blocking, fail-open)
     // CLI: uploads local settings to remote (CCR download is handled by print.ts)
-    if (feature("UPLOAD_USER_SETTINGS")) {
-      void import("./services/settingsSync/index.js").then((m) =>
-        m.uploadUserSettingsInBackground()
-      );
-    }
     profileCheckpoint("preAction_after_settings_sync");
   });
   program
@@ -1749,65 +1459,6 @@ async function run(): Promise<CommanderCommand> {
             >
           >
         | undefined;
-      if (
-        feature("KAIROS") &&
-        (
-          options as {
-            assistant?: boolean;
-          }
-        ).assistant &&
-        assistantModule
-      ) {
-        // --assistant (Agent SDK daemon mode): force the latch before
-        // isAssistantMode() runs below. The daemon has already checked
-        // entitlement — don't make the child re-check maximo_kairos.
-        assistantModule.markAssistantForced();
-      }
-      if (
-        feature("KAIROS") &&
-        assistantModule?.isAssistantMode() &&
-        // Spawned teammates share the leader's cwd + settings.json, so
-        // isAssistantMode() is true for them too. --agent-id being set
-        // means we ARE a spawned teammate (extractTeammateOptions runs
-        // ~170 lines later so check the raw commander option) — don't
-        // re-init the team or override teammateMode/proactive/brief.
-        !(
-          options as {
-            agentId?: unknown;
-          }
-        ).agentId &&
-        kairosGate
-      ) {
-        if (!checkHasTrustDialogAccepted()) {
-          // biome-ignore lint/suspicious/noConsole:: intentional console output
-          console.warn(
-            chalk.yellow(
-              "Assistant mode disabled: directory is not trusted. Accept the trust dialog and restart."
-            )
-          );
-        } else {
-          // Blocking gate check — returns cached `true` instantly; if disk
-          // cache is false/missing, lazily inits GrowthBook and fetches fresh
-          // (max ~5s). --assistant skips the gate entirely (daemon is
-          // pre-entitled).
-          kairosEnabled =
-            assistantModule.isAssistantForced() ||
-            (await kairosGate.isKairosEnabled());
-          if (kairosEnabled) {
-            const opts = options as {
-              brief?: boolean;
-            };
-            opts.brief = true;
-            setKairosActive(true);
-            // Pre-seed an in-process team so Agent(name: "foo") spawns
-            // teammates without TeamCreate. Must run BEFORE setup() captures
-            // the teammateMode snapshot (initializeAssistantTeam calls
-            // setCliTeammateModeOverride internally).
-            assistantTeamContext =
-              await assistantModule.initializeAssistantTeam();
-          }
-        }
-      }
       const {
         debug = false,
         debugToStderr = false,
@@ -1850,9 +1501,6 @@ async function run(): Promise<CommanderCommand> {
 
       const agentsJson = options.agents;
       const agentCli = options.agent;
-      if (feature("BG_SESSIONS") && agentCli) {
-        process.env.MAXIMO_SYNTAX_AGENT = agentCli;
-      }
 
       // NOTE: LSP manager initialization is intentionally deferred until after
       // the trust dialog is accepted. This prevents plugin LSP servers from
@@ -2303,12 +1951,6 @@ async function run(): Promise<CommanderCommand> {
           let reservedNameError: string | null = null;
           if (nonSdkConfigNames.some(isMaximoInChromeMCPServer)) {
             reservedNameError = `Invalid MCP configuration: "${CLAUDE_IN_CHROME_MCP_SERVER_NAME}" is a reserved MCP name.`;
-          } else if (feature("CHICAGO_MCP")) {
-            const { isComputerUseMCPServer, COMPUTER_USE_MCP_SERVER_NAME } =
-              await import("src/utils/computerUse/common.js");
-            if (nonSdkConfigNames.some(isComputerUseMCPServer)) {
-              reservedNameError = `Invalid MCP configuration: "${COMPUTER_USE_MCP_SERVER_NAME}" is a reserved MCP name.`;
-            }
           }
           if (reservedNameError) {
             // stderr+exit(1) — a throw here becomes a silent unhandled
@@ -2403,11 +2045,7 @@ async function run(): Promise<CommanderCommand> {
             ...chromeMcpConfig,
           };
           const hint =
-            feature("WEB_BROWSER_TOOL") &&
-            typeof Bun !== "undefined" &&
-            "WebView" in Bun
-              ? CLAUDE_IN_CHROME_SKILL_HINT_WITH_WEBBROWSER
-              : CLAUDE_IN_CHROME_SKILL_HINT;
+            CLAUDE_IN_CHROME_SKILL_HINT;
           appendSystemPrompt = appendSystemPrompt
             ? `${appendSystemPrompt}\n\n${hint}`
             : hint;
@@ -2457,32 +2095,6 @@ async function run(): Promise<CommanderCommand> {
       // `type: 'stdio'`. An enterprise-config ant with the GB gate on would
       // otherwise process.exit(1). Chrome has the same latent issue but has
       // shipped without incident; chicago places itself correctly.
-      if (
-        feature("CHICAGO_MCP") &&
-        getPlatform() === "macos" &&
-        !getIsNonInteractiveSession()
-      ) {
-        try {
-          const { getChicagoEnabled } = await import(
-            "src/utils/computerUse/gates.js"
-          );
-          if (getChicagoEnabled()) {
-            const { setupComputerUseMCP } = await import(
-              "src/utils/computerUse/setup.js"
-            );
-            const { mcpConfig, allowedTools: cuTools } = setupComputerUseMCP();
-            dynamicMcpConfig = {
-              ...dynamicMcpConfig,
-              ...mcpConfig,
-            };
-            allowedTools.push(...cuTools);
-          }
-        } catch (error) {
-          logForDebugging(
-            `[Computer Use MCP] Setup failed: ${errorMessage(error)}`
-          );
-        }
-      }
 
       // Store additional directories for MAXIMO.md loading (controlled by env var)
       setAdditionalDirectoriesForMaximoMd(addDir);
@@ -2494,105 +2106,6 @@ async function run(): Promise<CommanderCommand> {
       // devChannels is deferred: showSetupScreens shows a confirmation dialog
       // and only appends to allowedChannels on accept.
       let devChannels: ChannelEntry[] | undefined;
-      if (feature("KAIROS") || feature("KAIROS_CHANNELS")) {
-        // Parse plugin:name@marketplace / server:Y tags into typed entries.
-        // Tag decides trust model downstream: plugin-kind hits marketplace
-        // verification + GrowthBook allowlist, server-kind always fails
-        // allowlist (schema is plugin-only) unless dev flag is set.
-        // Untagged or marketplace-less plugin entries are hard errors —
-        // silently not-matching in the gate would look like channels are
-        // "on" but nothing ever fires.
-        const parseChannelEntries = (
-          raw: string[],
-          flag: string
-        ): ChannelEntry[] => {
-          const entries: ChannelEntry[] = [];
-          const bad: string[] = [];
-          for (const c of raw) {
-            if (c.startsWith("plugin:")) {
-              const rest = c.slice(7);
-              const at = rest.indexOf("@");
-              if (at <= 0 || at === rest.length - 1) {
-                bad.push(c);
-              } else {
-                entries.push({
-                  kind: "plugin",
-                  name: rest.slice(0, at),
-                  marketplace: rest.slice(at + 1),
-                });
-              }
-            } else if (c.startsWith("server:") && c.length > 7) {
-              entries.push({
-                kind: "server",
-                name: c.slice(7),
-              });
-            } else {
-              bad.push(c);
-            }
-          }
-          if (bad.length > 0) {
-            process.stderr.write(
-              chalk.red(
-                `${flag} entries must be tagged: ${bad.join(", ")}\n` +
-                  `  plugin:<name>@<marketplace>  — plugin-provided channel (allowlist enforced)\n` +
-                  `  server:<name>                — manually configured MCP server\n`
-              )
-            );
-            process.exit(1);
-          }
-          return entries;
-        };
-        const channelOpts = options as {
-          channels?: string[];
-          dangerouslyLoadDevelopmentChannels?: string[];
-        };
-        const rawChannels = channelOpts.channels;
-        const rawDev = channelOpts.dangerouslyLoadDevelopmentChannels;
-        // Always parse + set. ChannelsNotice reads getAllowedChannels() and
-        // renders the appropriate branch (disabled/noAuth/policyBlocked/
-        // listening) in the startup screen. gateChannelServer() enforces.
-        // --channels works in both interactive and print/SDK modes; dev-channels
-        // stays interactive-only (requires a confirmation dialog).
-        let channelEntries: ChannelEntry[] = [];
-        if (rawChannels && rawChannels.length > 0) {
-          channelEntries = parseChannelEntries(rawChannels, "--channels");
-          setAllowedChannels(channelEntries);
-        }
-        if (!isNonInteractiveSession) {
-          if (rawDev && rawDev.length > 0) {
-            devChannels = parseChannelEntries(
-              rawDev,
-              "--dangerously-load-development-channels"
-            );
-          }
-        }
-        // Flag-usage telemetry. Plugin identifiers are logged (same tier as
-        // maximo_plugin_installed — public-registry-style names); server-kind
-        // names are not (MCP-server-name tier, opt-in-only elsewhere).
-        // Per-server gate outcomes land in maximo_mcp_channel_gate once
-        // servers connect. Dev entries go through a confirmation dialog after
-        // this — dev_plugins captures what was typed, not what was accepted.
-        if (channelEntries.length > 0 || (devChannels?.length ?? 0) > 0) {
-          const joinPluginIds = (entries: ChannelEntry[]) => {
-            const ids = entries.flatMap((e) =>
-              e.kind === "plugin" ? [`${e.name}@${e.marketplace}`] : []
-            );
-            return ids.length > 0
-              ? (ids
-                  .sort()
-                  .join(
-                    ","
-                  ) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS)
-              : undefined;
-          };
-          logEvent("maximo_mcp_channel_flags", {
-            channels_count: channelEntries.length,
-            dev_count: devChannels?.length ?? 0,
-            plugins: joinPluginIds(channelEntries),
-            dev_plugins: joinPluginIds(devChannels ?? []),
-          });
-        }
-      }
 
       // SDK opt-in for SendUserMessage via --tools. All sessions require
       // explicit opt-in; listing it in --tools signals intent. Runs BEFORE
@@ -2600,25 +2113,6 @@ async function run(): Promise<CommanderCommand> {
       // the tool as enabled when computing the base-tools disallow filter.
       // Conditional require avoids leaking the tool-name string into
       // external builds.
-      if (
-        (feature("KAIROS") || feature("KAIROS_BRIEF")) &&
-        baseTools.length > 0
-      ) {
-        /* eslint-disable @typescript-eslint/no-require-imports */
-        const { BRIEF_TOOL_NAME, LEGACY_BRIEF_TOOL_NAME } =
-          require("./tools/BriefTool/prompt.js") as typeof import("./tools/BriefTool/prompt.js");
-        const { isBriefEntitled } =
-          require("./tools/BriefTool/BriefTool.js") as typeof import("./tools/BriefTool/BriefTool.js");
-        /* eslint-enable @typescript-eslint/no-require-imports */
-        const parsed = parseToolListFromCLI(baseTools);
-        if (
-          (parsed.includes(BRIEF_TOOL_NAME) ||
-            parsed.includes(LEGACY_BRIEF_TOOL_NAME)) &&
-          isBriefEntitled()
-        ) {
-          setUserMsgOptIn(true);
-        }
-      }
 
       // This await replaces blocking existsSync/statSync calls that were already in
       // the startup path. Wall-clock time is unchanged; we just yield to the event
@@ -2819,13 +2313,7 @@ async function run(): Promise<CommanderCommand> {
       logForDebugging("[STARTUP] Running setup()...");
       const setupStart = Date.now();
       const { setup } = await import("./setup.js");
-      const messagingSocketPath = feature("UDS_INBOX")
-        ? (
-            options as {
-              messagingSocketPath?: string;
-            }
-          ).messagingSocketPath
-        : undefined;
+      const messagingSocketPath = undefined;
       // Parallelize setup() with commands+agents loading. setup()'s ~28ms is
       // mostly startUdsMessaging (socket bind, ~20ms) — not disk-bound, so it
       // doesn't contend with getCommands' file reads. Gated on !worktreeEnabled
@@ -2872,15 +2360,6 @@ async function run(): Promise<CommanderCommand> {
       // Callers who inject and also want those injections visible in the
       // stream pass --messaging-socket-path explicitly (or --replay-user-messages).
       let effectiveReplayUserMessages = !!options.replayUserMessages;
-      if (feature("UDS_INBOX")) {
-        if (!effectiveReplayUserMessages && outputFormat === "stream-json") {
-          effectiveReplayUserMessages = !!(
-            options as {
-              messagingSocketPath?: string;
-            }
-          ).messagingSocketPath;
-        }
-      }
       if (getIsNonInteractiveSession()) {
         // Apply full merged settings env now (including project-scoped
         // .maximo/settings.json PATH/GIT_DIR/GIT_WORK_TREE) so gitExe() and
@@ -3190,55 +2669,9 @@ async function run(): Promise<CommanderCommand> {
       // BEFORE any isBriefEnabled() read below (proactive prompt's
       // briefVisibility). A persisted 'chat' after a GB kill-switch falls
       // through (entitlement fails).
-      if (
-        (feature("KAIROS") || feature("KAIROS_BRIEF")) &&
-        !getIsNonInteractiveSession() &&
-        !getUserMsgOptIn() &&
-        getInitialSettings().defaultView === "chat"
-      ) {
-        /* eslint-disable @typescript-eslint/no-require-imports */
-        const { isBriefEntitled } =
-          require("./tools/BriefTool/BriefTool.js") as typeof import("./tools/BriefTool/BriefTool.js");
-        /* eslint-enable @typescript-eslint/no-require-imports */
-        if (isBriefEntitled()) {
-          setUserMsgOptIn(true);
-        }
-      }
       // Coordinator mode has its own system prompt and filters out Sleep, so
       // the generic proactive prompt would tell it to call a tool it can't
       // access and conflict with delegation instructions.
-      if (
-        (feature("PROACTIVE") || feature("KAIROS")) &&
-        ((
-          options as {
-            proactive?: boolean;
-          }
-        ).proactive ||
-          isEnvTruthy(process.env.MAXIMO_SYNTAX_PROACTIVE)) &&
-        !coordinatorModeModule?.isCoordinatorMode()
-      ) {
-        /* eslint-disable @typescript-eslint/no-require-imports */
-        const briefVisibility =
-          feature("KAIROS") || feature("KAIROS_BRIEF")
-            ? (
-                require("./tools/BriefTool/BriefTool.js") as typeof import("./tools/BriefTool/BriefTool.js")
-              ).isBriefEnabled()
-              ? "Call SendUserMessage at checkpoints to mark where things stand."
-              : "The user will see any text you output."
-            : "The user will see any text you output.";
-        /* eslint-enable @typescript-eslint/no-require-imports */
-        const proactivePrompt = `\n# Proactive Mode\n\nYou are in proactive mode. Take initiative — explore, act, and make progress without waiting for instructions.\n\nStart by briefly greeting the user.\n\nYou will receive periodic <tick> prompts. These are check-ins. Do whatever seems most useful, or call Sleep if there's nothing to do. ${briefVisibility}`;
-        appendSystemPrompt = appendSystemPrompt
-          ? `${appendSystemPrompt}\n\n${proactivePrompt}`
-          : proactivePrompt;
-      }
-      if (feature("KAIROS") && kairosEnabled && assistantModule) {
-        const assistantAddendum =
-          assistantModule.getAssistantSystemPromptAddendum();
-        appendSystemPrompt = appendSystemPrompt
-          ? `${appendSystemPrompt}\n\n${assistantAddendum}`
-          : assistantAddendum;
-      }
 
       // Ink root is only needed for interactive sessions — patchConsole in the
       // Ink constructor would swallow console output in headless mode.
@@ -3276,48 +2709,8 @@ async function run(): Promise<CommanderCommand> {
 
         // Now that trust is established and GrowthBook has auth headers,
         // resolve the --remote-control / --rc entitlement gate.
-        if (feature("BRIDGE_MODE") && remoteControlOption !== undefined) {
-          const { getBridgeDisabledReason } = await import(
-            "./bridge/bridgeEnabled.js"
-          );
-          const disabledReason = await getBridgeDisabledReason();
-          remoteControl = disabledReason === null;
-          if (disabledReason) {
-            process.stderr.write(
-              chalk.yellow(`${disabledReason}\n--rc flag ignored.\n`)
-            );
-          }
-        }
 
         // Check for pending agent memory snapshot updates (only for --agent mode, ant-only)
-        if (
-          feature("AGENT_MEMORY_SNAPSHOT") &&
-          mainThreadAgentDefinition &&
-          isCustomAgent(mainThreadAgentDefinition) &&
-          mainThreadAgentDefinition.memory &&
-          mainThreadAgentDefinition.pendingSnapshotUpdate
-        ) {
-          const agentDef = mainThreadAgentDefinition;
-          const choice = await launchSnapshotUpdateDialog(root, {
-            agentType: agentDef.agentType,
-            scope: agentDef.memory!,
-            snapshotTimestamp:
-              agentDef.pendingSnapshotUpdate!.snapshotTimestamp,
-          });
-          if (choice === "merge") {
-            const { buildMergePrompt } = await import(
-              "./components/agents/SnapshotUpdateDialog.js"
-            );
-            const mergePrompt = buildMergePrompt(
-              agentDef.agentType,
-              agentDef.memory!
-            );
-            inputPrompt = inputPrompt
-              ? `${mergePrompt}\n\n${inputPrompt}`
-              : mergePrompt;
-          }
-          agentDef.pendingSnapshotUpdate = undefined;
-        }
 
         // Skip executing /login if we just completed onboarding for it
         if (onboardingShown && prompt?.trim().toLowerCase() === "/login") {
@@ -3608,9 +3001,7 @@ async function run(): Promise<CommanderCommand> {
           : undefined,
         thinkingConfig,
         assistantActivationPath:
-          feature("KAIROS") && kairosEnabled
-            ? assistantModule?.getAssistantActivationPath()
-            : undefined,
+          undefined,
       });
 
       // Log context metrics once at initialization
@@ -3752,18 +3143,6 @@ async function run(): Promise<CommanderCommand> {
             advisorModel && {
               advisorModel,
             }),
-          // kairosEnabled gates the async fire-and-forget path in
-          // executeForkedSlashCommand (processSlashCommand.tsx:132) and
-          // AgentTool's shouldRunAsync. The REPL initialState sets this at
-          // ~3459; headless was defaulting to false, so the daemon child's
-          // scheduled tasks and Agent-tool calls ran synchronously — N
-          // overdue cron tasks on spawn = N serial subagent turns blocking
-          // user input. Computed at :1620, well before this branch.
-          ...(feature("KAIROS")
-            ? {
-                kairosEnabled,
-              }
-            : {}),
         };
 
         // Init app state
@@ -4095,19 +3474,10 @@ async function run(): Promise<CommanderCommand> {
       // All startup opt-in paths (--tools, --brief, defaultView) have fired
       // above; initialIsBriefOnly just reads the resulting state.
       const initialIsBriefOnly =
-        feature("KAIROS") || feature("KAIROS_BRIEF")
-          ? getUserMsgOptIn()
-          : false;
+        false;
       const fullRemoteControl =
         remoteControl || getRemoteControlAtStartup() || kairosEnabled;
       let ccrMirrorEnabled = false;
-      if (feature("CCR_MIRROR") && !fullRemoteControl) {
-        /* eslint-disable @typescript-eslint/no-require-imports */
-        const { isCcrMirrorEnabled } =
-          require("./bridge/bridgeEnabled.js") as typeof import("./bridge/bridgeEnabled.js");
-        /* eslint-enable @typescript-eslint/no-require-imports */
-        ccrMirrorEnabled = isCcrMirrorEnabled();
-      }
       const initialState: AppState = {
         settings: getInitialSettings(),
         tasks: {},
@@ -4225,9 +3595,7 @@ async function run(): Promise<CommanderCommand> {
         // KAIROS block so Agent(name: "foo") can spawn in-process teammates
         // without TeamCreate. computeInitialTeamContext() is for tmux-spawned
         // teammates reading their own identity, not the assistant-mode leader.
-        teamContext: feature("KAIROS")
-          ? assistantTeamContext ?? computeInitialTeamContext?.()
-          : computeInitialTeamContext?.(),
+        teamContext: computeInitialTeamContext?.(),
       };
 
       // Add CLI initial prompt to history
@@ -4246,27 +3614,6 @@ async function run(): Promise<CommanderCommand> {
         void logStartupTelemetry();
         logSessionTelemetry();
       });
-
-      // Set up per-turn session environment data uploader (ant-only build).
-      // Default-enabled for all ant users when working in an Anthropic-owned
-      // repo. Captures git/filesystem state (NOT transcripts) at each turn so
-      // environments can be recreated at any user message index. Gating:
-      //   - Build-time: this import is stubbed in external builds.
-      //   - Runtime: uploader checks github.com/anthropics/* remote + gcloud auth.
-      //   - Safety: MAXIMO_SYNTAX_DISABLE_SESSION_DATA_UPLOAD=1 bypasses (tests set this).
-      // Import is dynamic + async to avoid adding startup latency.
-      const sessionUploaderPromise =
-        null;
-
-      // Defer session uploader resolution to the onTurnComplete callback to avoid
-      // adding a new top-level await in main.tsx (performance-critical path).
-      // The per-turn auth logic in sessionDataUploader.ts handles unauthenticated
-      // state gracefully (re-checks each turn, so auth recovery mid-session works).
-      const uploaderReady = sessionUploaderPromise
-        ? sessionUploaderPromise
-            .then((mod) => mod.createSessionTurnUploader())
-            .catch(() => null)
-        : null;
       const sessionConfig = {
         debug: debug || debugToStderr,
         commands: [...commands, ...mcpCommands],
@@ -4281,11 +3628,6 @@ async function run(): Promise<CommanderCommand> {
         appendSystemPrompt,
         taskListId,
         thinkingConfig,
-        ...(uploaderReady && {
-          onTurnComplete: (messages: MessageType[]) => {
-            void uploaderReady.then((uploader) => uploader?.(messages));
-          },
-        }),
       };
 
       // Shared context for processResumedConversation calls
@@ -4368,277 +3710,6 @@ async function run(): Promise<CommanderCommand> {
           logError(error);
           process.exit(1);
         }
-      } else if (feature("DIRECT_CONNECT") && _pendingConnect?.url) {
-        // `maximo connect <url>` — full interactive TUI connected to a remote server
-        let directConnectConfig;
-        try {
-          const session = await createDirectConnectSession({
-            serverUrl: _pendingConnect.url,
-            authToken: _pendingConnect.authToken,
-            cwd: getOriginalCwd(),
-            dangerouslySkipPermissions:
-              _pendingConnect.dangerouslySkipPermissions,
-          });
-          if (session.workDir) {
-            setOriginalCwd(session.workDir);
-            setCwdState(session.workDir);
-          }
-          setDirectConnectServerUrl(_pendingConnect.url);
-          directConnectConfig = session.config;
-        } catch (err) {
-          return await exitWithError(
-            root,
-            err instanceof DirectConnectError ? err.message : String(err),
-            () => gracefulShutdown(1)
-          );
-        }
-        const connectInfoMessage = createSystemMessage(
-          `Connected to server at ${_pendingConnect.url}\nSession: ${directConnectConfig.sessionId}`,
-          "info"
-        );
-        await launchRepl(
-          root,
-          {
-            getFpsMetrics,
-            stats,
-            initialState,
-          },
-          {
-            debug: debug || debugToStderr,
-            commands,
-            initialTools: [],
-            initialMessages: [connectInfoMessage],
-            mcpClients: [],
-            autoConnectIdeFlag: ide,
-            mainThreadAgentDefinition,
-            disableSlashCommands,
-            directConnectConfig,
-            thinkingConfig,
-          },
-          renderAndRun
-        );
-        return;
-      } else if (feature("SSH_REMOTE") && _pendingSSH?.host) {
-        // `maximo ssh <host> [dir]` — probe remote, deploy binary if needed,
-        // spawn ssh with unix-socket -R forward to a local auth proxy, hand
-        // the REPL an SSHSession. Tools run remotely, UI renders locally.
-        // `--local` skips probe/deploy/ssh and spawns the current binary
-        // directly with the same env — e2e test of the proxy/auth plumbing.
-        const { createSSHSession, createLocalSSHSession, SSHSessionError } =
-          await import("./ssh/createSSHSession.js");
-        let sshSession;
-        try {
-          if (_pendingSSH.local) {
-            process.stderr.write("Starting local ssh-proxy test session...\n");
-            sshSession = createLocalSSHSession({
-              cwd: _pendingSSH.cwd,
-              permissionMode: _pendingSSH.permissionMode,
-              dangerouslySkipPermissions:
-                _pendingSSH.dangerouslySkipPermissions,
-            });
-          } else {
-            process.stderr.write(`Connecting to ${_pendingSSH.host}…\n`);
-            // In-place progress: \r + EL0 (erase to end of line). Final \n on
-            // success so the next message lands on a fresh line. No-op when
-            // stderr isn't a TTY (piped/redirected) — \r would just emit noise.
-            const isTTY = process.stderr.isTTY;
-            let hadProgress = false;
-            sshSession = await createSSHSession(
-              {
-                host: _pendingSSH.host,
-                cwd: _pendingSSH.cwd,
-                localVersion: MACRO.VERSION,
-                permissionMode: _pendingSSH.permissionMode,
-                dangerouslySkipPermissions:
-                  _pendingSSH.dangerouslySkipPermissions,
-                extraCliArgs: _pendingSSH.extraCliArgs,
-              },
-              isTTY
-                ? {
-                    onProgress: (msg) => {
-                      hadProgress = true;
-                      process.stderr.write(`\r  ${msg}\x1b[K`);
-                    },
-                  }
-                : {}
-            );
-            if (hadProgress) process.stderr.write("\n");
-          }
-          setOriginalCwd(sshSession.remoteCwd);
-          setCwdState(sshSession.remoteCwd);
-          setDirectConnectServerUrl(
-            _pendingSSH.local ? "local" : _pendingSSH.host
-          );
-        } catch (err) {
-          return await exitWithError(
-            root,
-            err instanceof SSHSessionError ? err.message : String(err),
-            () => gracefulShutdown(1)
-          );
-        }
-        const sshInfoMessage = createSystemMessage(
-          _pendingSSH.local
-            ? `Local ssh-proxy test session\ncwd: ${sshSession.remoteCwd}\nAuth: unix socket → local proxy`
-            : `SSH session to ${_pendingSSH.host}\nRemote cwd: ${sshSession.remoteCwd}\nAuth: unix socket -R → local proxy`,
-          "info"
-        );
-        await launchRepl(
-          root,
-          {
-            getFpsMetrics,
-            stats,
-            initialState,
-          },
-          {
-            debug: debug || debugToStderr,
-            commands,
-            initialTools: [],
-            initialMessages: [sshInfoMessage],
-            mcpClients: [],
-            autoConnectIdeFlag: ide,
-            mainThreadAgentDefinition,
-            disableSlashCommands,
-            sshSession,
-            thinkingConfig,
-          },
-          renderAndRun
-        );
-        return;
-      } else if (
-        feature("KAIROS") &&
-        _pendingAssistantChat &&
-        (_pendingAssistantChat.sessionId || _pendingAssistantChat.discover)
-      ) {
-        // `maximo assistant [sessionId]` — REPL as a pure viewer client
-        // of a remote assistant session. The agentic loop runs remotely; this
-        // process streams live events and POSTs messages. History is lazy-
-        // loaded by useAssistantHistory on scroll-up (no blocking fetch here).
-        const { discoverAssistantSessions } = await import(
-          "./assistant/sessionDiscovery.js"
-        );
-        let targetSessionId = _pendingAssistantChat.sessionId;
-
-        // Discovery flow — list bridge environments, filter sessions
-        if (!targetSessionId) {
-          let sessions;
-          try {
-            sessions = await discoverAssistantSessions();
-          } catch (e) {
-            return await exitWithError(
-              root,
-              `Failed to discover sessions: ${
-                e instanceof Error ? e.message : e
-              }`,
-              () => gracefulShutdown(1)
-            );
-          }
-          if (sessions.length === 0) {
-            let installedDir: string | null;
-            try {
-              installedDir = await launchAssistantInstallWizard(root);
-            } catch (e) {
-              return await exitWithError(
-                root,
-                `Assistant installation failed: ${
-                  e instanceof Error ? e.message : e
-                }`,
-                () => gracefulShutdown(1)
-              );
-            }
-            if (installedDir === null) {
-              await gracefulShutdown(0);
-              process.exit(0);
-            }
-            // The daemon needs a few seconds to spin up its worker and
-            // establish a bridge session before discovery will find it.
-            return await exitWithMessage(
-              root,
-              `Assistant installed in ${installedDir}. The daemon is starting up — run \`maximo assistant\` again in a few seconds to connect.`,
-              {
-                exitCode: 0,
-                beforeExit: () => gracefulShutdown(0),
-              }
-            );
-          }
-          if (sessions.length === 1) {
-            targetSessionId = sessions[0]!.id;
-          } else {
-            const picked = await launchAssistantSessionChooser(root, {
-              sessions,
-            });
-            if (!picked) {
-              await gracefulShutdown(0);
-              process.exit(0);
-            }
-            targetSessionId = picked;
-          }
-        }
-
-        // Auth — call prepareApiRequest() once for orgUUID, but use a
-        // getAccessToken closure for the token so reconnects get fresh tokens.
-        const { checkAndRefreshOAuthTokenIfNeeded, getMaximoAIOAuthTokens } =
-          await import("./utils/auth.js");
-        await checkAndRefreshOAuthTokenIfNeeded();
-        let apiCreds;
-        try {
-          apiCreds = await prepareApiRequest();
-        } catch (e) {
-          return await exitWithError(
-            root,
-            `Error: ${
-              e instanceof Error ? e.message : "Failed to authenticate"
-            }`,
-            () => gracefulShutdown(1)
-          );
-        }
-        const getAccessToken = (): string =>
-          getMaximoAIOAuthTokens()?.accessToken ?? apiCreds.accessToken;
-
-        // Brief mode activation: setKairosActive(true) satisfies BOTH opt-in
-        // and entitlement for isBriefEnabled() (BriefTool.ts:124-132).
-        setKairosActive(true);
-        setUserMsgOptIn(true);
-        setIsRemoteMode(true);
-        const remoteSessionConfig = createRemoteSessionConfig(
-          targetSessionId,
-          getAccessToken,
-          apiCreds.orgUUID,
-          /* hasInitialPrompt */ false,
-          /* viewerOnly */ true
-        );
-        const infoMessage = createSystemMessage(
-          `Attached to assistant session ${targetSessionId.slice(0, 8)}…`,
-          "info"
-        );
-        const assistantInitialState: AppState = {
-          ...initialState,
-          isBriefOnly: true,
-          kairosEnabled: false,
-          replBridgeEnabled: false,
-        };
-        const remoteCommands = filterCommandsForRemoteMode(commands);
-        await launchRepl(
-          root,
-          {
-            getFpsMetrics,
-            stats,
-            initialState: assistantInitialState,
-          },
-          {
-            debug: debug || debugToStderr,
-            commands: remoteCommands,
-            initialTools: [],
-            initialMessages: [infoMessage],
-            mcpClients: [],
-            autoConnectIdeFlag: ide,
-            mainThreadAgentDefinition,
-            disableSlashCommands,
-            remoteSessionConfig,
-            thinkingConfig,
-          },
-          renderAndRun
-        );
-        return;
       } else if (
         options.resume ||
         options.fromPr ||
@@ -5081,43 +4152,7 @@ async function run(): Promise<CommanderCommand> {
               : "normal"
           );
         }
-
-        // If launched via a deep link, show a provenance banner so the user
-        // knows the session originated externally. Linux xdg-open and
-        // browsers with "always allow" set dispatch the link with no OS-level
-        // confirmation, so this is the only signal the user gets that the
-        // prompt — and the working directory / MAXIMO.md it implies — came
-        // from an external source rather than something they typed.
-        let deepLinkBanner: ReturnType<typeof createSystemMessage> | null =
-          null;
-        if (feature("LODESTONE")) {
-          if (options.deepLinkOrigin) {
-            logEvent("maximo_deep_link_opened", {
-              has_prefill: Boolean(options.prefill),
-              has_repo: Boolean(options.deepLinkRepo),
-            });
-            deepLinkBanner = createSystemMessage(
-              buildDeepLinkBanner({
-                cwd: getCwd(),
-                prefillLength: options.prefill?.length,
-                repo: options.deepLinkRepo,
-                lastFetch:
-                  options.deepLinkLastFetch !== undefined
-                    ? new Date(options.deepLinkLastFetch)
-                    : undefined,
-              }),
-              "warning"
-            );
-          } else if (options.prefill) {
-            deepLinkBanner = createSystemMessage(
-              "Launched with a pre-filled prompt — review it before pressing Enter.",
-              "warning"
-            );
-          }
-        }
-        const initialMessages = deepLinkBanner
-          ? [deepLinkBanner, ...hookMessages]
-          : hookMessages.length > 0
+        const initialMessages = hookMessages.length > 0
           ? hookMessages
           : undefined;
         await launchRepl(
@@ -5171,49 +4206,6 @@ async function run(): Promise<CommanderCommand> {
         "--permission-mode-auto",
         "Shorthand: start in classifier auto mode (same as --permission-mode auto)",
       ).hideHelp(),
-    );
-  }
-  if (feature("PROACTIVE") || feature("KAIROS")) {
-    program.addOption(
-      new Option("--proactive", "Start in proactive autonomous mode")
-    );
-  }
-  if (feature("UDS_INBOX")) {
-    program.addOption(
-      new Option(
-        "--messaging-socket-path <path>",
-        "Unix domain socket path for the UDS messaging server (defaults to a tmp path)"
-      )
-    );
-  }
-  if (feature("KAIROS") || feature("KAIROS_BRIEF")) {
-    program.addOption(
-      new Option(
-        "--brief",
-        "Enable SendUserMessage tool for agent-to-user communication"
-      )
-    );
-  }
-  if (feature("KAIROS")) {
-    program.addOption(
-      new Option(
-        "--assistant",
-        "Force assistant mode (Agent SDK daemon use)"
-      ).hideHelp()
-    );
-  }
-  if (feature("KAIROS") || feature("KAIROS_CHANNELS")) {
-    program.addOption(
-      new Option(
-        "--channels <servers...>",
-        "MCP servers whose channel notifications (inbound push) should register this session. Space-separated server names."
-      ).hideHelp()
-    );
-    program.addOption(
-      new Option(
-        "--dangerously-load-development-channels <servers...>",
-        "Load channel servers not on the approved allowlist. For local channel development only. Shows a confirmation dialog at startup."
-      ).hideHelp()
     );
   }
 
@@ -5282,29 +4274,6 @@ async function run(): Promise<CommanderCommand> {
       "Create a remote session with the given description"
     ).hideHelp()
   );
-  if (feature("BRIDGE_MODE")) {
-    program.addOption(
-      new Option(
-        "--remote-control [name]",
-        "Start an interactive session with Remote Control enabled (optionally named)"
-      )
-        .argParser((value) => value || true)
-        .hideHelp()
-    );
-    program.addOption(
-      new Option("--rc [name]", "Alias for --remote-control")
-        .argParser((value) => value || true)
-        .hideHelp()
-    );
-  }
-  if (feature("HARD_FAIL")) {
-    program.addOption(
-      new Option(
-        "--hard-fail",
-        "Crash on logError calls instead of silently logging"
-      ).hideHelp()
-    );
-  }
   profileCheckpoint("run_main_options_built");
 
   // -p/--print mode: skip subcommand registration. The 52 subcommands
@@ -5444,203 +4413,16 @@ async function run(): Promise<CommanderCommand> {
     });
 
   // maximo server
-  if (feature("DIRECT_CONNECT")) {
-    program
-      .command("server")
-      .description("Start a Maximo Syntax session server")
-      .option("--port <number>", "HTTP port", "0")
-      .option("--host <string>", "Bind address", "0.0.0.0")
-      .option("--auth-token <token>", "Bearer token for auth")
-      .option("--unix <path>", "Listen on a unix domain socket")
-      .option(
-        "--workspace <dir>",
-        "Default working directory for sessions that do not specify cwd"
-      )
-      .option(
-        "--idle-timeout <ms>",
-        "Idle timeout for detached sessions in ms (0 = never expire)",
-        "600000"
-      )
-      .option(
-        "--max-sessions <n>",
-        "Maximum concurrent sessions (0 = unlimited)",
-        "32"
-      )
-      .action(
-        async (opts: {
-          port: string;
-          host: string;
-          authToken?: string;
-          unix?: string;
-          workspace?: string;
-          idleTimeout: string;
-          maxSessions: string;
-        }) => {
-          const { randomBytes } = await import("crypto");
-          const { startServer } = await import("./server/server.js");
-          const { SessionManager } = await import("./server/sessionManager.js");
-          const { DangerousBackend } = await import(
-            "./server/backends/dangerousBackend.js"
-          );
-          const { printBanner } = await import("./server/serverBanner.js");
-          const { createServerLogger } = await import("./server/serverLog.js");
-          const { writeServerLock, removeServerLock, probeRunningServer } =
-            await import("./server/lockfile.js");
-          const existing = await probeRunningServer();
-          if (existing) {
-            process.stderr.write(
-              `A maximo server is already running (pid ${existing.pid}) at ${existing.httpUrl}\n`
-            );
-            process.exit(1);
-          }
-          const authToken =
-            opts.authToken ??
-            `sk-ant-cc-${randomBytes(16).toString("base64url")}`;
-          const config = {
-            port: parseInt(opts.port, 10),
-            host: opts.host,
-            authToken,
-            unix: opts.unix,
-            workspace: opts.workspace,
-            idleTimeoutMs: parseInt(opts.idleTimeout, 10),
-            maxSessions: parseInt(opts.maxSessions, 10),
-          };
-          const backend = new DangerousBackend();
-          const sessionManager = new SessionManager(backend, {
-            idleTimeoutMs: config.idleTimeoutMs,
-            maxSessions: config.maxSessions,
-          });
-          const logger = createServerLogger();
-          const server = startServer(config, sessionManager, logger);
-          const actualPort = server.port ?? config.port;
-          printBanner(config, authToken, actualPort);
-          await writeServerLock({
-            pid: process.pid,
-            port: actualPort,
-            host: config.host,
-            httpUrl: config.unix
-              ? `unix:${config.unix}`
-              : `http://${config.host}:${actualPort}`,
-            startedAt: Date.now(),
-          });
-          let shuttingDown = false;
-          const shutdown = async () => {
-            if (shuttingDown) return;
-            shuttingDown = true;
-            // Stop accepting new connections before tearing down sessions.
-            server.stop(true);
-            await sessionManager.destroyAll();
-            await removeServerLock();
-            process.exit(0);
-          };
-          process.once("SIGINT", () => void shutdown());
-          process.once("SIGTERM", () => void shutdown());
-        }
-      );
-  }
 
   // `maximo ssh <host> [dir]` — registered here only so --help shows it.
   // The actual interactive flow is handled by early argv rewriting in main()
   // (parallels the DIRECT_CONNECT/cc:// pattern above). If commander reaches
   // this action it means the argv rewrite didn't fire (e.g. user ran
   // `maximo ssh` with no host) — just print usage.
-  if (feature("SSH_REMOTE")) {
-    program
-      .command("ssh <host> [dir]")
-      .description(
-        "Run Maximo Syntax on a remote host over SSH. Deploys the binary and " +
-          "tunnels API auth back through your local machine — no remote setup needed."
-      )
-      .option(
-        "--permission-mode <mode>",
-        "Permission mode for the remote session"
-      )
-      .option(
-        "--dangerously-skip-permissions",
-        "Skip all permission prompts on the remote (dangerous)"
-      )
-      .option(
-        "--local",
-        "e2e test mode — spawn the child CLI locally (skip ssh/deploy). " +
-          "Exercises the auth proxy and unix-socket plumbing without a remote host."
-      )
-      .action(async () => {
-        // Argv rewriting in main() should have consumed `ssh <host>` before
-        // commander runs. Reaching here means host was missing or the
-        // rewrite predicate didn't match.
-        process.stderr.write(
-          "Usage: maximo ssh <user@host | ssh-config-alias> [dir]\n\n" +
-            "Runs Maximo Syntax on a remote Linux host. You don't need to install\n" +
-            "anything on the remote or run `maximo auth login` there — the binary is\n" +
-            "deployed over SSH and API auth tunnels back through your local machine.\n"
-        );
-        process.exit(1);
-      });
-  }
 
   // maximo connect — subcommand only handles -p (headless) mode.
   // Interactive mode (without -p) is handled by early argv rewriting in main()
   // which redirects to the main command with full TUI support.
-  if (feature("DIRECT_CONNECT")) {
-    program
-      .command("open <cc-url>")
-      .description(
-        "Connect to a Maximo Syntax server (internal — use cc:// URLs)"
-      )
-      .option("-p, --print [prompt]", "Print mode (headless)")
-      .option(
-        "--output-format <format>",
-        "Output format: text, json, stream-json",
-        "text"
-      )
-      .action(
-        async (
-          ccUrl: string,
-          opts: {
-            print?: string | boolean;
-            outputFormat: string;
-          }
-        ) => {
-          const { parseConnectUrl } = await import(
-            "./server/parseConnectUrl.js"
-          );
-          const { serverUrl, authToken } = parseConnectUrl(ccUrl);
-          let connectConfig;
-          try {
-            const session = await createDirectConnectSession({
-              serverUrl,
-              authToken,
-              cwd: getOriginalCwd(),
-              dangerouslySkipPermissions:
-                _pendingConnect?.dangerouslySkipPermissions,
-            });
-            if (session.workDir) {
-              setOriginalCwd(session.workDir);
-              setCwdState(session.workDir);
-            }
-            setDirectConnectServerUrl(serverUrl);
-            connectConfig = session.config;
-          } catch (err) {
-            // biome-ignore lint/suspicious/noConsole: intentional error output
-            console.error(
-              err instanceof DirectConnectError ? err.message : String(err)
-            );
-            process.exit(1);
-          }
-          const { runConnectHeadless } = await import(
-            "./server/connectHeadless.js"
-          );
-          const prompt = typeof opts.print === "string" ? opts.print : "";
-          const interactive = opts.print === true;
-          await runConnectHeadless(
-            connectConfig,
-            prompt,
-            opts.outputFormat,
-            interactive
-          );
-        }
-      );
-  }
 
   // maximo auth
 
@@ -6119,41 +4901,6 @@ async function run(): Promise<CommanderCommand> {
   // false via the try/catch — but not before paying ~65ms of side effects
   // (25ms settings Zod parse + 40ms sync `security` keychain subprocess).
   // The dynamic visibility never worked; the command was always hidden.
-  if (feature("BRIDGE_MODE")) {
-    program
-      .command("remote-control", {
-        hidden: true,
-      })
-      .alias("rc")
-      .description(
-        "Connect your local environment for remote-control sessions via maximo.ai/code"
-      )
-      .action(async () => {
-        // Unreachable — cli.tsx fast-path handles this command before main.tsx loads.
-        // If somehow reached, delegate to bridgeMain.
-        const { bridgeMain } = await import("./bridge/bridgeMain.js");
-        await bridgeMain(process.argv.slice(3));
-      });
-  }
-  if (feature("KAIROS")) {
-    program
-      .command("assistant [sessionId]")
-      .description(
-        "Attach the REPL as a client to a running bridge session. Discovers sessions via API if no sessionId given."
-      )
-      .action(() => {
-        // Argv rewriting above should have consumed `assistant [id]`
-        // before commander runs. Reaching here means a root flag came first
-        // (e.g. `--debug assistant`) and the position-0 predicate
-        // didn't match. Print usage like the ssh stub does.
-        process.stderr.write(
-          "Usage: maximo assistant [sessionId]\n\n" +
-            "Attach the REPL as a viewer client to a running bridge session.\n" +
-            "Omit sessionId to discover and pick from available sessions.\n"
-        );
-        process.exit(1);
-      });
-  }
 
   // Doctor command - check installation health
   program
@@ -6325,55 +5072,9 @@ async function logTenguInit({
   }
 }
 function maybeActivateProactive(options: unknown): void {
-  if (
-    (feature("PROACTIVE") || feature("KAIROS")) &&
-    ((
-      options as {
-        proactive?: boolean;
-      }
-    ).proactive ||
-      isEnvTruthy(process.env.MAXIMO_SYNTAX_PROACTIVE))
-  ) {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const proactiveModule = require("./proactive/index.js");
-    if (!proactiveModule.isProactiveActive()) {
-      proactiveModule.activateProactive("command");
-    }
-  }
 }
 function maybeActivateBrief(options: unknown): void {
-  if (!(feature("KAIROS") || feature("KAIROS_BRIEF"))) return;
-  const briefFlag = (
-    options as {
-      brief?: boolean;
-    }
-  ).brief;
-  const briefEnv = isEnvTruthy(process.env.MAXIMO_SYNTAX_BRIEF);
-  if (!briefFlag && !briefEnv) return;
-  // --brief / MAXIMO_SYNTAX_BRIEF are explicit opt-ins: check entitlement,
-  // then set userMsgOptIn to activate the tool + prompt section. The env
-  // var also grants entitlement (isBriefEntitled() reads it), so setting
-  // MAXIMO_SYNTAX_BRIEF=1 alone force-enables for dev/testing — no GB gate
-  // needed. initialIsBriefOnly reads getUserMsgOptIn() directly.
-  // Conditional require: static import would leak the tool name string
-  // into external builds via BriefTool.ts → prompt.ts.
-  /* eslint-disable @typescript-eslint/no-require-imports */
-  const { isBriefEntitled } =
-    require("./tools/BriefTool/BriefTool.js") as typeof import("./tools/BriefTool/BriefTool.js");
-  /* eslint-enable @typescript-eslint/no-require-imports */
-  const entitled = isBriefEntitled();
-  if (entitled) {
-    setUserMsgOptIn(true);
-  }
-  // Fire unconditionally once intent is seen: enabled=false captures the
-  // "user tried but was gated" failure mode in Datadog.
-  logEvent("maximo_brief_mode_enabled", {
-    enabled: entitled,
-    gated: !entitled,
-    source: (briefEnv
-      ? "env"
-      : "flag") as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-  });
+  return;
 }
 function resetCursor() {
   const terminal = process.stderr.isTTY

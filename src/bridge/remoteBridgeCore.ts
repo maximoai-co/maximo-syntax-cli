@@ -28,7 +28,6 @@
  * REPL-only — daemon/print stay on env-based.
  */
 
-import { feature } from 'bun:bundle'
 import axios from 'axios'
 import {
   createV2ReplTransport,
@@ -729,9 +728,7 @@ export async function initEnvLessBridgeCore(
     logForDebugging(`[remote-bridge] Torn down (archive=${status})`)
     logForDiagnosticsNoPII('info', 'bridge_repl_v2_teardown')
     logEvent(
-      feature('CCR_MIRROR') && outboundOnly
-        ? 'maximo_ccr_mirror_teardown'
-        : 'maximo_bridge_repl_teardown',
+      'maximo_bridge_repl_teardown',
       {
         v2: true,
         archive_status:
@@ -745,19 +742,12 @@ export async function initEnvLessBridgeCore(
   }
   const unregister = registerCleanup(teardown)
 
-  if (feature('CCR_MIRROR') && outboundOnly) {
-    logEvent('maximo_ccr_mirror_started', {
-      v2: true,
-      expires_in_s: credentials.expires_in,
-    })
-  } else {
-    logEvent('maximo_bridge_repl_started', {
-      has_initial_messages: !!(initialMessages && initialMessages.length > 0),
-      v2: true,
-      expires_in_s: credentials.expires_in,
-      inProtectedNamespace: isInProtectedNamespace(),
-    })
-  }
+  logEvent('maximo_bridge_repl_started', {
+    has_initial_messages: !!(initialMessages && initialMessages.length > 0),
+    v2: true,
+    expires_in_s: credentials.expires_in,
+    inProtectedNamespace: isInProtectedNamespace(),
+  })
 
   // ── 10. Handle ──────────────────────────────────────────────────────────
   return {

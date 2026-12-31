@@ -1,4 +1,3 @@
-import { feature } from "bun:bundle";
 import type { ToolResultBlockParam } from "@anthropic-ai/sdk/resources/index.mjs";
 import uniqBy from "lodash-es/uniqBy.js";
 import { dirname } from "path";
@@ -105,14 +104,7 @@ import type { SkillToolProgress as Progress } from "../../types/tools.js";
 // feature('EXPERIMENTAL_SKILL_SEARCH') guards, so remoteSkillModules is
 // non-null at every call site.
 /* eslint-disable @typescript-eslint/no-require-imports */
-const remoteSkillModules = feature("EXPERIMENTAL_SKILL_SEARCH")
-  ? {
-      ...(require("../../services/skillSearch/remoteSkillState.js") as typeof import("../../services/skillSearch/remoteSkillState.js")),
-      ...(require("../../services/skillSearch/remoteSkillLoader.js") as typeof import("../../services/skillSearch/remoteSkillLoader.js")),
-      ...(require("../../services/skillSearch/telemetry.js") as typeof import("../../services/skillSearch/telemetry.js")),
-      ...(require("../../services/skillSearch/featureCheck.js") as typeof import("../../services/skillSearch/featureCheck.js")),
-    }
-  : null;
+const remoteSkillModules = null;
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 /**
@@ -137,13 +129,7 @@ async function executeForkedSkill(
     isBuiltIn || isBundled || isOfficialSkill ? commandName : "custom";
 
   const wasDiscoveredField =
-    feature("EXPERIMENTAL_SKILL_SEARCH") &&
-    remoteSkillModules!.isSkillSearchEnabled()
-      ? {
-          was_discovered:
-            context.discoveredSkillNames?.has(commandName) ?? false,
-        }
-      : {};
+    {};
   const pluginMarketplace = command.pluginInfo
     ? parsePluginIdentifier(command.pluginInfo.repository).marketplace
     : undefined;
@@ -608,13 +594,7 @@ export const SkillTool: Tool<InputSchema, Output, Progress> = buildTool({
       isBuiltIn || isBundled || isOfficialSkill ? commandName : "custom";
 
     const wasDiscoveredField =
-      feature("EXPERIMENTAL_SKILL_SEARCH") &&
-      remoteSkillModules!.isSkillSearchEnabled()
-        ? {
-            was_discovered:
-              context.discoveredSkillNames?.has(commandName) ?? false,
-          }
-        : {};
+      {};
     const pluginMarketplace =
       command?.type === "prompt" && command.pluginInfo
         ? parsePluginIdentifier(command.pluginInfo.repository).marketplace

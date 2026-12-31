@@ -200,11 +200,7 @@ import {
   getRainbowColor,
   isUltrathinkEnabled,
 } from "../../utils/thinking.js";
-import { findTokenBudgetPositions } from "../../utils/tokenBudget.js";
-import {
-  findUltraplanTriggerPositions,
-  findUltrareviewTriggerPositions,
-} from "../../utils/ultraplan/keyword.js";
+import { findUltrareviewTriggerPositions } from "../../utils/ultraplan/keyword.js";
 import { AutoModeOptInDialog } from "../AutoModeOptInDialog.js";
 import { BridgeDialog } from "../BridgeDialog.js";
 import { CommandPalette } from "../CommandPalette.js";
@@ -215,10 +211,7 @@ import {
 } from "../CoordinatorAgentStatus.js";
 import { getEffortNotificationText } from "../EffortIndicator.js";
 import { getFastIconString } from "../FastIcon.js";
-import { GlobalSearchDialog } from "../GlobalSearchDialog.js";
-import { HistorySearchDialog } from "../HistorySearchDialog.js";
 import { ModelPicker } from "../ModelPicker.js";
-import { QuickOpenDialog } from "../QuickOpenDialog.js";
 import TextInput from "../TextInput.js";
 import { ThinkingToggle } from "../ThinkingToggle.js";
 import { BackgroundTasksDialog } from "../tasks/BackgroundTasksDialog.js";
@@ -544,9 +537,7 @@ function PromptInput({
   const viewingAgentTaskId = useAppState((s) => s.viewingAgentTaskId);
   const viewSelectionMode = useAppState((s) => s.viewSelectionMode);
   const showSpinnerTree = useAppState((s) => s.expandedView) === "teammates";
-  const { companion: _companion, companionMuted } = feature("BUDDY")
-    ? getGlobalConfig()
-    : {
+  const { companion: _companion, companionMuted } = {
         companion: undefined,
         companionMuted: undefined,
       };
@@ -557,10 +548,7 @@ function PromptInput({
   // REPL.tsx) — teammate view falls back to SpinnerWithVerbInner which has
   // its own marginTop, so the gap stays even without ours.
   const briefOwnsGap =
-    feature("KAIROS") || feature("KAIROS_BRIEF")
-      ? // biome-ignore lint/correctness/useHookAtTopLevel: feature() is a compile-time constant
-        useAppState((s) => s.isBriefOnly) && !viewingAgentTaskId
-      : false;
+    false;
   const compactDensity =
     getGlobalConfig().displayMode === "compact" ||
     getGlobalConfig().uiDensity === "compact";
@@ -857,9 +845,7 @@ function PromptInput({
   const ultraplanLaunching = useAppState((s) => s.ultraplanLaunching);
   const ultraplanTriggers = useMemo(
     () =>
-      feature("ULTRAPLAN") && !ultraplanSessionUrl && !ultraplanLaunching
-        ? findUltraplanTriggerPositions(displayedValue)
-        : [],
+      [],
     [displayedValue, ultraplanSessionUrl, ultraplanLaunching]
   );
   const ultrareviewTriggers = useMemo(
@@ -887,7 +873,7 @@ function PromptInput({
   }, [displayedValue, commands]);
   const tokenBudgetTriggers = useMemo(
     () =>
-      feature("TOKEN_BUDGET") ? findTokenBudgetPositions(displayedValue) : [],
+      [],
     [displayedValue]
   );
   const knownChannelsVersion = useSyncExternalStore(
@@ -1104,19 +1090,6 @@ function PromptInput({
     }
 
     // Same rainbow treatment for the ultraplan keyword
-    if (feature("ULTRAPLAN")) {
-      for (const trigger of ultraplanTriggers) {
-        for (let i = trigger.start; i < trigger.end; i++) {
-          highlights.push({
-            start: i,
-            end: i + 1,
-            color: getRainbowColor(i - trigger.start),
-            shimmerColor: getRainbowColor(i - trigger.start, true),
-            priority: 10,
-          });
-        }
-      }
-    }
 
     // Same rainbow treatment for the ultrareview keyword
     for (const trigger of ultrareviewTriggers) {
@@ -1179,16 +1152,7 @@ function PromptInput({
     }
   }, [addNotification, removeNotification, thinkTriggers.length]);
   useEffect(() => {
-    if (feature("ULTRAPLAN") && ultraplanTriggers.length) {
-      addNotification({
-        key: "ultraplan-active",
-        text: "This prompt will launch an ultraplan session in Maximo Syntax on the web",
-        priority: "immediate",
-        timeoutMs: 5000,
-      });
-    } else {
-      removeNotification("ultraplan-active");
-    }
+    removeNotification("ultraplan-active");
   }, [addNotification, removeNotification, ultraplanTriggers.length]);
   useEffect(() => {
     if (isUltrareviewEnabled() && ultrareviewTriggers.length) {
@@ -2414,16 +2378,10 @@ function PromptInput({
   // Quick Open / Global Search. Hook calls are unconditional (Rules of Hooks);
   // the handler body is feature()-gated so the setState calls and component
   // references get tree-shaken in external builds.
-  const quickSearchActive = feature("QUICK_SEARCH")
-    ? !isModalOverlayActive
-    : false;
+  const quickSearchActive = false;
   useKeybinding(
     "app:quickOpen",
     () => {
-      if (feature("QUICK_SEARCH")) {
-        setShowQuickOpen(true);
-        setHelpOpen(false);
-      }
     },
     {
       context: "Global",
@@ -2433,10 +2391,6 @@ function PromptInput({
   useKeybinding(
     "app:globalSearch",
     () => {
-      if (feature("QUICK_SEARCH")) {
-        setShowGlobalSearch(true);
-        setHelpOpen(false);
-      }
     },
     {
       context: "Global",
@@ -2471,14 +2425,10 @@ function PromptInput({
   useKeybinding(
     "history:search",
     () => {
-      if (feature("HISTORY_PICKER")) {
-        setShowHistoryPicker(true);
-        setHelpOpen(false);
-      }
     },
     {
       context: "Global",
-      isActive: feature("HISTORY_PICKER") ? !isModalOverlayActive : false,
+      isActive: false,
     }
   );
 
@@ -2538,10 +2488,6 @@ function PromptInput({
         }
         switch (footerItemSelected) {
           case "companion":
-            if (feature("BUDDY")) {
-              selectFooterItem(null);
-              void onSubmit("/buddy");
-            }
             break;
           case "tasks":
             if (isTeammateMode) {
@@ -2759,10 +2705,7 @@ function PromptInput({
     });
   }, [effortNotificationText, addNotification, removeNotification]);
   useBuddyNotification();
-  const companionSpeaking = feature("BUDDY")
-    ? // biome-ignore lint/correctness/useHookAtTopLevel: feature() is a compile-time constant
-      useAppState((s) => s.companionReaction !== undefined)
-    : false;
+  const companionSpeaking = false;
   const { columns, rows } = useTerminalSize();
   const textInputColumns =
     columns - 3 - companionReservedColumns(columns, companionSpeaking);
@@ -3188,45 +3131,6 @@ function PromptInput({
         onRemove={(command) => remove([command])}
         onMove={(command, delta) => moveQueuedCommand(command, delta)}
         onSendNow={(command) => setQueuedCommandPriority(command, "now")}
-      />
-    );
-  }
-  if (feature("QUICK_SEARCH")) {
-    const insertWithSpacing = (text: string) => {
-      const cursorChar = input[cursorOffset - 1] ?? " ";
-      insertTextAtCursor(/\s/.test(cursorChar) ? text : ` ${text}`);
-    };
-    if (showQuickOpen) {
-      return (
-        <QuickOpenDialog
-          onDone={() => setShowQuickOpen(false)}
-          onInsert={insertWithSpacing}
-        />
-      );
-    }
-    if (showGlobalSearch) {
-      return (
-        <GlobalSearchDialog
-          onDone={() => setShowGlobalSearch(false)}
-          onInsert={insertWithSpacing}
-        />
-      );
-    }
-  }
-  if (feature("HISTORY_PICKER") && showHistoryPicker) {
-    return (
-      <HistorySearchDialog
-        initialQuery={input}
-        onSelect={(entry) => {
-          const entryMode = getModeFromInput(entry.display);
-          const value = getValueFromInput(entry.display);
-          onModeChange(entryMode);
-          trackAndSetInput(value);
-          setPastedContents(entry.pastedContents);
-          setCursorOffset(value.length);
-          setShowHistoryPicker(false);
-        }}
-        onCancel={() => setShowHistoryPicker(false)}
       />
     );
   }

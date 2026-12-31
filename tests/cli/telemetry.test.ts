@@ -200,3 +200,25 @@ test("X4: setting USER_TYPE=ant unlocks nothing", async () => {
     await mock.close();
   }
 }, T);
+
+test("X3: only the four build flags still in use appear in the source", () => {
+  const root = path.join(import.meta.dir, "../../src");
+  const on = new Set(["VOICE_MODE", "COORDINATOR_MODE", "TRANSCRIPT_CLASSIFIER", "MESSAGE_ACTIONS"]);
+  const off: string[] = [];
+  const walk = (dir: string) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.tsx?$/.test(e.name)) {
+        const code = fs.readFileSync(p, "utf8").split("\n").filter((l) => !/^\s*(\*|\/\*|\/\/)/.test(l)).map((l) => l.replace(/\/\/.*$/, "")).join("\n");
+        for (const m of code.matchAll(/\bfeature\(\s*['"]([A-Z0-9_]+)['"]\s*\)/g)) {
+          if (!on.has(m[1]!)) off.push(`${path.relative(root, p)}: ${m[1]}`);
+        }
+      }
+    }
+  };
+  walk(root);
+  expect(off).toEqual([]);
+  const build = fs.readFileSync(path.join(import.meta.dir, "../../scripts/build.ts"), "utf8");
+  for (const flag of on) expect(build).toContain(`${flag}: true`);
+});

@@ -24,12 +24,7 @@ import {
 } from "../../utils/config.js";
 import { normalizeApiKeyForConfig } from "../../utils/authPortable.js";
 import { getCurrentRealVersion } from "../../utils/autoUpdater.js";
-import {
-  getGlobalConfig,
-  getAutoUpdaterDisabledReason,
-  formatAutoUpdaterDisabledReason,
-  getRemoteControlAtStartup,
-} from "../../utils/config.js";
+import { getGlobalConfig, getAutoUpdaterDisabledReason, formatAutoUpdaterDisabledReason } from "../../utils/config.js";
 import chalk from "chalk";
 import {
   permissionModeTitle,
@@ -51,7 +46,6 @@ import {
   logEvent,
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 } from "src/services/analytics/index.js";
-import { isBridgeEnabled } from "../../bridge/bridgeEnabled.js";
 import { ThemePicker } from "../ThemePicker.js";
 import {
   useAppState,
@@ -230,11 +224,7 @@ export function Config({
   // sets userMsgOptIn if still entitled.
   /* eslint-disable @typescript-eslint/no-require-imports */
   const showDefaultViewPicker =
-    feature("KAIROS") || feature("KAIROS_BRIEF")
-      ? (
-          require("../../tools/BriefTool/BriefTool.js") as typeof import("../../tools/BriefTool/BriefTool.js")
-        ).isBriefEntitled()
-      : false;
+    false;
   /* eslint-enable @typescript-eslint/no-require-imports */
   const setAppState = useSetAppState();
   const [changes, setChanges] = useState<{
@@ -944,9 +934,7 @@ export function Config({
     {
       id: "notifChannel",
       label:
-        feature("KAIROS") || feature("KAIROS_PUSH_NOTIFICATION")
-          ? "Local notifications"
-          : "Notifications",
+        "Notifications",
       value: globalConfig.preferredNotifChannel,
       options: [
         "auto",
@@ -1001,58 +989,6 @@ export function Config({
         });
       },
     },
-    ...(feature("KAIROS") || feature("KAIROS_PUSH_NOTIFICATION")
-      ? [
-          {
-            id: "taskCompleteNotifEnabled",
-            label: "Push when idle",
-            value: globalConfig.taskCompleteNotifEnabled ?? false,
-            type: "boolean" as const,
-            onChange(taskCompleteNotifEnabled: boolean) {
-              saveGlobalConfig((current_10) => ({
-                ...current_10,
-                taskCompleteNotifEnabled,
-              }));
-              setGlobalConfig({
-                ...getGlobalConfig(),
-                taskCompleteNotifEnabled,
-              });
-            },
-          },
-          {
-            id: "inputNeededNotifEnabled",
-            label: "Push when input needed",
-            value: globalConfig.inputNeededNotifEnabled ?? false,
-            type: "boolean" as const,
-            onChange(inputNeededNotifEnabled: boolean) {
-              saveGlobalConfig((current_11) => ({
-                ...current_11,
-                inputNeededNotifEnabled,
-              }));
-              setGlobalConfig({
-                ...getGlobalConfig(),
-                inputNeededNotifEnabled,
-              });
-            },
-          },
-          {
-            id: "agentPushNotifEnabled",
-            label: "Push when Maximo decides",
-            value: globalConfig.agentPushNotifEnabled ?? false,
-            type: "boolean" as const,
-            onChange(agentPushNotifEnabled: boolean) {
-              saveGlobalConfig((current_12) => ({
-                ...current_12,
-                agentPushNotifEnabled,
-              }));
-              setGlobalConfig({
-                ...getGlobalConfig(),
-                agentPushNotifEnabled,
-              });
-            },
-          },
-        ]
-      : []),
     {
       id: "outputStyle",
       label: "Output style",
@@ -1318,66 +1254,6 @@ export function Config({
         })()
       : []),
     // Remote at startup toggle — gated on build flag + GrowthBook + policy
-    ...(feature("BRIDGE_MODE") && isBridgeEnabled()
-      ? [
-          {
-            id: "remoteControlAtStartup",
-            label: "Enable Remote Control for all sessions",
-            value:
-              globalConfig.remoteControlAtStartup === undefined
-                ? "default"
-                : String(globalConfig.remoteControlAtStartup),
-            options: ["true", "false", "default"],
-            type: "enum" as const,
-            onChange(selected_0: string) {
-              if (selected_0 === "default") {
-                // Unset the config key so it falls back to the platform default
-                saveGlobalConfig((current_20) => {
-                  if (current_20.remoteControlAtStartup === undefined)
-                    return current_20;
-                  const next_0 = {
-                    ...current_20,
-                  };
-                  delete next_0.remoteControlAtStartup;
-                  return next_0;
-                });
-                setGlobalConfig({
-                  ...getGlobalConfig(),
-                  remoteControlAtStartup: undefined,
-                });
-              } else {
-                const enabled_6 = selected_0 === "true";
-                saveGlobalConfig((current_21) => {
-                  if (current_21.remoteControlAtStartup === enabled_6)
-                    return current_21;
-                  return {
-                    ...current_21,
-                    remoteControlAtStartup: enabled_6,
-                  };
-                });
-                setGlobalConfig({
-                  ...getGlobalConfig(),
-                  remoteControlAtStartup: enabled_6,
-                });
-              }
-              // Sync to AppState so useReplBridge reacts immediately
-              const resolved = getRemoteControlAtStartup();
-              setAppState((prev_20) => {
-                if (
-                  prev_20.replBridgeEnabled === resolved &&
-                  !prev_20.replBridgeOutboundOnly
-                )
-                  return prev_20;
-                return {
-                  ...prev_20,
-                  replBridgeEnabled: resolved,
-                  replBridgeOutboundOnly: false,
-                };
-              });
-            },
-          },
-        ]
-      : []),
     ...(shouldShowExternalIncludesToggle
       ? [
           {

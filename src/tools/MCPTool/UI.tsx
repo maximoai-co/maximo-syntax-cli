@@ -1,12 +1,9 @@
-import { c as _c } from "react-compiler-runtime";
-import { feature } from 'bun:bundle';
 import figures from 'figures';
 import * as React from 'react';
 import type { z } from 'zod/v4';
 import { ProgressBar } from '../../components/design-system/ProgressBar.js';
 import { MessageResponse } from '../../components/MessageResponse.js';
-import { linkifyUrlsInText, OutputLine } from '../../components/shell/OutputLine.js';
-import { stringWidth } from '../../ink/stringWidth.js';
+import { OutputLine } from '../../components/shell/OutputLine.js';
 import { Ansi, Box, Text } from '../../ink.js';
 import type { ToolProgressData } from '../../Tool.js';
 import type { ProgressMessage } from '../../types/message.js';
@@ -48,9 +45,6 @@ export function renderToolUseMessage(input: z.infer<ReturnType<typeof inputSchem
   }
   return Object.entries(input).map(([key, value]) => {
     let rendered = jsonStringify(value);
-    if (feature('MCP_RICH_OUTPUT') && !verbose && rendered.length > MAX_INPUT_VALUE_CHARS) {
-      rendered = rendered.slice(0, MAX_INPUT_VALUE_CHARS).trimEnd() + '…';
-    }
     return `${key}: ${rendered}`;
   }).join(', ');
 }
@@ -122,7 +116,7 @@ export function renderToolResultMessage(output: string | MCPToolResult, _progres
       }
       // For text blocks and any other block types, extract text if available
       const textContent = item.type === 'text' && 'text' in item && item.text !== null && item.text !== undefined ? String(item.text) : '';
-      return feature('MCP_RICH_OUTPUT') ? <MCPTextOutput key={i} content={textContent} verbose={verbose} /> : <OutputLine key={i} content={textContent} verbose={verbose} />;
+      return <OutputLine key={i} content={textContent} verbose={verbose} />;
     });
 
     // Wrap array content in a column layout
@@ -136,7 +130,7 @@ export function renderToolResultMessage(output: string | MCPToolResult, _progres
         </MessageResponse>
       </Box>;
   } else {
-    contentElement = feature('MCP_RICH_OUTPUT') ? <MCPTextOutput content={mcpOutput} verbose={verbose} /> : <OutputLine content={mcpOutput} verbose={verbose} />;
+    contentElement = <OutputLine content={mcpOutput} verbose={verbose} />;
   }
   if (warningMessage) {
     return <Box flexDirection="column">
@@ -147,121 +141,6 @@ export function renderToolResultMessage(output: string | MCPToolResult, _progres
       </Box>;
   }
   return contentElement;
-}
-
-/**
- * Render MCP text output. Tries three strategies in order:
- * 1. If JSON wraps a single dominant text payload (e.g. slack's
- *    {"messages":"line1\nline2..."}), unwrap and let OutputLine truncate.
- * 2. If JSON is a small flat-ish object, render as aligned key: value.
- * 3. Otherwise fall through to OutputLine (pretty-print + truncate).
- */
-function MCPTextOutput(t0) {
-  const $ = _c(18);
-  const {
-    content,
-    verbose
-  } = t0;
-  let t1;
-  if ($[0] !== content || $[1] !== verbose) {
-    t1 = Symbol.for("react.early_return_sentinel");
-    bb0: {
-      const unwrapped = tryUnwrapTextPayload(content);
-      if (unwrapped !== null) {
-        const t2 = unwrapped.extras.length > 0 && <Text dimColor={true}>{unwrapped.extras.map(_temp).join(" \xB7 ")}</Text>;
-        let t3;
-        if ($[3] !== unwrapped || $[4] !== verbose) {
-          t3 = <OutputLine content={unwrapped.body} verbose={verbose} linkifyUrls={true} />;
-          $[3] = unwrapped;
-          $[4] = verbose;
-          $[5] = t3;
-        } else {
-          t3 = $[5];
-        }
-        let t4;
-        if ($[6] !== t2 || $[7] !== t3) {
-          t4 = <MessageResponse><Box flexDirection="column">{t2}{t3}</Box></MessageResponse>;
-          $[6] = t2;
-          $[7] = t3;
-          $[8] = t4;
-        } else {
-          t4 = $[8];
-        }
-        t1 = t4;
-        break bb0;
-      }
-    }
-    $[0] = content;
-    $[1] = verbose;
-    $[2] = t1;
-  } else {
-    t1 = $[2];
-  }
-  if (t1 !== Symbol.for("react.early_return_sentinel")) {
-    return t1;
-  }
-  let t2;
-  if ($[9] !== content) {
-    t2 = Symbol.for("react.early_return_sentinel");
-    bb1: {
-      const flat = tryFlattenJson(content);
-      if (flat !== null) {
-        const maxKeyWidth = Math.max(...flat.map(_temp2));
-        let t3;
-        if ($[11] !== maxKeyWidth) {
-          t3 = (t4, i) => {
-            const [key, value] = t4;
-            return <Text key={i}><Text dimColor={true}>{key.padEnd(maxKeyWidth)}: </Text><Ansi>{linkifyUrlsInText(value)}</Ansi></Text>;
-          };
-          $[11] = maxKeyWidth;
-          $[12] = t3;
-        } else {
-          t3 = $[12];
-        }
-        const t4 = <Box flexDirection="column">{flat.map(t3)}</Box>;
-        let t5;
-        if ($[13] !== t4) {
-          t5 = <MessageResponse>{t4}</MessageResponse>;
-          $[13] = t4;
-          $[14] = t5;
-        } else {
-          t5 = $[14];
-        }
-        t2 = t5;
-        break bb1;
-      }
-    }
-    $[9] = content;
-    $[10] = t2;
-  } else {
-    t2 = $[10];
-  }
-  if (t2 !== Symbol.for("react.early_return_sentinel")) {
-    return t2;
-  }
-  let t3;
-  if ($[15] !== content || $[16] !== verbose) {
-    t3 = <OutputLine content={content} verbose={verbose} linkifyUrls={true} />;
-    $[15] = content;
-    $[16] = verbose;
-    $[17] = t3;
-  } else {
-    t3 = $[17];
-  }
-  return t3;
-}
-
-/**
- * Parse content as a JSON object and return its entries. Null if content
- * doesn't parse, isn't an object, is too large, or has 0/too-many keys.
- */
-function _temp2(t0) {
-  const [k_0] = t0;
-  return stringWidth(k_0);
-}
-function _temp(t0) {
-  const [k, v] = t0;
-  return `${k}: ${v}`;
 }
 function parseJsonEntries(content: string, {
   maxChars,
