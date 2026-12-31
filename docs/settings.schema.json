@@ -55,6 +55,10 @@
       "description": "Turn on the built-in read-only Explore (code search) and Plan (design) sub-agents (default: false). Plan mode uses them when on.",
       "type": "boolean"
     },
+    "loadOtherToolAgents": {
+      "description": "Also load agents from .agents/agents and .claude/agents (project and home folders). Maximo's own agents win; a clashing name stays available as provider:name (default: true).",
+      "type": "boolean"
+    },
     "agentStreamText": {
       "description": "Forward a sub-agent's text to the parent's output: whole messages in the terminal and stream-json, and streaming deltas with --include-partial-messages (default: false).",
       "type": "boolean"

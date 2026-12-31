@@ -1,4 +1,9 @@
 import { feature } from "bun:bundle";
+import {
+  loadOtherToolAgentFiles,
+  nameForOtherToolAgent,
+  type OtherToolProvider,
+} from "./agentCompatibility.js";
 import memoize from "lodash-es/memoize.js";
 import { basename } from "path";
 import type { SettingSource } from "src/utils/settings/constants.js";
@@ -155,6 +160,8 @@ export type CustomAgentDefinition = BaseAgentDefinition & {
   source: SettingSource;
   filename?: string;
   baseDir?: string;
+  /** A10: set when the file came from another tool's folder. */
+  otherToolProvider?: OtherToolProvider;
 };
 
 // Plugin agents - similar to custom but with plugin metadata, prompt stored via closure
@@ -365,10 +372,55 @@ export const getAgentDefinitionsWithOverrides = memoize(
 
       const builtInAgents = getBuiltInAgents();
 
+      // A10: agents from other tools' folders, under names Maximo's own
+      // agents don't use.
+      const otherToolAgents: CustomAgentDefinition[] = [];
+      const taken = new Set<string>(
+        [...builtInAgents, ...pluginAgents, ...customAgents].map(
+          (a) => a.agentType
+        )
+      );
+      for (const file of await loadOtherToolAgentFiles(cwd)) {
+        const parsed = parseAgentFromMarkdown(
+          file.filePath,
+          file.baseDir,
+          file.frontmatter,
+          file.content,
+          file.source
+        );
+        if (!parsed) {
+          if (file.frontmatter["name"]) {
+            failedFiles.push({
+              path: file.filePath,
+              error: getParseError(file.frontmatter),
+            });
+          }
+          continue;
+        }
+        const name = nameForOtherToolAgent(
+          parsed.agentType,
+          file.provider,
+          taken
+        );
+        if (!name) {
+          logForDebugging(
+            `Skipping agent ${parsed.agentType} from ${file.filePath}: a more specific ${file.provider} agent has that name`
+          );
+          continue;
+        }
+        taken.add(name);
+        otherToolAgents.push({
+          ...parsed,
+          agentType: name,
+          otherToolProvider: file.provider,
+        } as CustomAgentDefinition);
+      }
+
       const allAgentsList: AgentDefinition[] = [
         ...builtInAgents,
         ...pluginAgents,
         ...customAgents,
+        ...otherToolAgents,
       ];
 
       const activeAgents = getActiveAgentsFromList(allAgentsList);

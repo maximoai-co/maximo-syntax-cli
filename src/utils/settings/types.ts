@@ -336,6 +336,12 @@ export const SettingsSchema = lazySchema(() =>
         .describe(
           "Turn on the built-in read-only Explore (code search) and Plan (design) sub-agents (default: false). Plan mode uses them when on."
         ),
+      loadOtherToolAgents: z
+        .boolean()
+        .optional()
+        .describe(
+          "Also load agents from .agents/agents and .claude/agents (project and home folders). Maximo's own agents win; a clashing name stays available as provider:name (default: true)."
+        ),
       agentStreamText: z
         .boolean()
         .optional()

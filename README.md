@@ -213,6 +213,16 @@ fields `outcome`, `turns`, `maxTurns`, `totalUsage` and `costUSD` on the
 tool result. A run stopped by a budget (below) is `partial_budget` and its
 `budgetStop` field says which one.
 
+### Agents from other tools
+
+Agent files in `.agents/agents` and `.claude/agents` (in the project, up to
+the repository root, and in your home folder) are loaded alongside
+`.maximo/agents` and read the same way. Maximo's own agents always win a name:
+if another folder has an agent with the same name, it is still available as
+`claude:<name>` or `agents:<name>`. Between the other folders, `.agents` comes
+before `.claude`. Turn this off with `"loadOtherToolAgents": false` or
+`MAXIMO_SYNTAX_OTHER_TOOL_AGENTS=0`.
+
 ### Built-in Explore and Plan agents
 
 Two read-only helpers can be turned on: **Explore** searches the code and

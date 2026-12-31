@@ -681,3 +681,77 @@ describe("A9: what each agent did", () => {
     }
   }, T);
 });
+
+describe("A10: agents from other tools' folders", () => {
+  let dir: string;
+  let otherHome: ReturnType<typeof makeHome>;
+  const agentToolText = (body: any) => JSON.stringify(body.tools?.find((t: any) => (t.function?.name ?? t.name) === "Agent") ?? {});
+  const writeIn = (root: string, cfg: string, name: string, marker: string) => {
+    const d = path.join(root, cfg, "agents");
+    fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, `${name}.md`), `---\nname: ${name}\ndescription: ${name} from ${cfg}\ntools: Glob\n---\n${marker}. Answer at once.\n`);
+  };
+  beforeAll(() => {
+    otherHome = makeHome();
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "msc-a10-"));
+    writeIn(dir, ".maximo", "reviewer", "MAXIMO-REVIEWER");
+    writeIn(dir, ".claude", "reviewer", "CLAUDE-REVIEWER");
+    writeIn(dir, ".claude", "helper", "CLAUDE-HELPER");
+    writeIn(dir, ".agents", "helper", "AGENTS-HELPER");
+    writeIn(otherHome.home, ".claude", "homebody", "HOME-CLAUDE");
+  });
+  afterAll(() => {
+    otherHome?.cleanup();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  test("they are offered; Maximo's own agent keeps its name and the other one gets claude:", async () => {
+    const mock = await startMockModel(() => ({ text: "done" }));
+    try {
+      const r = await runPrompt("go", { env: mockEnv(otherHome, mock), cwd: dir, timeoutMs: T });
+      expect(r.code).toBe(0);
+      const desc = agentToolText(mock.requests[0]);
+      expect(desc).toContain("reviewer: reviewer from .maximo");
+      expect(desc).toContain("claude:reviewer: reviewer from .claude");
+      // .agents beats .claude for the bare name; the .claude one stays reachable.
+      expect(desc).toContain("helper: helper from .agents");
+      expect(desc).toContain("claude:helper: helper from .claude");
+      // Home folders count too.
+      expect(desc).toContain("homebody: homebody from .claude");
+    } finally {
+      await mock.close();
+    }
+  }, T);
+
+  test("a provider-qualified agent runs with its own prompt", async () => {
+    const mock = await startMockModel((body: any) => {
+      if (isSub(body, "CLAUDE-REVIEWER")) return { text: "claude-reviewer-answer" };
+      if (isSub(body, "MAXIMO-REVIEWER")) return { text: "wrong-agent" };
+      return lastIsTool(body) ? { text: "parent-done" } : callAgent("claude:reviewer");
+    });
+    try {
+      const r = await runPrompt("go", { env: mockEnv(otherHome, mock), cwd: dir, timeoutMs: T });
+      expect(r.code).toBe(0);
+      expect(toolText(mock.requests.at(-1))).toContain("claude-reviewer-answer");
+      expect(mock.requests.some((b: any) => isSub(b, "MAXIMO-REVIEWER"))).toBe(false);
+    } finally {
+      await mock.close();
+    }
+  }, T);
+
+  test("turned off: only Maximo's folder is read", async () => {
+    const mock = await startMockModel(() => ({ text: "done" }));
+    try {
+      const env = mockEnv(otherHome, mock, { MAXIMO_SYNTAX_OTHER_TOOL_AGENTS: "0" });
+      const r = await runPrompt("go", { env, cwd: dir, timeoutMs: T });
+      expect(r.code).toBe(0);
+      const desc = agentToolText(mock.requests[0]);
+      expect(desc).toContain("reviewer: reviewer from .maximo");
+      expect(desc).not.toContain("claude:reviewer");
+      expect(desc).not.toContain("helper");
+      expect(desc).not.toContain("homebody");
+    } finally {
+      await mock.close();
+    }
+  }, T);
+});
