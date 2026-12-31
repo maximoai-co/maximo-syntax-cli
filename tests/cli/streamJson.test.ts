@@ -40,10 +40,15 @@ function oneToolCall(name: string, args: Record<string, unknown>) {
   );
 }
 
-async function runWithTool(name: string, args: Record<string, unknown>, extraArgs: string[] = []) {
+async function runWithTool(
+  name: string,
+  args: Record<string, unknown>,
+  extraArgs: string[] = [],
+  extraEnv: Record<string, string> = {}
+) {
   const mock = await oneToolCall(name, args);
   try {
-    const r = await runPrompt("go", { env: mockEnv(home, mock), cwd: work, extraArgs });
+    const r = await runPrompt("go", { env: mockEnv(home, mock, extraEnv), cwd: work, extraArgs });
     const toolResult = r.events.find((e: any) => e.type === "user")?.message?.content?.[0];
     return { ...r, toolResult, mock };
   } finally {
@@ -133,6 +138,52 @@ describe("core tools", () => {
       expect(String(content.toolResult.content)).toContain("alpha.txt:1:needle here");
       const none = await runWithTool("Grep", { pattern: "no-such-text-anywhere", output_mode: "files_with_matches" });
       expect(String(none.toolResult.content)).toContain("No files found");
+    },
+    T
+  );
+});
+
+describe("search without a ripgrep binary", () => {
+  const js = { MAXIMO_SYNTAX_RIPGREP: "js" };
+  const NOTE = "ripgrep was not found";
+
+  test(
+    "Glob and Grep still work and say once that they used the fallback",
+    async () => {
+      const glob = await runWithTool("Glob", { pattern: "**/*.md" }, [], js);
+      const [first, ...rest] = String(glob.toolResult.content).split("\n\n");
+      expect(first).toBe("sub/beta.md");
+      expect(rest.join("\n")).toContain(NOTE);
+      const grep = await runWithTool("Grep", { pattern: "needle", output_mode: "files_with_matches" }, [], js);
+      const lines = String(grep.toolResult.content).split("\n\n")[0]!.split("\n");
+      expect(lines[0]).toBe("Found 2 files");
+      expect(lines.slice(1).sort()).toEqual(["alpha.txt", "sub/beta.md"]);
+    },
+    T
+  );
+
+  test(
+    "custom agents in .maximo/agents load without ripgrep",
+    async () => {
+      const agents = path.join(work, ".maximo", "agents");
+      fs.mkdirSync(agents, { recursive: true });
+      fs.writeFileSync(
+        path.join(agents, "contract-reviewer.md"),
+        "---\nname: contract-reviewer\ndescription: Reviews things for the contract test\n---\nYou review things.\n"
+      );
+      try {
+        for (const env of [{}, js]) {
+          const mock = await startMockModel(() => ({ text: "ok" }));
+          try {
+            const r = await runPrompt("hi", { env: mockEnv(home, mock, env), cwd: work });
+            expect(r.events[0].agents).toContain("contract-reviewer");
+          } finally {
+            await mock.close();
+          }
+        }
+      } finally {
+        fs.rmSync(path.join(work, ".maximo"), { recursive: true, force: true });
+      }
     },
     T
   );

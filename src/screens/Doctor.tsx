@@ -370,13 +370,24 @@ export function Doctor(t0) {
   } else {
     t15 = $[28];
   }
-  const t16 = diagnostic.ripgrepStatus.working ? "OK" : "Not working";
+  const rgStatus: { working: boolean; mode: string; systemPath: string | null } =
+    diagnostic.ripgrepStatus;
+  const t16 =
+    rgStatus.mode === "js-fallback"
+      ? "Slow built-in fallback (ripgrep not found)"
+      : rgStatus.working
+      ? "OK"
+      : "Not working";
   const t17 =
-    diagnostic.ripgrepStatus.mode === "embedded"
+    rgStatus.mode === "embedded"
       ? "bundled"
-      : diagnostic.ripgrepStatus.mode === "builtin"
+      : rgStatus.mode === "builtin"
       ? "vendor"
-      : diagnostic.ripgrepStatus.systemPath || "system";
+      : rgStatus.mode === "package"
+      ? "@vscode/ripgrep"
+      : rgStatus.mode === "js-fallback"
+      ? "JavaScript"
+      : rgStatus.systemPath || "system";
   let t18;
   if ($[29] !== t16 || $[30] !== t17) {
     t18 = (
