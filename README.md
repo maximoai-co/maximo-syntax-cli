@@ -299,6 +299,20 @@ even if its file lists it. An agent can name the types it may start, such as
 type. Every level adds cost, so keep budgets (`maxTokens`, `maxCostUSD`) on
 agents that delegate.
 
+### Orchestrator mode (experimental)
+
+Start with `--orchestrator` (or set `"orchestratorMode": true`, or
+`MAXIMO_SYNTAX_ORCHESTRATOR=1`) and the main agent stops doing the work
+itself. It writes a plan on the shared task list, sends `worker` agents off
+in parallel (implementation workers each get their own git worktree and
+branch), merges their branches, and has a `checker` agent, which can't edit
+files, verify the result before it reports back. Workers run in the
+background and their results come back as they finish. Your own agents
+stay available. It uses noticeably more tokens than a normal session and
+suits large tasks that split into independent parts; work where every step
+depends on the last fits it less well. Measure it on your tasks with the
+multi-agent evals before relying on it.
+
 ### Long results
 
 When a sub-agent's report is longer than 20,000 characters, the whole report is

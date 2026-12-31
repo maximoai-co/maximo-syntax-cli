@@ -45,6 +45,7 @@ Options:
   -n, --name <name>                                 Set a display name for this session (shown in /resume and terminal title)
   --no-chrome                                       Disable Maximo in Chrome integration
   --no-session-persistence                          Disable session persistence - sessions will not be saved to disk and cannot be resumed (only works with --print)
+  --orchestrator                                    Experimental: the main agent plans on the shared task list, runs workers in parallel (each implementation worker in its own git worktree) and has a checker verify the result. Same as the setting orchestratorMode or MAXIMO_SYNTAX_ORCHESTRATOR=1.
   --output-format <format>                          Output format (only works with --print): "text" (default), "json" (single result), or "stream-json" (realtime streaming) (choices: "text", "json", "stream-json")
   --permission-mode <mode>                          Permission mode to use for the session (choices: "acceptEdits", "bypassPermissions", "default", "dontAsk", "plan", "auto")
   --plugin-dir <path>                               Load plugins from a directory for this session only (repeatable: --plugin-dir A --plugin-dir B) (default: [])

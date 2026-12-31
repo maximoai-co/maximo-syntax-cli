@@ -907,3 +907,85 @@ describe("A13: nested sub-agents with a depth limit", () => {
     }
   }, T);
 });
+
+describe("A14: orchestrator mode (opt-in)", () => {
+  let dir: string;
+  let oHome: ReturnType<typeof makeHome>;
+  beforeAll(() => {
+    oHome = makeHome();
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "msc-a14-"));
+    fs.writeFileSync(path.join(dir, "a.txt"), "x\n");
+  });
+  afterAll(() => {
+    oHome?.cleanup();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  test("off by default: the usual tools and agents", async () => {
+    const mock = await startMockModel(() => ({ text: "done" }));
+    try {
+      const r = await runPrompt("go", { env: mockEnv(oHome, mock), cwd: dir, timeoutMs: T });
+      expect(r.code).toBe(0);
+      const names = toolNames(mock.requests[0]);
+      expect(names).toContain("Read");
+      expect(names).not.toContain("TaskCreate");
+      expect(systemText(mock.requests[0])).not.toContain("You are a **coordinator**");
+    } finally {
+      await mock.close();
+    }
+  }, T);
+
+  test("--orchestrator: plans with the task list, runs a worker, gets its result back", async () => {
+    const mock = await startMockModel((body: any) => {
+      if (systemText(body).includes("You are a worker for Maximo Syntax")) return { text: "WORKER-RESULT-42" };
+      const msgs = JSON.stringify(body.messages ?? []);
+      if (msgs.includes("WORKER-RESULT-42")) return { text: "orchestrator-done" };
+      if (lastIsTool(body)) return { text: "launched" };
+      return { toolCalls: [{ name: "Agent", arguments: { description: "look around", prompt: "list files", subagent_type: "worker" } }] };
+    });
+    try {
+      const r = await runPrompt("go", { env: mockEnv(oHome, mock), cwd: dir, timeoutMs: T, extraArgs: ["--orchestrator"] });
+      expect(r.code).toBe(0);
+      const first = mock.requests[0];
+      expect(systemText(first)).toContain("You are a **coordinator**");
+      expect(systemText(first)).toContain("checker");
+      // The coordinator only manages work: agents, messages, stopping and the task list.
+      const names = toolNames(first).sort();
+      expect(names).toContain("Agent");
+      expect(names).toContain("TaskCreate");
+      expect(names).not.toContain("Read");
+      expect(names).not.toContain("Bash");
+      const agentDesc = JSON.stringify(first.tools.find((t: any) => (t.function?.name ?? t.name) === "Agent"));
+      expect(agentDesc).toContain("worker:");
+      expect(agentDesc).toContain("checker:");
+      // The worker ran with real tools and the shared task list.
+      const worker = mock.requests.find((b: any) => systemText(b).includes("You are a worker for Maximo Syntax"));
+      expect(worker).toBeDefined();
+      expect(toolNames(worker)).toContain("Read");
+      // Task tools may be deferred behind ToolSearch; either way they're offered.
+      expect(toolNames(worker).includes("TaskUpdate") || JSON.stringify(worker).includes("TaskUpdate")).toBe(true);
+      // Its result came back to the coordinator.
+      expect(mock.requests.some((b: any) => !systemText(b).includes("You are a worker") && JSON.stringify(b.messages).includes("WORKER-RESULT-42"))).toBe(true);
+    } finally {
+      await mock.close();
+    }
+  }, T);
+
+  test("the setting turns it on too, and MAXIMO_SYNTAX_ORCHESTRATOR=0 wins over it", async () => {
+    fs.mkdirSync(path.join(dir, ".maximo"), { recursive: true });
+    fs.writeFileSync(path.join(dir, ".maximo", "settings.json"), JSON.stringify({ orchestratorMode: true }));
+    try {
+      const mock = await startMockModel(() => ({ text: "done" }));
+      try {
+        await runPrompt("go", { env: mockEnv(oHome, mock), cwd: dir, timeoutMs: T });
+        expect(systemText(mock.requests[0])).toContain("You are a **coordinator**");
+        await runPrompt("go", { env: mockEnv(oHome, mock, { MAXIMO_SYNTAX_ORCHESTRATOR: "0" }), cwd: dir, timeoutMs: T });
+        expect(systemText(mock.requests.at(-1))).not.toContain("You are a **coordinator**");
+      } finally {
+        await mock.close();
+      }
+    } finally {
+      fs.rmSync(path.join(dir, ".maximo"), { recursive: true, force: true });
+    }
+  }, T);
+});

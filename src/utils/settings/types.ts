@@ -360,6 +360,12 @@ export const SettingsSchema = lazySchema(() =>
         .describe(
           "Let the model continue a finished sub-agent with SendMessage even when agent teams are off (default: true)."
         ),
+      orchestratorMode: z
+        .boolean()
+        .optional()
+        .describe(
+          "Experimental: the main agent plans on the shared task list, runs workers in parallel (implementation workers in their own git worktrees) and has a checker verify the result (default: false)."
+        ),
       maxAgentDepth: z
         .number()
         .int()

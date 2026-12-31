@@ -617,7 +617,6 @@
   "src/tools/AgentTool/agentToolParams.test.ts": 2,
   "src/tools/AgentTool/agentToolUtils.ts": 4,
   "src/tools/AgentTool/built-in/claudeCodeGuideAgent.ts": 1,
-  "src/tools/AgentTool/builtInAgents.ts": 1,
   "src/tools/AgentTool/forkSubagent.ts": 3,
   "src/tools/AgentTool/resumeAgent.ts": 2,
   "src/tools/AgentTool/runAgent.ts": 4,

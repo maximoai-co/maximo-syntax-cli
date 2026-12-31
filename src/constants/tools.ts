@@ -53,6 +53,14 @@ export const CUSTOM_AGENT_DISALLOWED_TOOLS = new Set([
 /*
  * Async Agent Tool Availability Status (Source of Truth)
  */
+/** A14: tools for the shared task list (coordinator and its workers). */
+export const SHARED_TASK_LIST_TOOLS = [
+  TASK_CREATE_TOOL_NAME,
+  TASK_GET_TOOL_NAME,
+  TASK_LIST_TOOL_NAME,
+  TASK_UPDATE_TOOL_NAME,
+]
+
 export const ASYNC_AGENT_ALLOWED_TOOLS = new Set([
   FILE_READ_TOOL_NAME,
   WEB_SEARCH_TOOL_NAME,
@@ -111,4 +119,6 @@ export const COORDINATOR_MODE_ALLOWED_TOOLS = new Set([
   TASK_STOP_TOOL_NAME,
   SEND_MESSAGE_TOOL_NAME,
   SYNTHETIC_OUTPUT_TOOL_NAME,
+  // A14: the coordinator plans on the shared task list.
+  ...SHARED_TASK_LIST_TOOLS,
 ])

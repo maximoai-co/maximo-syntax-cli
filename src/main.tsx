@@ -1352,6 +1352,11 @@ async function run(): Promise<CommanderCommand> {
       () => true
     )
     .option(
+      "--orchestrator",
+      "Experimental: the main agent plans on the shared task list, runs workers in parallel (each implementation worker in its own git worktree) and has a checker verify the result. Same as the setting orchestratorMode or MAXIMO_SYNTAX_ORCHESTRATOR=1.",
+      () => true
+    )
+    .option(
       "--bare",
       "Minimal mode: skip hooks, LSP, plugin sync, attribution, auto-memory, background prefetches, keychain reads, and MAXIMO.md auto-discovery. Sets MAXIMO_SYNTAX_SIMPLE=1. The active provider must be configured explicitly; OAuth and keychain credentials are not read. Skills still resolve via /skill-name. Explicitly provide context via: --system-prompt[-file], --append-system-prompt[-file], --add-dir (MAXIMO.md dirs), --mcp-config, --settings, --agents, --plugin-dir.",
       () => true
@@ -1724,6 +1729,30 @@ async function run(): Promise<CommanderCommand> {
         ).bare
       ) {
         process.env.MAXIMO_SYNTAX_SIMPLE = "1";
+      }
+
+      // A14: orchestrator mode must be on before tools, agents and the
+      // system prompt are built.
+      {
+        const { isOrchestratorRequested, enterOrchestratorMode } = await import(
+          "./coordinator/orchestrator.js"
+        );
+        let orchestratorSettings: { orchestratorMode?: unknown } = {};
+        try {
+          orchestratorSettings = getInitialSettings() as {
+            orchestratorMode?: unknown;
+          };
+        } catch {
+          // Settings errors are reported elsewhere.
+        }
+        if (
+          isOrchestratorRequested({
+            flag: (options as { orchestrator?: boolean }).orchestrator,
+            settings: orchestratorSettings,
+          })
+        ) {
+          enterOrchestratorMode();
+        }
       }
 
       // Ignore "code" as a prompt - treat it the same as no prompt

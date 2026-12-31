@@ -128,6 +128,14 @@ const getCoordinatorUserContext: (
   : () => ({});
 /* eslint-enable @typescript-eslint/no-require-imports */
 
+/** A14: the coordinator prompt when orchestrator mode is on, else null. */
+function getCoordinatorSystemPromptIfActive(): string[] | null {
+  if (!feature("COORDINATOR_MODE")) return null;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const mod = require("./coordinator/coordinatorMode.js") as typeof import("./coordinator/coordinatorMode.js");
+  return mod.isCoordinatorMode() ? [mod.getCoordinatorSystemPrompt()] : null;
+}
+
 // Dead code elimination: conditional import for snip compaction
 /* eslint-disable @typescript-eslint/no-require-imports */
 const snipModule = feature("HISTORY_SNIP")
@@ -350,8 +358,14 @@ export class QueryEngine {
         ? await loadMemoryPrompt()
         : null;
 
+    // A14: in orchestrator (coordinator) mode print mode uses the
+    // coordinator prompt too, as the terminal UI does.
+    const basePrompt =
+      customPrompt !== undefined
+        ? [customPrompt]
+        : getCoordinatorSystemPromptIfActive() ?? defaultSystemPrompt;
     const systemPrompt = asSystemPrompt([
-      ...(customPrompt !== undefined ? [customPrompt] : defaultSystemPrompt),
+      ...basePrompt,
       ...(memoryMechanicsPrompt ? [memoryMechanicsPrompt] : []),
       ...(appendSystemPrompt ? [appendSystemPrompt] : []),
     ]);

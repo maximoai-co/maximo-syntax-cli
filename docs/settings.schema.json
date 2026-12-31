@@ -71,6 +71,10 @@
       "description": "Let the model continue a finished sub-agent with SendMessage even when agent teams are off (default: true).",
       "type": "boolean"
     },
+    "orchestratorMode": {
+      "description": "Experimental: the main agent plans on the shared task list, runs workers in parallel (implementation workers in their own git worktrees) and has a checker verify the result (default: false).",
+      "type": "boolean"
+    },
     "maxAgentDepth": {
       "description": "How deep sub-agents may nest: 1 (the default) means only the main conversation starts agents; 2 lets those agents start one more level (up to 5).",
       "type": "integer",
