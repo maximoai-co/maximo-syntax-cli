@@ -39,6 +39,11 @@ beforeAll(() => {
   fs.writeFileSync(path.join(work, "a.txt"), "x\n");
   writeAgent(work, "looper", { maxTurns: 2, tools: "Glob" }, "LOOPER-MARKER. Keep searching.");
   writeAgent(work, "finisher", { tools: "Glob" }, "FINISHER-MARKER. Answer at once.");
+  writeAgent(work, "spender", { tools: "Glob", maxTokens: 20 }, "SPENDER-MARKER. Keep searching.");
+  writeAgent(work, "roamer", { tools: "Glob" }, "ROAMER-MARKER. Keep searching.");
+  writeAgent(work, "alpha", { tools: "Glob" }, "ALPHA-MARKER. Answer at once.");
+  writeAgent(work, "beta", { tools: "Glob" }, "BETA-MARKER. Answer at once.");
+  writeAgent(work, "slowpoke", { tools: "Glob" }, "SLOWPOKE-MARKER. Keep searching.");
 });
 afterAll(() => {
   home?.cleanup();
@@ -95,6 +100,119 @@ describe("A1: sub-agent results say how the run ended", () => {
         cache_creation_input_tokens: 0,
         total_tokens: 12,
       });
+    } finally {
+      await mock.close();
+    }
+  }, T);
+});
+
+const finalResult = (r: { events: any[] }) =>
+  r.events.find((e: any) => e.type === "user" && e.tool_use_result?.outcome)?.tool_use_result;
+const glob = { toolCalls: [{ name: "Glob", arguments: { pattern: "*.txt" } }] };
+
+describe("A2: limits stop runaway sub-agents", () => {
+  test("an agent's token budget stops it after the step in progress, as a partial result", async () => {
+    const mock = await startMockModel((body: any) => {
+      if (isSub(body, "SPENDER-MARKER")) return glob;
+      return lastIsTool(body) ? { text: "parent-done" } : callAgent("spender");
+    });
+    try {
+      const r = await runPrompt("go", { env: mockEnv(home, mock), cwd: work, timeoutMs: T });
+      expect(r.code).toBe(0);
+      // Each mock reply uses 12 tokens: the second crosses the 20-token budget.
+      expect(mock.requests.filter((b: any) => isSub(b, "SPENDER-MARKER")).length).toBe(2);
+      const result = finalResult(r);
+      expect(result?.outcome).toBe("partial_budget");
+      expect(result?.budgetStop).toEqual({ kind: "tokens", limit: 20 });
+      const text = toolText(mock.requests.filter((b: any) => !isSub(b, "SPENDER-MARKER")).at(-1));
+      expect(text).toContain("status: partial");
+      expect(text).toContain("its 20-token budget");
+    } finally {
+      await mock.close();
+    }
+  }, T);
+
+  test("an agent with no turn limit gets the default one", async () => {
+    const mock = await startMockModel((body: any) => {
+      if (isSub(body, "ROAMER-MARKER")) return glob;
+      return lastIsTool(body) ? { text: "parent-done" } : callAgent("roamer");
+    });
+    try {
+      const env = { ...mockEnv(home, mock), MAXIMO_SYNTAX_AGENT_DEFAULT_MAX_TURNS: "3" };
+      const r = await runPrompt("go", { env, cwd: work, timeoutMs: T });
+      expect(r.code).toBe(0);
+      const result = finalResult(r);
+      expect(result?.outcome).toBe("partial_max_turns");
+      expect(result?.maxTurns).toBe(3);
+    } finally {
+      await mock.close();
+    }
+  }, T);
+
+  test("the overall cap makes a second agent wait for the first", async () => {
+    const seen: Record<string, number> = {};
+    const mock = await startMockModel(async (body: any) => {
+      if (isSub(body, "ALPHA-MARKER")) {
+        seen.alpha = Date.now();
+        await new Promise((res) => setTimeout(res, 1500));
+        seen.alphaDone = Date.now();
+        return { text: "alpha-answer" };
+      }
+      if (isSub(body, "BETA-MARKER")) {
+        seen.beta = Date.now();
+        return { text: "beta-answer" };
+      }
+      if (lastIsTool(body)) return { text: "parent-done" };
+      return {
+        toolCalls: [
+          { name: "Agent", arguments: { description: "first", prompt: "do it", subagent_type: "alpha" } },
+          { name: "Agent", arguments: { description: "second", prompt: "do it", subagent_type: "beta" } },
+        ],
+      };
+    });
+    try {
+      const env = { ...mockEnv(home, mock), MAXIMO_SYNTAX_MAX_CONCURRENT_AGENTS: "1" };
+      const r = await runPrompt("go", { env, cwd: work, timeoutMs: T });
+      expect(r.code).toBe(0);
+      expect(seen.alpha).toBeDefined();
+      expect(seen.beta).toBeDefined();
+      // Whichever started first, the other began only after it had finished.
+      if (seen.alpha < seen.beta) expect(seen.beta).toBeGreaterThanOrEqual(seen.alphaDone);
+      else throw new Error("beta started first; the test expects alpha to start first");
+    } finally {
+      await mock.close();
+    }
+  }, T);
+
+  test("a Code Mode script that times out stops the sub-agent it left running", async () => {
+    const mock = await startMockModel(async (body: any) => {
+      if (isSub(body, "SLOWPOKE-MARKER")) {
+        await new Promise((res) => setTimeout(res, 2500));
+        return glob;
+      }
+      if (lastIsTool(body)) {
+        // Stay alive long enough for a sub-agent that kept running to ask again.
+        await new Promise((res) => setTimeout(res, 5000));
+        return { text: "parent-done" };
+      }
+      return {
+        toolCalls: [
+          {
+            name: "Code",
+            arguments: {
+              code: 'agent("do it", { type: "slowpoke" }); await sleep(60000)',
+              timeout_ms: 1000,
+            },
+          },
+        ],
+      };
+    });
+    try {
+      const r = await runPrompt("go", { env: mockEnv(home, mock), cwd: work, timeoutMs: T });
+      expect(r.code).toBe(0);
+      const codeResult = toolText(mock.requests.filter((b: any) => !isSub(b, "SLOWPOKE-MARKER")).at(-1));
+      expect(codeResult).toContain("Timed out");
+      expect(mock.requests.filter((b: any) => isSub(b, "SLOWPOKE-MARKER")).length).toBe(1);
     } finally {
       await mock.close();
     }

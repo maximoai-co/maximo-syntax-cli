@@ -1,5 +1,14 @@
 import { feature } from "bun:bundle";
 import { markMaxTurnsReached } from "./agentOutcome.js";
+import {
+  agentSlots,
+  BudgetTracker,
+  describeBudgetStop,
+  getAgentLimits,
+  markBudgetStop,
+  resolveBudget,
+  resolveMaxTurns,
+} from "./agentLimits.js";
 import type { UUID } from "crypto";
 import { randomUUID } from "crypto";
 import uniqBy from "lodash-es/uniqBy.js";
@@ -273,6 +282,7 @@ export async function* runAgent({
   effort,
   transcriptSubdir,
   onQueryProgress,
+  applyAgentLimits,
 }: {
   agentDefinition: AgentDefinition;
   promptMessages: Message[];
@@ -335,6 +345,10 @@ export async function* runAgent({
    * during long single-block streams (e.g. thinking) where no assistant
    * message is yielded for >60s. */
   onQueryProgress?: () => void;
+  /** A2: apply the sub-agent limits (overall cap, default turn limit,
+   * budgets). Set by the Agent tool and resume; other callers (skills,
+   * teammates, background helpers) keep their own behaviour. */
+  applyAgentLimits?: boolean;
 }): AsyncGenerator<Message, void> {
   // Track subagent usage for feature discovery
 
@@ -761,7 +775,37 @@ export async function* runAgent({
   // Track the last recorded message UUID for parent chain continuity
   let lastRecordedUuid: UUID | null = initialMessages.at(-1)?.uuid ?? null;
 
+  // A2: limits. A sub-agent started by another sub-agent doesn't take a slot,
+  // so a parent waiting on its child can't deadlock the cap.
+  const limits = applyAgentLimits ? getAgentLimits() : undefined;
+  const effectiveMaxTurns = limits
+    ? resolveMaxTurns(maxTurns, agentDefinition.maxTurns, limits.defaultMaxTurns)
+    : maxTurns ?? agentDefinition.maxTurns;
+  const budget = limits
+    ? new BudgetTracker(
+        resolveBudget(agentDefinition, limits),
+        resolvedAgentModel
+      )
+    : undefined;
+  let releaseSlot: (() => void) | undefined;
+  let pendingBudgetStop: ReturnType<BudgetTracker["observe"]>;
+  const openToolCalls = new Set<string>();
+
   try {
+    if (limits && !toolUseContext.agentId) {
+      if (
+        limits.maxConcurrent > 0 &&
+        agentSlots.active >= limits.maxConcurrent
+      ) {
+        logForDebugging(
+          `[Agent: ${agentDefinition.agentType}] waiting for a free slot (${agentSlots.active} of ${limits.maxConcurrent} sub-agents running)`
+        );
+      }
+      releaseSlot = await agentSlots.acquire(
+        limits.maxConcurrent,
+        agentAbortController.signal
+      );
+    }
     for await (const message of query({
       messages: initialMessages,
       systemPrompt: agentSystemPrompt,
@@ -770,7 +814,7 @@ export async function* runAgent({
       canUseTool,
       toolUseContext: agentToolUseContext,
       querySource,
-      maxTurns: maxTurns ?? agentDefinition.maxTurns,
+      maxTurns: effectiveMaxTurns,
     })) {
       onQueryProgress?.();
       // Forward subagent API request starts to parent's metrics display
@@ -821,6 +865,25 @@ export async function* runAgent({
         }
         yield message;
       }
+
+      // A2: stop at the first budget crossed; the work so far is returned
+      // as a partial result, the same way as the turn limit.
+      // A step that asked for tools finishes first (its results arrive as the
+      // next message), so the transcript never ends on an unanswered call.
+      if (budget?.enabled) {
+        pendingBudgetStop ??= budget.observe(
+          message as Parameters<BudgetTracker["observe"]>[0]
+        );
+        const stop = pendingBudgetStop;
+        trackOpenToolCalls(message, openToolCalls);
+        if (stop && openToolCalls.size === 0) {
+          markBudgetStop(agentId, stop);
+          logForDebugging(
+            `[Agent: ${agentDefinition.agentType}] stopped at ${describeBudgetStop(stop)}`
+          );
+          break;
+        }
+      }
     }
 
     if (agentAbortController.signal.aborted) {
@@ -832,6 +895,7 @@ export async function* runAgent({
       agentDefinition.callback();
     }
   } finally {
+    releaseSlot?.();
     // Clean up agent-specific MCP servers (runs on normal completion, abort, or error)
     await mcpCleanup();
     // Clean up agent's session hooks
@@ -878,6 +942,31 @@ export async function* runAgent({
       );
     }
     /* eslint-enable @typescript-eslint/no-require-imports */
+  }
+}
+
+/**
+ * A2: keeps the ids of tool calls that have no result yet, so a budget stop
+ * waits for the step's results instead of leaving calls unanswered.
+ */
+export function trackOpenToolCalls(message: Message, open: Set<string>): void {
+  const content = (message as { message?: { content?: unknown } }).message
+    ?.content;
+  if (!Array.isArray(content)) return;
+  for (const block of content as Array<{
+    type?: string;
+    id?: string;
+    tool_use_id?: string;
+  }>) {
+    if (message.type === "assistant" && block.type === "tool_use" && block.id) {
+      open.add(block.id);
+    } else if (
+      message.type === "user" &&
+      block.type === "tool_result" &&
+      block.tool_use_id
+    ) {
+      open.delete(block.tool_use_id);
+    }
   }
 }
 

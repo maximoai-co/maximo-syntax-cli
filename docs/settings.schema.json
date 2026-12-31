@@ -51,6 +51,41 @@
       "minimum": -9007199254740991,
       "maximum": 9007199254740991
     },
+    "agentLimits": {
+      "description": "Limits on sub-agents. An agent file's own maxTurns, timeoutMinutes, maxTokens and maxCostUSD win over these.",
+      "type": "object",
+      "properties": {
+        "maxConcurrent": {
+          "description": "Most sub-agents running at once across foreground, background and Code Mode (default: 20; 0 means no cap). Sub-agents started by another sub-agent don't count.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "defaultMaxTurns": {
+          "description": "Turn limit for sub-agents that set none (default: 200; 0 means no default limit)",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "timeoutMinutes": {
+          "description": "Stop a sub-agent after this many minutes (off by default)",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "maxTokens": {
+          "description": "Stop a sub-agent after it uses this many tokens (off by default)",
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "maxCostUSD": {
+          "description": "Stop a sub-agent once its estimated cost reaches this many US dollars (off by default)",
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
     "env": {
       "description": "Environment variables to set for Maximo Syntax sessions",
       "type": "object",

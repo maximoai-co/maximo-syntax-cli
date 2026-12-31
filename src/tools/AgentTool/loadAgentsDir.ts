@@ -87,6 +87,9 @@ const AgentJsonSchema = lazySchema(() =>
     mcpServers: z.array(AgentMcpServerSpecSchema()).optional(),
     hooks: HooksSchema().optional(),
     maxTurns: z.number().int().positive().optional(),
+    timeoutMinutes: z.number().positive().optional(),
+    maxTokens: z.number().int().positive().optional(),
+    maxCostUSD: z.number().positive().optional(),
     skills: z.array(z.string()).optional(),
     initialPrompt: z.string().optional(),
     memory: z.enum(["user", "project", "local"]).optional(),
@@ -116,6 +119,10 @@ export type BaseAgentDefinition = {
   effort?: EffortValue;
   permissionMode?: PermissionMode;
   maxTurns?: number; // Maximum number of agentic turns before stopping
+  // A2: optional budgets; the run stops (outcome partial_budget) at the first one crossed.
+  timeoutMinutes?: number;
+  maxTokens?: number;
+  maxCostUSD?: number;
   filename?: string; // Original filename without .md extension (for user/project/managed agents)
   baseDir?: string;
   criticalSystemReminder_EXPERIMENTAL?: string; // Short message re-injected at every user turn
@@ -499,6 +506,9 @@ export function parseAgentFromJson(
         : {}),
       ...(parsed.hooks ? { hooks: parsed.hooks } : {}),
       ...(parsed.maxTurns !== undefined ? { maxTurns: parsed.maxTurns } : {}),
+      ...(parsed.timeoutMinutes !== undefined ? { timeoutMinutes: parsed.timeoutMinutes } : {}),
+      ...(parsed.maxTokens !== undefined ? { maxTokens: parsed.maxTokens } : {}),
+      ...(parsed.maxCostUSD !== undefined ? { maxCostUSD: parsed.maxCostUSD } : {}),
       ...(parsed.skills && parsed.skills.length > 0
         ? { skills: parsed.skills }
         : {}),
@@ -667,6 +677,21 @@ export function parseAgentFromMarkdown(
       );
     }
 
+    // A2: optional budgets (positive numbers; tokens are whole numbers).
+    const budgetField = (key: string, int: boolean): number | undefined => {
+      const raw = frontmatter[key];
+      if (raw === undefined || raw === null || raw === "") return undefined;
+      const n = typeof raw === "number" ? raw : Number(String(raw).trim());
+      if (Number.isFinite(n) && n > 0 && (!int || Number.isInteger(n))) return n;
+      logForDebugging(
+        `Agent file ${filePath} has invalid ${key} '${raw}'. Must be a positive ${int ? "integer" : "number"}.`
+      );
+      return undefined;
+    };
+    const timeoutMinutes = budgetField("timeoutMinutes", false);
+    const maxTokens = budgetField("maxTokens", true);
+    const maxCostUSD = budgetField("maxCostUSD", false);
+
     // Extract filename without extension
     const filename = basename(filePath, ".md");
 
@@ -757,6 +782,9 @@ export function parseAgentFromMarkdown(
         ? { permissionMode: permissionModeRaw as PermissionMode }
         : {}),
       ...(maxTurns !== undefined ? { maxTurns } : {}),
+      ...(timeoutMinutes !== undefined ? { timeoutMinutes } : {}),
+      ...(maxTokens !== undefined ? { maxTokens } : {}),
+      ...(maxCostUSD !== undefined ? { maxCostUSD } : {}),
       ...(background ? { background } : {}),
       ...(memory ? { memory } : {}),
       ...(isolation ? { isolation } : {}),

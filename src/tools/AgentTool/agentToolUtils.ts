@@ -7,6 +7,7 @@ import {
   takeMaxTurnsReached,
   textLength,
 } from './agentOutcome.js'
+import { takeBudgetStop } from './agentLimits.js'
 import { z } from 'zod/v4'
 import { clearInvokedSkillsForAgent } from '../../bootstrap/state.js'
 import {
@@ -245,7 +246,11 @@ export const agentToolResultSchema = lazySchema(() =>
     totalTokens: z.number(),
     // A1 (optional so older persisted results still parse).
     outcome: z
-      .enum(['completed', 'partial_max_turns', 'error', 'cancelled'])
+      .enum(['completed', 'partial_max_turns', 'partial_budget', 'error', 'cancelled'])
+      .optional(),
+    // A2: which budget stopped the run (with outcome partial_budget).
+    budgetStop: z
+      .object({ kind: z.enum(['time', 'tokens', 'cost']), limit: z.number() })
       .optional(),
     turns: z.number().optional(),
     maxTurns: z.number().optional(),
@@ -345,8 +350,14 @@ export function finalizeAgentTool(
   const totalTokens = getTokenCountFromUsage(lastAssistantMessage.message.usage)
   const totalToolUseCount = countToolUses(agentMessages)
   const maxTurnsHit = takeMaxTurnsReached(agentId)
+  const budgetStop = takeBudgetStop(agentId)
   const outcome: AgentOutcome =
-    endedWith ?? (maxTurnsHit !== undefined ? 'partial_max_turns' : 'completed')
+    endedWith ??
+    (budgetStop !== undefined
+      ? 'partial_budget'
+      : maxTurnsHit !== undefined
+        ? 'partial_max_turns'
+        : 'completed')
   const turns = countAgentTurns(agentMessages)
   const totalUsage = sumAgentUsage(agentMessages)
   const costUSD = estimateAgentCostUSD(agentMessages, resolvedAgentModel)
@@ -390,6 +401,7 @@ export function finalizeAgentTool(
     outcome,
     turns,
     ...(maxTurnsHit !== undefined ? { maxTurns: maxTurnsHit } : {}),
+    ...(budgetStop !== undefined ? { budgetStop } : {}),
     totalUsage,
     costUSD,
     usage: lastAssistantMessage.message.usage,
@@ -677,6 +689,7 @@ export async function runAsyncAgentLifecycle({
       },
       outcome: agentResult.outcome,
       maxTurns: agentResult.maxTurns,
+      budgetStop: agentResult.budgetStop,
       toolUseId: toolUseContext.toolUseId,
       ...worktreeResult,
     })

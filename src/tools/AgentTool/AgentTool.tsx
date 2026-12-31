@@ -636,6 +636,8 @@ export const AgentTool = buildTool({
       toolUseContext,
       canUseTool,
       isAsync: shouldRunAsync,
+      // A2: overall cap, default turn limit and budgets.
+      applyAgentLimits: true,
       querySource: toolUseContext.options.querySource ?? getQuerySourceForAgent(selectedAgent.agentType, isBuiltInAgent(selectedAgent)),
       model: isForkPath ? undefined : model,
       // Fork path: pass parent's system prompt AND parent's exact tool
@@ -1021,6 +1023,7 @@ export const AgentTool = buildTool({
                       },
                       outcome: agentResult.outcome,
                       maxTurns: agentResult.maxTurns,
+                      budgetStop: agentResult.budgetStop,
                       toolUseId: toolUseContext.toolUseId,
                       ...worktreeResult
                     });
@@ -1389,7 +1392,7 @@ The agent is now running and will receive instructions via mailbox.`
       // block (it uses logEvent in finalizeAgentTool), so dropping is safe.
       // agentType is optional for resume compat — missing means show trailer.
       // A1: say when the run didn't finish normally, even for one-shot agents.
-      const note = outcomeNote(data.outcome, data.maxTurns, data.agentId);
+      const note = outcomeNote(data.outcome, data.maxTurns, data.agentId, data.budgetStop);
       if (data.agentType && ONE_SHOT_BUILTIN_AGENT_TYPES.has(data.agentType) && !worktreeInfoText) {
         return {
           tool_use_id: toolUseID,

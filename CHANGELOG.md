@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Release channels and update modes.** `autoUpdatesChannel` can be `next`; `autoUpdateMode` (or `MAXIMO_SYNTAX_AUTO_UPDATE_MODE`) is `notify` (default), `on-start` or `background`; `maximo update` installs by hand. Staged rollouts and version holds come from the published release itself.
 - **Large images are resized again** when the optional `sharp` package is available, so a big screenshot no longer fails or wastes tokens. Pasted images stay unchanged unless `MAXIMO_SYNTAX_RESIZE_PASTED_IMAGES=1`.
 - **Background settings saves (opt-in)** with `MAXIMO_SYNTAX_ASYNC_CONFIG_WRITES=1`: saves are combined and written atomically, and flushed on exit.
+- **Sub-agent results say how the run ended** (`completed`, `partial_max_turns`, `partial_budget`, `error` or `cancelled`), with turns, total tokens and an estimated cost. A run that stopped early is no longer presented as finished.
+- **Limits on sub-agents.** At most 20 run at once by default (foreground, background and Code Mode together), agents that set no turn limit stop after 200 turns, and optional time, token and cost budgets stop a run with its work so far. Set them with `agentLimits` or `MAXIMO_SYNTAX_MAX_CONCURRENT_AGENTS`, `MAXIMO_SYNTAX_AGENT_DEFAULT_MAX_TURNS`, `MAXIMO_SYNTAX_AGENT_TIMEOUT_MINUTES`, `MAXIMO_SYNTAX_AGENT_MAX_TOKENS` and `MAXIMO_SYNTAX_AGENT_MAX_COST_USD`; an agent file can set `timeoutMinutes`, `maxTokens` and `maxCostUSD`.
 
 ### Changed
 
@@ -26,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 
 - **Dead model streams no longer hang the session.** A stream that goes silent is retried after a time limit (`MAXIMO_SYNTAX_STREAM_IDLE_TIMEOUT_MS`), and `Retry-After` is respected.
+- **A Code Mode script that times out no longer leaves sub-agents running.** Calls it started and didn't wait for are stopped when the script ends.
 - **Unexpected errors stop the CLI with a clear message** and save the session, instead of carrying on in an unknown state. Crash reports can be mapped back to the source with `scripts/symbolicate.mjs`.
 - README links point to `github.com/maximoai-co`, and the Bedrock, Foundry and Vertex sections explain the setup instead of linking to missing pages.
 - The npm package no longer includes an unused helper and its test.

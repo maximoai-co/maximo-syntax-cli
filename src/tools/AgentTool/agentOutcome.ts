@@ -2,16 +2,18 @@
  * A1: an honest account of how a sub-agent run ended and what it used.
  *
  * - outcome: completed, partial_max_turns (stopped at its turn limit; the work
- *   so far is returned and can be continued), error (failed after producing
- *   some output) or cancelled.
+ *   so far is returned and can be continued), partial_budget (stopped at a
+ *   time, token or cost budget from A2), error (failed after producing some
+ *   output) or cancelled.
  * - turns: model responses the agent received.
  * - totals summed over every response (each response is counted once, even
  *   though its content blocks arrive as separate messages), and a cost
  *   estimate from the same price table as /cost.
  */
 import { calculateUSDCost } from '../../utils/modelCost.js'
+import { describeBudgetStop, type BudgetStop } from './agentLimits.js'
 
-export type AgentOutcome = 'completed' | 'partial_max_turns' | 'error' | 'cancelled'
+export type AgentOutcome = 'completed' | 'partial_max_turns' | 'partial_budget' | 'error' | 'cancelled'
 
 export type AgentUsageTotals = {
   input_tokens: number
@@ -111,8 +113,15 @@ export function textLength(content: Array<{ type: string; text?: string }>): num
 }
 
 /** Extra lines for the parent model; empty for a plain completed run. */
-export function outcomeNote(outcome: AgentOutcome | undefined, maxTurns: number | undefined, agentId: string): string {
+export function outcomeNote(
+  outcome: AgentOutcome | undefined,
+  maxTurns: number | undefined,
+  agentId: string,
+  budgetStop?: BudgetStop,
+): string {
   switch (outcome) {
+    case 'partial_budget':
+      return `status: partial (stopped at ${budgetStop ? describeBudgetStop(budgetStop) : 'its budget'} before finishing; the text above is its work so far. Continue it with SendMessage to: '${agentId}', or treat the result as incomplete.)`
     case 'partial_max_turns':
       return `status: partial (stopped at its ${maxTurns ?? ''}-turn limit before finishing; the text above is its work so far. Continue it with SendMessage to: '${agentId}', or treat the result as incomplete.)`.replace('its -turn', 'its turn')
     case 'error':

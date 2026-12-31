@@ -47,7 +47,7 @@ export async function startMockModel(respond = () => ({ text: "smoke-ok" })) {
   const server = http.createServer((req, res) => {
     let raw = "";
     req.on("data", (d) => (raw += d));
-    req.on("end", () => {
+    req.on("end", async () => {
       if (req.method === "GET" && req.url.endsWith("/models")) {
         res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify({ object: "list", data: [{ id: "smoke-model", object: "model" }] }));
@@ -74,7 +74,8 @@ export async function startMockModel(respond = () => ({ text: "smoke-ok" })) {
       requests.push(body);
       let answer;
       try {
-        answer = respond(body, index) ?? { text: "" };
+        // respond may return a promise, to hold a reply back for a while.
+        answer = (await respond(body, index)) ?? { text: "" };
       } catch (e) {
         answer = { text: `mock error: ${e?.message ?? e}` };
       }

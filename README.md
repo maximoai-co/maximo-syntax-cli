@@ -210,7 +210,36 @@ Results also carry the number of turns, the total tokens used over the whole
 run and an estimated cost. The main agent sees a short status line when a run
 didn't finish normally; apps reading `--output-format stream-json` get the
 fields `outcome`, `turns`, `maxTurns`, `totalUsage` and `costUSD` on the
-tool result.
+tool result. A run stopped by a budget (below) is `partial_budget` and its
+`budgetStop` field says which one.
+
+### Limits
+
+Limits keep a runaway sub-agent from running up cost. The defaults are
+generous and every one can be changed:
+
+| Limit | Default | Setting (`agentLimits.*`) | Variable |
+| --- | --- | --- | --- |
+| Sub-agents running at once | 20 (`0` = no cap) | `maxConcurrent` | `MAXIMO_SYNTAX_MAX_CONCURRENT_AGENTS` |
+| Turns, for agents that set none | 200 (`0` = none) | `defaultMaxTurns` | `MAXIMO_SYNTAX_AGENT_DEFAULT_MAX_TURNS` |
+| Time per agent | off | `timeoutMinutes` | `MAXIMO_SYNTAX_AGENT_TIMEOUT_MINUTES` |
+| Tokens per agent | off | `maxTokens` | `MAXIMO_SYNTAX_AGENT_MAX_TOKENS` |
+| Estimated cost per agent (USD) | off | `maxCostUSD` | `MAXIMO_SYNTAX_AGENT_MAX_COST_USD` |
+
+```json
+{ "agentLimits": { "maxConcurrent": 8, "maxCostUSD": 0.5 } }
+```
+
+- The cap counts foreground, background and Code Mode sub-agents together.
+  Extra agents wait for a free slot. A sub-agent started by another sub-agent
+  doesn't take a slot, so a parent can always wait for its own child.
+- An agent file can set its own `maxTurns`, `timeoutMinutes`, `maxTokens` and
+  `maxCostUSD` in its frontmatter; these win over the settings. A variable wins
+  over the setting.
+- Budgets are checked after each step. A step that asked for tools finishes
+  first, then the agent stops and returns its work so far.
+- When a Code Mode script ends or times out, sub-agents and other calls it
+  started without waiting for them are stopped. Background agents are not.
 
 ## Skills and cross-CLI compatibility
 

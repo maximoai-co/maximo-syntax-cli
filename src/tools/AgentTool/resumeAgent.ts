@@ -172,6 +172,8 @@ export async function resumeAgentBackground({
     toolUseContext,
     canUseTool,
     isAsync: true,
+    // A2: a continued agent is held to the same limits as a new one.
+    applyAgentLimits: true,
     querySource: getQuerySourceForAgent(
       selectedAgent.agentType,
       isBuiltInAgent(selectedAgent),

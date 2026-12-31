@@ -330,6 +330,45 @@ export const SettingsSchema = lazySchema(() =>
         .describe(
           "Number of days to retain chat transcripts (default: 30). Setting to 0 disables session persistence entirely: no transcripts are written and existing transcripts are deleted at startup."
         ),
+      agentLimits: z
+        .object({
+          maxConcurrent: z
+            .number()
+            .int()
+            .nonnegative()
+            .optional()
+            .describe(
+              "Most sub-agents running at once across foreground, background and Code Mode (default: 20; 0 means no cap). Sub-agents started by another sub-agent don't count."
+            ),
+          defaultMaxTurns: z
+            .number()
+            .int()
+            .nonnegative()
+            .optional()
+            .describe(
+              "Turn limit for sub-agents that set none (default: 200; 0 means no default limit)"
+            ),
+          timeoutMinutes: z
+            .number()
+            .positive()
+            .optional()
+            .describe("Stop a sub-agent after this many minutes (off by default)"),
+          maxTokens: z
+            .number()
+            .int()
+            .positive()
+            .optional()
+            .describe("Stop a sub-agent after it uses this many tokens (off by default)"),
+          maxCostUSD: z
+            .number()
+            .positive()
+            .optional()
+            .describe("Stop a sub-agent once its estimated cost reaches this many US dollars (off by default)"),
+        })
+        .optional()
+        .describe(
+          "Limits on sub-agents. An agent file's own maxTurns, timeoutMinutes, maxTokens and maxCostUSD win over these."
+        ),
       env: EnvironmentVariablesSchema()
         .optional()
         .describe("Environment variables to set for Maximo Syntax sessions"),

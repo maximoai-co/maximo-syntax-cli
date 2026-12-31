@@ -41,6 +41,7 @@ import {
 } from "../../utils/task/framework.js";
 import { emitTaskProgress } from "../../utils/task/sdkProgress.js";
 import type { TaskState } from "../types.js";
+import { describeBudgetStop, type BudgetStop } from "../../tools/AgentTool/agentLimits.js";
 export type ToolActivity = {
   toolName: string;
   input: Record<string, unknown>;
@@ -266,13 +267,16 @@ export function enqueueAgentNotification({
   worktreeBranch,
   outcome,
   maxTurns,
+  budgetStop,
 }: {
   taskId: string;
   description: string;
   status: "completed" | "failed" | "killed";
   /** A1: how a completed run ended (partial_max_turns when it hit its limit). */
-  outcome?: "completed" | "partial_max_turns" | "error" | "cancelled";
+  outcome?: "completed" | "partial_max_turns" | "partial_budget" | "error" | "cancelled";
   maxTurns?: number;
+  /** A2: the budget that stopped the run (outcome partial_budget). */
+  budgetStop?: BudgetStop;
   error?: string;
   setAppState: SetAppState;
   finalMessage?: string;
@@ -310,7 +314,9 @@ export function enqueueAgentNotification({
   // preserved; only the pre-computed response is discarded.
   abortSpeculation(setAppState);
   const summary =
-    status === "completed" && outcome === "partial_max_turns"
+    status === "completed" && outcome === "partial_budget"
+      ? `Agent "${description}" stopped at ${budgetStop ? describeBudgetStop(budgetStop) : "its budget"} before finishing; the result is partial. Continue it with SendMessage to: '${taskId}'`
+      : status === "completed" && outcome === "partial_max_turns"
       ? `Agent "${description}" stopped at its ${maxTurns ?? ""} turn limit before finishing; the result is partial. Continue it with SendMessage to: '${taskId}'`.replace("its  turn", "its turn")
       : status === "completed"
       ? `Agent "${description}" completed`
