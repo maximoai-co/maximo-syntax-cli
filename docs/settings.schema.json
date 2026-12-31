@@ -51,6 +51,10 @@
       "minimum": -9007199254740991,
       "maximum": 9007199254740991
     },
+    "explorePlanAgents": {
+      "description": "Turn on the built-in read-only Explore (code search) and Plan (design) sub-agents (default: false). Plan mode uses them when on.",
+      "type": "boolean"
+    },
     "agentLimits": {
       "description": "Limits on sub-agents. An agent file's own maxTurns, timeoutMinutes, maxTokens and maxCostUSD win over these.",
       "type": "object",

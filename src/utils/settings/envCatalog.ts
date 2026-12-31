@@ -77,6 +77,7 @@ export const ENV_DESCRIPTIONS: Record<string, string> = {
   DISABLE_AUTOUPDATER: 'Turn off update checks and installs.',
   DISABLE_TELEMETRY: 'Turn off usage telemetry.',
   MAXIMO_SYNTAX_AUTO_UPDATE_MODE: 'notify (default), on-start or background.',
+  MAXIMO_SYNTAX_EXPLORE_PLAN_AGENTS: 'Turn the built-in read-only Explore and Plan sub-agents on (1) or off (0). Setting: explorePlanAgents.',
   MAXIMO_SYNTAX_MAX_CONCURRENT_AGENTS: 'Most sub-agents running at once (default 20; 0 means no cap). Setting: agentLimits.maxConcurrent.',
   MAXIMO_SYNTAX_AGENT_DEFAULT_MAX_TURNS: 'Turn limit for sub-agents that set none (default 200; 0 means none). Setting: agentLimits.defaultMaxTurns.',
   MAXIMO_SYNTAX_AGENT_TIMEOUT_MINUTES: 'Stop a sub-agent after this many minutes (off by default). Setting: agentLimits.timeoutMinutes.',

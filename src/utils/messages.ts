@@ -3233,7 +3233,9 @@ function getPlanModeV2Instructions(attachment: {
   }
 
   // When interview phase is enabled, use the iterative workflow.
-  if (isPlanModeInterviewPhaseEnabled()) {
+  // A4: the 5-phase workflow launches Explore and Plan agents, so it's only
+  // used when they exist; otherwise the iterative workflow (direct reads).
+  if (isPlanModeInterviewPhaseEnabled() || !areExplorePlanAgentsEnabled()) {
     return getPlanModeInterviewInstructions(attachment);
   }
 
@@ -3426,7 +3428,8 @@ Your turn should only end by either:
 function getPlanModeV2SparseInstructions(attachment: {
   planFilePath: string;
 }): UserMessage[] {
-  const workflowDescription = isPlanModeInterviewPhaseEnabled()
+  const workflowDescription =
+    isPlanModeInterviewPhaseEnabled() || !areExplorePlanAgentsEnabled()
     ? "Follow iterative workflow: explore codebase, interview user, write to plan incrementally."
     : "Follow 5-phase workflow.";
 

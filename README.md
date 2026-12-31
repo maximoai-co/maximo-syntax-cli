@@ -213,6 +213,17 @@ fields `outcome`, `turns`, `maxTurns`, `totalUsage` and `costUSD` on the
 tool result. A run stopped by a budget (below) is `partial_budget` and its
 `budgetStop` field says which one.
 
+### Built-in Explore and Plan agents
+
+Two read-only helpers can be turned on: **Explore** searches the code and
+reports back, and **Plan** designs an approach. They keep long searches out of
+the main conversation and can't edit files. They're off by default while
+they're checked on Maximo's own models; turn them on with
+`"explorePlanAgents": true` in settings or `MAXIMO_SYNTAX_EXPLORE_PLAN_AGENTS=1`.
+They use the main model. With them on, plan mode uses its five-phase workflow
+(explore, design, review, write, approve); with them off it reads the code
+directly.
+
 ### Limits
 
 Limits keep a runaway sub-agent from running up cost. The defaults are

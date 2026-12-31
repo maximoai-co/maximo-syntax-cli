@@ -295,3 +295,48 @@ describe("A3: a sub-agent never gets more power than its parent", () => {
     }
   }, T);
 });
+
+const allText = (body: any) => JSON.stringify(body.messages ?? []);
+
+describe("A4: built-in Explore and Plan agents behind a setting", () => {
+  test("off by default: not offered, and plan mode doesn't ask for them", async () => {
+    const mock = await startMockModel(() => ({ text: "done" }));
+    try {
+      const r = await runPrompt("go", {
+        env: mockEnv(home, mock),
+        cwd: work,
+        timeoutMs: T,
+        extraArgs: ["--permission-mode", "plan"],
+      });
+      expect(r.code).toBe(0);
+      const body = mock.requests[0];
+      expect(allText(body)).not.toContain("subagent_type=Explore");
+      expect(allText(body)).not.toContain("Explore agents IN PARALLEL");
+      expect(allText(body)).toContain("Plan mode is active");
+    } finally {
+      await mock.close();
+    }
+  }, T);
+
+  test("on: Explore runs read-only, and the prompts point to it", async () => {
+    const mock = await startMockModel((body: any) => {
+      if (systemText(body).includes("file search specialist")) return { text: "explore-answer" };
+      return lastIsTool(body) ? { text: "parent-done" } : callAgent("Explore");
+    });
+    try {
+      const env = { ...mockEnv(home, mock), MAXIMO_SYNTAX_EXPLORE_PLAN_AGENTS: "1" };
+      const r = await runPrompt("go", { env, cwd: work, timeoutMs: T });
+      expect(r.code).toBe(0);
+      expect(allText(mock.requests[0])).toContain("subagent_type=Explore");
+      const sub = mock.requests.find((b: any) => systemText(b).includes("file search specialist"));
+      expect(sub).toBeDefined();
+      const names = toolNames(sub);
+      expect(names).toContain("Grep");
+      expect(names).not.toContain("Write");
+      expect(names).not.toContain("Edit");
+      expect(toolText(mock.requests.at(-1))).toContain("explore-answer");
+    } finally {
+      await mock.close();
+    }
+  }, T);
+});

@@ -330,6 +330,12 @@ export const SettingsSchema = lazySchema(() =>
         .describe(
           "Number of days to retain chat transcripts (default: 30). Setting to 0 disables session persistence entirely: no transcripts are written and existing transcripts are deleted at startup."
         ),
+      explorePlanAgents: z
+        .boolean()
+        .optional()
+        .describe(
+          "Turn on the built-in read-only Explore (code search) and Plan (design) sub-agents (default: false). Plan mode uses them when on."
+        ),
       agentLimits: z
         .object({
           maxConcurrent: z
