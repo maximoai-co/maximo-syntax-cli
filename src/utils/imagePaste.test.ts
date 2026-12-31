@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -54,7 +54,11 @@ test("reads a normal-size dragged image without requiring a bundled image proces
 
 test("resolves a basename-only VS Code image drop from Downloads", async () => {
   const filename = `maximo-image-paste-${Date.now()}.png`;
-  const imagePath = join(process.env.HOME ?? "", "Downloads", filename);
+  const downloads = join(process.env.HOME ?? "", "Downloads");
+  const imagePath = join(downloads, filename);
+  // CI machines may have no Downloads folder; create it and clean up after.
+  const createdDownloads = !existsSync(downloads);
+  if (createdDownloads) mkdirSync(downloads, { recursive: true });
   const png = Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
     "base64"
@@ -69,5 +73,6 @@ test("resolves a basename-only VS Code image drop from Downloads", async () => {
     assert.equal(image.originalSizeBytes, png.length);
   } finally {
     rmSync(imagePath, { force: true });
+    if (createdDownloads) rmSync(downloads, { recursive: true, force: true });
   }
 });

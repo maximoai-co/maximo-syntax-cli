@@ -244,7 +244,9 @@ test('invalid provider output metadata cannot collapse the effective context win
     'medium',
     'high',
   ])
-  expect(getDefaultEffortForModel('maximo-atlas-1.2')).toBe('medium')
+  // Atlas defaults to the CLI's own choice (low) ahead of the catalog's default
+  // (see getDefaultEffortForModel in effort.ts).
+  expect(getDefaultEffortForModel('maximo-atlas-1.2')).toBe('low')
   expect(modelSupportsEffort('maximo-atlas-1.2')).toBe(true)
 })
 
