@@ -87,7 +87,7 @@ function getOpenAIProviderDefaultModel(fallback: string): string {
       MYTABULON_DEFAULT_MODEL;
   }
   if (baseUrl.includes("maximoai.co")) {
-    return "maximo-pandora-3.9-nano";
+    return globalConfig.maximoFreeModel || "maximo-pandora-3.9-nano";
   }
   if (baseUrl.includes("openrouter.ai/api/v1")) {
     return globalConfig.openAIModel || "openai/gpt-5.4";
@@ -169,6 +169,19 @@ export function getUserSpecifiedModelSetting(): ModelSetting | undefined {
   }
 
   return specifiedModel;
+}
+
+/**
+ * True when the person picked the model: with /model, --model, the
+ * environment variable or their settings. OPENAI_MODEL does not count,
+ * because sign-in puts the default there itself.
+ */
+export function hasChosenModel(): boolean {
+  return Boolean(
+    getMainLoopModelOverride() ||
+      getEnv("MAXIMO_SYNTAX_MODEL") ||
+      getSettings_DEPRECATED()?.model
+  );
 }
 
 /**
@@ -479,6 +492,10 @@ export function getMaximoAiUserDefaultModelDescription(
     // Fallback if cache is empty
     if (fastMode) {
       return "Pandora 3.9 Nano · Fast & efficient";
+    }
+    const freeModel = getGlobalConfig().maximoFreeModel;
+    if (freeModel && getOpenAIProviderDefaultModel(freeModel) === freeModel) {
+      return `Atlas ${freeModel.replace("maximo-atlas-", "")} · Included with the Free plan`;
     }
     return getOpenAIProviderDefaultModel("maximo-pandora-3.9-nano") ===
       MYTABULON_DEFAULT_MODEL

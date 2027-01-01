@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Usage requests no longer print key prefixes or account responses. The CLI checks the selected provider before using saved credentials.
 - Help, prompts, setup instructions and project links use Maximo Syntax terminology. Existing agent folders, skill aliases and saved settings continue to work.
 - `/mobile` opens Maximo AI on the web. The old Slack and sticker shortcuts no longer send users to unrelated products.
+- `/usage` shows a Maximo AI account's 5-hour and weekly limits, and when each starts again. Press `u` to use a banked reset and `c` to choose whether API credits take over at a limit. Accounts that pay as they go see their credits instead.
+- A Free account starts on the newest Atlas model, the ones Free covers. Buying a plan or adding API credits brings the usual starting model back on the next start. A model you chose yourself is never swapped.
 - A plan limit is shown in plain words, with when it starts again, and is not tried over and over.
 - New keybinding templates use the Syntax schema. Use `maximoMdExcludes` to skip specific project instructions. Older exclusions still work.
 

@@ -201,6 +201,7 @@ import {
 import { ensureModelStringsInitialized } from "./utils/model/modelStrings.js";
 import { PERMISSION_MODES } from "./utils/permissions/PermissionMode.js";
 import { checkAndDisableBypassPermissions, getAutoModeEnabledStateIfCached, initializeToolPermissionContext, initialPermissionModeFromCLI, isDefaultPermissionModeAuto, stripDangerousPermissionsForAutoMode, verifyAutoModeGateAccess } from "./utils/permissions/permissionSetup.js";
+import { refreshPlanAccess } from "./services/api/usage.js";
 import { cleanupOrphanedPluginVersionsInBackground } from "./utils/plugins/cacheUtils.js";
 import { initializeVersionedPlugins } from "./utils/plugins/installedPluginsManager.js";
 import { getManagedPluginNames } from "./utils/plugins/managedPlugins.js";
@@ -569,6 +570,8 @@ export function startDeferredPrefetches(): void {
   // Analytics and feature flag initialization
   void refreshModelCapabilities();
   prefetchMaximoModels();
+  // Someone on Free may have bought a plan or credits since the last start.
+  if (getGlobalConfig().maximoFreeModel) void refreshPlanAccess();
 
   // Eager auto-update check. Runs after first render so it doesn't block the
   // initial paint, and is skipped entirely for --bare. This catches updates on

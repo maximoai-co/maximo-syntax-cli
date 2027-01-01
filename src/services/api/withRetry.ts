@@ -1,4 +1,7 @@
 import { planLimitFromError } from "./planLimit.js";
+import { needsPlanForModel, rememberAtlasOnly } from "./planAccess.js";
+import { getCachedMaximoModelOptions } from "./maximoModels.js";
+import { getGlobalConfig } from "../../utils/config.js";
 import type MessagesClient from "./messagesSdk.js";
 import {
   APIConnectionError,
@@ -31,7 +34,7 @@ import {
   isFastModeEnabled,
   triggerFastModeCooldown,
 } from "../../utils/fastMode.js";
-import { isNonCustomOpusModel } from "../../utils/model/model.js";
+import { hasChosenModel, isMaximoAIProvider, isNonCustomOpusModel } from "../../utils/model/model.js";
 import { disableKeepAlive } from "../../utils/proxy.js";
 import { sleep } from "../../utils/sleep.js";
 import type { ThinkingConfig } from "../../utils/thinking.js";
@@ -238,11 +241,23 @@ export class CannotRetryError extends Error {
 export class FallbackTriggeredError extends Error {
   constructor(
     public readonly originalModel: string,
-    public readonly fallbackModel: string
+    public readonly fallbackModel: string,
+    /** Why, in words for the person. Absent when the model was too busy. */
+    public readonly notice?: string
   ) {
     super(`Model fallback triggered: ${originalModel} -> ${fallbackModel}`);
     this.name = "FallbackTriggeredError";
   }
+}
+
+/** A sub agent, or a main chat whose model is only the default. */
+function switchesToAtlas(querySource: QuerySource | undefined): boolean {
+  if (!querySource) return false;
+  if (querySource.startsWith("agent:")) return true;
+  return (
+    (querySource.startsWith("repl_main_thread") || querySource === "sdk") &&
+    !hasChosenModel()
+  );
 }
 
 export async function* withRetry<T>(
@@ -384,6 +399,20 @@ export async function* withRetry<T>(
         handleFastModeRejectedByAPI();
         retryContext.fastMode = false;
         continue;
+      }
+
+      // The account covers Atlas only. Later requests start there, and an
+      // answer on a model the person did not choose carries on with Atlas.
+      if (isMaximoAIProvider() && needsPlanForModel(error)) {
+        rememberAtlasOnly(true, (getCachedMaximoModelOptions() ?? []).map(option => String(option.value)));
+        const atlas = getGlobalConfig().maximoFreeModel;
+        if (atlas && atlas !== options.model && switchesToAtlas(options.querySource)) {
+          throw new FallbackTriggeredError(
+            options.model,
+            atlas,
+            "the Free plan covers the Atlas models"
+          );
+        }
       }
 
       // Non-foreground sources bail immediately on 529 — no retry amplification

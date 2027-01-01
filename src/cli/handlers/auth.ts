@@ -43,6 +43,7 @@ import { logError } from "../../utils/log.js";
 import { getAPIProvider } from "../../utils/model/providers.js";
 import { getInitialSettings } from "../../utils/settings/settings.js";
 import { jsonStringify } from "../../utils/slowOperations.js";
+import { refreshPlanAccess } from "../../services/api/usage.js";
 import {
   buildAccountProperties,
   buildAPIProviderProperties,
@@ -117,6 +118,7 @@ export async function installOAuthTokens(tokens: OAuthTokens): Promise<void> {
       mytabulonDefaultModel: undefined,
       mytabulonAccount: undefined,
       openCodePlan: undefined,
+      maximoFreeModel: undefined,
     }));
 
     // Set environment variables for immediate use in this session
@@ -124,6 +126,7 @@ export async function installOAuthTokens(tokens: OAuthTokens): Promise<void> {
     process.env.OPENAI_BASE_URL = "https://api.maximoai.co/v1";
     process.env.OPENAI_API_KEY = tokens.accessToken;
     process.env.OPENAI_MODEL = "maximo-pandora-3.9-nano";
+    await refreshPlanAccess();
   } else {
     // API key creation is critical for Console users — let it throw.
     const apiKey = await createAndStoreApiKey(tokens.accessToken);

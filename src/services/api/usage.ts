@@ -6,6 +6,7 @@ import { isOAuthTokenExpired, shouldUseMaximoAIAuth } from "../oauth/client.js";
 import { getGlobalConfig } from "../../utils/config.js";
 import { MODEL_LIST_TIMEOUT_MS } from "./streamTimeouts.js";
 import { isEnvTruthy } from "../../utils/envUtils.js";
+import { isAtlasOnly, rememberAtlasOnly } from "./planAccess.js";
 import { getMyTabulonUsageProvider, getUsageKey } from "./usageAuth.js";
 
 export type RateLimit = {
@@ -20,7 +21,29 @@ export type ExtraUsage = {
   utilization: number | null;
 };
 
+export type BankedReset = { id: string; note?: string | null; expires_at: string };
+
+/** A Maximo account's limits. No limits at all means it pays as it goes. */
+export type MaximoUsage = {
+  plan: string;
+  planName: string;
+  dayPass: boolean;
+  five_hour: RateLimit | null;
+  seven_day: RateLimit | null;
+  reached: string | null;
+  resets: BankedReset[];
+  canReset: boolean;
+  credits: {
+    enabled: boolean;
+    balance: number;
+    paying: boolean;
+    payAsYouGo: boolean;
+  };
+};
+
 export type Utilization = {
+  /** Only from a Maximo account. */
+  data?: MaximoUsage;
   five_hour?: RateLimit | null;
   seven_day?: RateLimit | null;
   seven_day_oauth_apps?: RateLimit | null;
@@ -123,96 +146,6 @@ async function fetchMyTabulonCodingPlanUsage(
   };
 }
 
-// New detailed usage types
-export type AllocationWindow = {
-  limit: number;
-  used: number;
-  remaining: number;
-  percentUsed: number;
-  percentRemaining: number;
-  resetAt: string;
-};
-
-export type Allocations = {
-  daily: AllocationWindow;
-  fiveHour: AllocationWindow;
-  weekly: AllocationWindow;
-};
-
-export type SubscriptionInfo = {
-  planType: string;
-  isActive: boolean;
-  status: string;
-  nextPaymentDate: string | null;
-  lastPaymentDate: string | null;
-  displayAmount: string | null;
-  currency: string;
-};
-
-export type BillingData = {
-  walletBalance: number;
-  totalSpent: number;
-  totalDeposited: number;
-  currency: string;
-};
-
-export type LifetimeStats = {
-  totalRequests: number;
-  totalTokens: number;
-  totalInputTokens: number;
-  totalOutputTokens: number;
-  totalCost: number;
-  freeAllocationUsed: number;
-  paidFromBalance: number;
-};
-
-export type SourceBreakdown = {
-  source: string;
-  requests: number;
-  inputTokens: number;
-  outputTokens: number;
-  totalTokens: number;
-  cost: number;
-  freeAllocationCovered: number;
-};
-
-export type DailyHistoryItem = {
-  date: string;
-  requests: number;
-  allocatedUsd: number;
-  paidUsd: number;
-  totalTokens: number;
-  inputTokens: number;
-  outputTokens: number;
-};
-
-export type FairUsageWindow = {
-  window: string;
-  percentRemaining: number;
-  resetAt: string;
-};
-
-export type FairUsageStatus = {
-  isWithinLimits: boolean;
-  warning: boolean;
-  message: string;
-  nearLimitWindows: FairUsageWindow[];
-};
-
-export type DetailedUsageResponse = {
-  success: boolean;
-  data: {
-    plan: string;
-    subscription: SubscriptionInfo;
-    allocations: Allocations | null;
-    billing: BillingData;
-    lifetimeStats: LifetimeStats;
-    sourceBreakdown: SourceBreakdown[];
-    dailyHistory: DailyHistoryItem[];
-    fairUsageStatus: FairUsageStatus;
-  };
-};
-
 // Use the same credentials for both account views. Never write request
 // headers, key prefixes or usage responses to the terminal or debug logs.
 function usageHeaders(): Record<string, string> | null {
@@ -234,16 +167,22 @@ function usageHeaders(): Record<string, string> | null {
     : null;
 }
 
-async function requestUsage<T>(path: string, timeout: number): Promise<T | null> {
+async function requestUsage<T>(
+  path: string,
+  send?: { method: "POST" | "PUT"; data: Record<string, unknown> }
+): Promise<T | null> {
   const auth = usageHeaders();
   if (!auth) return null;
-  const response = await axios.get<T>(`${getOauthConfig().BASE_API_URL}/cli/${path}`, {
+  const response = await axios.request<T>({
+    url: `${getOauthConfig().BASE_API_URL}/cli/${path}`,
+    method: send?.method ?? "GET",
+    data: send?.data,
     headers: {
       "Content-Type": "application/json",
       "User-Agent": getMaximoCodeUserAgent(),
       ...auth,
     },
-    timeout,
+    timeout: 8_000,
   });
   return response.data;
 }
@@ -251,10 +190,31 @@ async function requestUsage<T>(path: string, timeout: number): Promise<T | null>
 export async function fetchUtilization(): Promise<Utilization | null> {
   const provider = getMyTabulonProviderConfig();
   if (provider) return fetchMyTabulonCodingPlanUsage(provider);
-  return (await requestUsage<Utilization>("oauth/usage", 5_000)) ?? {};
+  const usage = await requestUsage<Utilization>("oauth/usage");
+  const atlasOnly = isAtlasOnly(usage);
+  if (atlasOnly !== undefined) rememberAtlasOnly(atlasOnly);
+  return usage ?? {};
 }
 
-export async function fetchDetailedUsage(): Promise<DetailedUsageResponse | null> {
-  if (getMyTabulonProviderConfig()) return null;
-  return requestUsage<DetailedUsageResponse>("usage/detailed-usage", 10_000);
+/**
+ * Learns whether this account covers the Atlas models only, so the first
+ * message goes to a model it can use. Never stands in the way of signing in.
+ */
+export async function refreshPlanAccess(): Promise<void> {
+  if (getMyTabulonProviderConfig()) return;
+  await fetchUtilization().catch(() => null);
+}
+
+type AccountAnswer = { usage?: MaximoUsage };
+
+/** Spends one banked reset. Asking twice with the same id spends it once. */
+export async function spendBankedReset(id: string): Promise<MaximoUsage | null> {
+  const answer = await requestUsage<AccountAnswer>("usage/resets/use", { method: "POST", data: { id } });
+  return answer?.usage ?? null;
+}
+
+/** Chooses whether requests carry on with API credits at a limit. */
+export async function setCreditsSwitch(enabled: boolean): Promise<MaximoUsage | null> {
+  const answer = await requestUsage<AccountAnswer>("usage/credits", { method: "PUT", data: { enabled } });
+  return answer?.usage ?? null;
 }

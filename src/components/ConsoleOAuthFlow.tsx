@@ -22,6 +22,7 @@ import { OAuthService } from "../services/oauth/index.js";
 import { MyTabulonOAuthService } from "../services/oauth/mytabulon.js";
 import { getOauthAccountInfo, validateForceLoginOrg } from "../utils/auth.js";
 import type { OpenCodePlan } from "../utils/config.js";
+import { refreshPlanAccess } from "../services/api/usage.js";
 import { logError } from "../utils/log.js";
 import { getSettings_DEPRECATED } from "../utils/settings/settings.js";
 import { Select } from "./CustomSelect/select.js";
@@ -840,7 +841,9 @@ function OAuthStatusMessage(t0: OAuthStatusMessageProps) {
                     mytabulonDefaultModel: undefined,
                     mytabulonAccount: undefined,
                     openCodePlan: undefined,
+                    maximoFreeModel: undefined,
                   }));
+                  void refreshPlanAccess();
                   logEvent("maximo_oauth_maximoai_api_key_saved", {});
                   // Also need to refresh the provider settings so it takes effect immediately
                   setOAuthStatus({ state: "success" });

@@ -7,12 +7,9 @@ import { getSubscriptionType } from 'src/utils/auth.js';
 import { useTerminalSize } from '../../hooks/useTerminalSize.js';
 import { Box, Text } from '../../ink.js';
 import { useKeybinding } from '../../keybindings/useKeybinding.js';
+import { MaximoUsageView } from './MaximoUsage.js';
 import {
-  type Allocations,
-  type BillingData,
-  type DetailedUsageResponse,
   type ExtraUsage,
-  fetchDetailedUsage,
   fetchUtilization,
   type RateLimit,
   type Utilization,
@@ -30,7 +27,7 @@ type LimitBarProps = {
   showTimeInReset?: boolean;
   extraSubtext?: string;
 };
-function LimitBar(t0) {
+export function LimitBar(t0) {
   const $ = _c(34);
   const {
     title,
@@ -181,7 +178,6 @@ function LimitBar(t0) {
 }
 export function Usage(): React.ReactNode {
   const [utilization, setUtilization] = useState<Utilization | null>(null);
-  const [detailedUsage, setDetailedUsage] = useState<DetailedUsageResponse['data'] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const {
@@ -193,14 +189,7 @@ export function Usage(): React.ReactNode {
     setIsLoading(true);
     setError(null);
     try {
-      const [utilData, detailedData] = await Promise.all([
-        fetchUtilization(),
-        fetchDetailedUsage(),
-      ]);
-      setUtilization(utilData);
-      if (detailedData?.success) {
-        setDetailedUsage(detailedData.data);
-      }
+      setUtilization(await fetchUtilization());
     } catch (err) {
       logError(err as Error);
       const axiosError = err as {
@@ -243,6 +232,10 @@ export function Usage(): React.ReactNode {
       </Box>;
   }
 
+  if (utilization.data?.credits) {
+    return <MaximoUsageView usage={utilization.data} maxWidth={maxWidth} />;
+  }
+
   // Only Max and Team plans have a Sonnet limit that differs from the weekly
   // limit (see rateLimitMessages.ts). For other plans the bar is redundant.
   // Show for null (unknown plan) to stay consistent with rateLimitMessages.ts,
@@ -281,7 +274,7 @@ export function Usage(): React.ReactNode {
       </Box>}
       {limits.some(({
       limit
-    }) => limit) || <Text dimColor>/usage is only available for subscription plans.</Text>}
+    }) => limit) || <Text dimColor>Sign in with /login to see your limits.</Text>}
 
       {limits.map(({
       title,
@@ -289,10 +282,6 @@ export function Usage(): React.ReactNode {
     }) => limit_0 && <LimitBar key={title} title={title} limit={limit_0} maxWidth={maxWidth} />)}
 
       {utilization.extra_usage && <ExtraUsageSection extraUsage={utilization.extra_usage} maxWidth={maxWidth} />}
-
-      {detailedUsage && <BillingSection billing={detailedUsage.billing} subscription={detailedUsage.subscription} maxWidth={maxWidth} />}
-
-      {detailedUsage?.allocations && <AllocationsSection allocations={detailedUsage.allocations} maxWidth={maxWidth} />}
 
       <Text dimColor>
         <ConfigurableShortcutHint action="confirm:no" context="Settings" fallback="Esc" description="cancel" />
@@ -409,184 +398,4 @@ function ExtraUsageSection(t0) {
     t10 = $[19];
   }
   return t10;
-}
-type BillingSectionProps = {
-  billing: BillingData;
-  subscription: DetailedUsageResponse['data']['subscription'];
-  maxWidth: number;
-};
-function BillingSection(t0) {
-  const $ = _c(11);
-  const { billing, subscription, maxWidth } = t0;
-  const { walletBalance, totalSpent, totalDeposited, currency } = billing;
-  // formatCost already adds the $ prefix, backend returns values in dollars (not cents)
-  const formattedWallet = formatCost(walletBalance, 2);
-  const formattedSpent = formatCost(totalSpent, 2);
-  const formattedDeposited = formatCost(totalDeposited, 2);
-  let t1;
-  if ($[0] === Symbol.for("react.memo_cache_sentinel")) {
-    t1 = <Text bold={true}>Billing</Text>;
-    $[0] = t1;
-  } else {
-    t1 = $[0];
-  }
-  let t2;
-  if ($[1] !== formattedWallet) {
-    t2 = (
-      <Text>
-        <Text dimColor={true}>Wallet Balance: </Text>
-        <Text color="green">{formattedWallet} {currency}</Text>
-      </Text>
-    );
-    $[1] = formattedWallet;
-    $[2] = t2;
-  } else {
-    t2 = $[2];
-  }
-  let t3;
-  if ($[3] !== formattedSpent) {
-    t3 = (
-      <Text>
-        <Text dimColor={true}>Total Spent: </Text>
-        <Text color="red">{formattedSpent} {currency}</Text>
-      </Text>
-    );
-    $[3] = formattedSpent;
-    $[4] = t3;
-  } else {
-    t3 = $[4];
-  }
-  let t4;
-  if ($[5] !== formattedDeposited) {
-    t4 = (
-      <Text>
-        <Text dimColor={true}>Total Deposited: </Text>
-        <Text>{formattedDeposited} {currency}</Text>
-      </Text>
-    );
-    $[5] = formattedDeposited;
-    $[6] = t4;
-  } else {
-    t4 = $[6];
-  }
-  let t5;
-  if ($[7] !== t1 || $[8] !== t2 || $[9] !== t3 || $[10] !== subscription) {
-    t5 = (
-      <Box flexDirection="column" gap={1}>
-        {t1}
-        {subscription?.displayAmount && (
-          <Text>
-            <Text dimColor={true}>Subscription: </Text>
-            <Text color="cyan">
-              {subscription.planType} ({subscription.displayAmount} {subscription.currency})
-            </Text>
-          </Text>
-        )}
-        {t2}
-        {t3}
-        {t4}
-      </Box>
-    );
-    $[7] = t1;
-    $[8] = t2;
-    $[9] = t3;
-    $[10] = subscription;
-  } else {
-    t5 = $[8];
-  }
-  return t5;
-}
-type AllocationsSectionProps = {
-  allocations: Allocations;
-  maxWidth: number;
-};
-function AllocationsSection(t0) {
-  const $ = _c(14);
-  const { allocations, maxWidth } = t0;
-  const { daily, fiveHour, weekly } = allocations;
-  let t1;
-  if ($[0] === Symbol.for("react.memo_cache_sentinel")) {
-    t1 = <Text bold={true}>Allocations</Text>;
-    $[0] = t1;
-  } else {
-    t1 = $[0];
-  }
-  // Daily allocation
-  const dailyLimit = {
-    utilization: daily.percentUsed,
-    resets_at: daily.resetAt,
-  };
-  // Five hour allocation
-  const fiveHourLimit = {
-    utilization: fiveHour.percentUsed,
-    resets_at: fiveHour.resetAt,
-  };
-  // Weekly allocation
-  const weeklyLimit = {
-    utilization: weekly.percentUsed,
-    resets_at: weekly.resetAt,
-  };
-  let t2;
-  if ($[1] !== maxWidth || $[2] !== dailyLimit) {
-    t2 = (
-      <LimitBar
-        title="Daily Limit"
-        limit={dailyLimit}
-        maxWidth={maxWidth}
-      />
-    );
-    $[1] = maxWidth;
-    $[2] = dailyLimit;
-    $[3] = t2;
-  } else {
-    t2 = $[3];
-  }
-  let t3;
-  if ($[4] !== maxWidth || $[5] !== fiveHourLimit) {
-    t3 = (
-      <LimitBar
-        title="5-Hour Window"
-        limit={fiveHourLimit}
-        maxWidth={maxWidth}
-      />
-    );
-    $[4] = maxWidth;
-    $[5] = fiveHourLimit;
-    $[6] = t3;
-  } else {
-    t3 = $[6];
-  }
-  let t4;
-  if ($[7] !== maxWidth || $[8] !== weeklyLimit) {
-    t4 = (
-      <LimitBar
-        title="Weekly Limit"
-        limit={weeklyLimit}
-        maxWidth={maxWidth}
-      />
-    );
-    $[7] = maxWidth;
-    $[8] = weeklyLimit;
-    $[9] = t4;
-  } else {
-    t4 = $[9];
-  }
-  let t5;
-  if ($[10] !== t1 || $[11] !== t2 || $[12] !== t3 || $[13] !== t4) {
-    t5 = (
-      <Box flexDirection="column" gap={1}>
-        {t1}
-        {t2}
-        {t3}
-        {t4}
-      </Box>
-    );
-    $[10] = t1;
-    $[11] = t2;
-    $[12] = t3;
-    $[13] = t4;
-  } else {
-    t5 = $[10];
-  }
-  return t5;
 }

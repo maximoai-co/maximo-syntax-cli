@@ -126,6 +126,9 @@ export const DEFAULT_BINDINGS: KeybindingBlock[] = [
       "/": "settings:search",
       // Retry loading usage data (only active on error)
       r: "settings:retry",
+      // Usage tab: spend a banked reset, and the API credits switch
+      u: "usage:useReset",
+      c: "usage:toggleCredits",
     },
   },
   {

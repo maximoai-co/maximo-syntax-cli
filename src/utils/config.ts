@@ -260,6 +260,7 @@ export type GlobalConfig = {
   };
   primaryApiKey?: string; // Primary API key for the user when no environment variable is set, set via oauth (TODO: rename)
   maximoApiKey?: string; // Maximo AI API key for OpenAI-compatible API access
+  maximoFreeModel?: string; // The Atlas model a Free account with no credits starts with
   openAIBaseUrl?: string; // Base URL for OpenAI-compatible API (e.g., https://api.maximoai.co/v1)
   openAIProvider?: OpenAICompatibleProvider;
   cencoriApiKey?: string; // Cencori API key for OpenAI-compatible API access

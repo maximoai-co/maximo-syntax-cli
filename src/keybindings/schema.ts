@@ -199,6 +199,8 @@ export const KEYBINDING_ACTIONS = [
   // Settings config panel actions
   "settings:search",
   "settings:retry",
+  "usage:useReset",
+  "usage:toggleCredits",
   "settings:close",
   // Voice actions
   "voice:pushToTalk",

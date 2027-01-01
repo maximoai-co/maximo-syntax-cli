@@ -796,9 +796,15 @@ async function* queryLoop(
           // Entire block gated behind feature() so the excluded string
           // is eliminated from external builds.
         } catch (innerError) {
-          if (innerError instanceof FallbackTriggeredError && fallbackModel) {
+          const switchTo =
+            innerError instanceof FallbackTriggeredError
+              ? innerError.notice
+                ? innerError.fallbackModel
+                : fallbackModel
+              : undefined
+          if (innerError instanceof FallbackTriggeredError && switchTo) {
             // Fallback was triggered - switch model and retry
-            currentModel = fallbackModel
+            currentModel = switchTo
             attemptWithFallback = true
 
             // Clear assistant messages since we'll retry the entire request
@@ -824,7 +830,7 @@ async function* queryLoop(
             }
 
             // Update tool use context with new model
-            toolUseContext.options.mainLoopModel = fallbackModel
+            toolUseContext.options.mainLoopModel = switchTo
 
             // Thinking signatures are model-bound: replaying a protected-thinking
             // block (e.g. capybara) to an unprotected fallback (e.g. opus) 400s.
@@ -835,7 +841,7 @@ async function* queryLoop(
               original_model:
                 innerError.originalModel as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
               fallback_model:
-                fallbackModel as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+                switchTo as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
               entrypoint:
                 'cli' as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
               queryChainId: queryChainIdForAnalytics,
@@ -845,8 +851,10 @@ async function* queryLoop(
             // Yield system message about fallback — use 'warning' level so
             // users see the notification without needing verbose mode
             yield createSystemMessage(
-              `Switched to ${renderModelName(innerError.fallbackModel)} due to high demand for ${renderModelName(innerError.originalModel)}`,
-              'warning',
+              innerError.notice
+                ? `Switched to ${renderModelName(innerError.fallbackModel)}: ${innerError.notice}`
+                : `Switched to ${renderModelName(innerError.fallbackModel)} due to high demand for ${renderModelName(innerError.originalModel)}`,
+              innerError.notice ? 'info' : 'warning',
             )
 
             continue

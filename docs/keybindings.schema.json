@@ -165,6 +165,8 @@
                     "permission:toggleDebug",
                     "settings:search",
                     "settings:retry",
+                    "usage:useReset",
+                    "usage:toggleCredits",
                     "settings:close",
                     "voice:pushToTalk"
                   ]

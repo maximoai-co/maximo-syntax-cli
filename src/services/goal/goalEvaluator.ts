@@ -13,7 +13,8 @@ import {
   createUserMessage,
   getAssistantMessageText,
 } from '../../utils/messages.js'
-import { getMainLoopModel } from '../../utils/model/model.js'
+import { getGlobalConfig } from '../../utils/config.js'
+import { getMainLoopModel, isMaximoAIProvider } from '../../utils/model/model.js'
 import { asSystemPrompt } from '../../utils/systemPromptType.js'
 import { isMaximoAIOpenAICompatibleProvider, isMaximoAISubscriber } from '../../utils/auth.js'
 import { isMyTabulonProvider } from '../api/maximoModels.js'
@@ -77,8 +78,9 @@ export function isMaximoFamilyProvider(): boolean {
 export function resolveEvaluatorModelCandidates(activeModel: string): string[] {
   const active = activeModel.trim() || getMainLoopModel()
   if (isMaximoFamilyProvider()) {
-    if (active === GOAL_EVALUATOR_MODEL) {
-      return [GOAL_EVALUATOR_MODEL]
+    // An account that covers Atlas only would be refused the first one.
+    if (active === GOAL_EVALUATOR_MODEL || (isMaximoAIProvider() && getGlobalConfig().maximoFreeModel)) {
+      return [active]
     }
     return [GOAL_EVALUATOR_MODEL, active]
   }
