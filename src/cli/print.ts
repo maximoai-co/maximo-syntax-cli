@@ -60,7 +60,8 @@ import {
   registerProcessOutputErrorHandlers,
 } from "src/utils/process.js";
 import type { Stream } from "src/utils/stream.js";
-import { EMPTY_USAGE } from "src/services/api/logging.js";
+import { EMPTY_USAGE, type NonNullableUsage } from "src/services/api/logging.js";
+import { accumulateUsage } from "src/services/api/maximo.js";
 import {
   loadConversationForResume,
   type TurnInterruptionState,
@@ -920,6 +921,17 @@ function runHeadlessStreaming(
   let inputClosed = false;
   let shutdownPromptInjected = false;
   let heldBackResult: StdoutMessage | null = null;
+  // Crew: the main session runs once per wake-up and each run reports only its
+  // own usage. The one result the host sees carries all of them, plus what the
+  // agents used, by model.
+  let heldBackUsage: NonNullableUsage | null = null;
+  const withCrewUsage = (message: StdoutMessage): StdoutMessage => {
+    if (!isCrewEnabled()) return message;
+    const usage = heldBackUsage;
+    heldBackUsage = null;
+    const crewUsage = crew.takeUsage();
+    return { ...message, ...(usage ? { usage } : {}), ...(crewUsage.length ? { crewUsage } : {}) } as StdoutMessage;
+  };
   let abortController: AbortController | undefined;
   // Same queue sendRequest() enqueues to — one FIFO for everything.
   const output = structuredIO.outbound;
@@ -2143,6 +2155,9 @@ function runHeadlessStreaming(
               if (isCrewEnabled()) crew.observeMain(message as Parameters<typeof crew.observeMain>[0]);
 
               if (message.type === "result") {
+                if (isCrewEnabled()) {
+                  heldBackUsage = heldBackUsage ? accumulateUsage(heldBackUsage, message.usage as NonNullableUsage) : (message.usage as NonNullableUsage);
+                }
                 // Flush pending SDK events so they appear before result on the stream.
                 for (const event of drainSdkEvents()) {
                   output.enqueue(event);
@@ -2163,7 +2178,7 @@ function runHeadlessStreaming(
                   heldBackResult = message;
                 } else {
                   heldBackResult = null;
-                  output.enqueue(message);
+                  output.enqueue(withCrewUsage(message));
                 }
               } else {
                 // Flush SDK events (task_started, task_progress) so background
@@ -2320,7 +2335,7 @@ function runHeadlessStreaming(
       } while (waitingForAgents);
 
       if (heldBackResult) {
-        output.enqueue(heldBackResult);
+        output.enqueue(withCrewUsage(heldBackResult));
         heldBackResult = null;
         if (suggestionState.pendingSuggestion) {
           output.enqueue(suggestionState.pendingSuggestion);

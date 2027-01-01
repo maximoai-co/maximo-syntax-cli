@@ -228,6 +228,8 @@ export class Crew {
   private readonly waiters = new Map<string, Set<() => void>>()
   /** Each response's own message, not a copy of its usage: a streamed one gets its final counts after it was seen. */
   private readonly usage = new Map<string, Map<string, { usage?: UsageLike }>>()
+  /** Requests takeUsage() has already handed over. */
+  private readonly counted = new Set<string>()
   /** The last request of an agent failed, in Syntax's words. */
   private readonly failures = new Map<string, string>()
   private readonly main: { texts: string[]; steps: CrewStep[] } = { texts: [], steps: [] }
@@ -533,6 +535,29 @@ export class Crew {
     for (const key of this.waiters.keys()) this.wake(key)
   }
 
+  /**
+   * What the agents' requests used since this was last asked, by model. Each
+   * request counts once, so a resumed agent never counts twice.
+   */
+  takeUsage(): Array<{ model: string; usage: Required<{ [K in keyof UsageLike]: number }> }> {
+    const byModel = new Map<string, Required<{ [K in keyof UsageLike]: number }>>()
+    for (const [id, responses] of this.usage) {
+      for (const [key, { usage }] of responses) {
+        const mark = `${id}:${key}`
+        if (!usage || this.counted.has(mark)) continue
+        this.counted.add(mark)
+        const model = this.members.get(id)?.model ?? ''
+        let sum = byModel.get(model)
+        if (!sum) byModel.set(model, (sum = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }))
+        sum.input_tokens += usage.input_tokens ?? 0
+        sum.output_tokens += usage.output_tokens ?? 0
+        sum.cache_read_input_tokens += usage.cache_read_input_tokens ?? 0
+        sum.cache_creation_input_tokens += usage.cache_creation_input_tokens ?? 0
+      }
+    }
+    return [...byModel].map(([model, usage]) => ({ model, usage }))
+  }
+
   private stats(m: CrewMember): CrewStats {
     const seen = this.usage.get(m.id)
     if (seen) m.tokens = totalTokens(seen)
@@ -718,6 +743,7 @@ export class Crew {
     this.groups.clear()
     this.waiters.clear()
     this.usage.clear()
+    this.counted.clear()
     this.failures.clear()
     this.notes.length = 0
     this.main.texts.length = 0

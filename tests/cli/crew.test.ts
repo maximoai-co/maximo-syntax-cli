@@ -130,6 +130,12 @@ describe("crew", () => {
         expect(starts.map((s) => s.name).sort()).toEqual(["one", "two"]);
         expect(starts[0]).toMatchObject({ title: "Part one", model: "smoke-model", background: true, resumed: false });
         expect(h.crew("end").map((e) => e.result).sort()).toEqual(["one-answer", "two-answer"]);
+        // The one result carries every request of the turn: three by the main session, one by each agent.
+        const whole = (u: any) => u.input_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens;
+        expect(result.crewUsage).toHaveLength(1);
+        expect(result.crewUsage[0].model).toBe("smoke-model");
+        expect(whole(result.usage) / 3).toBe(whole(result.crewUsage[0].usage) / 2);
+        expect(result.usage.output_tokens / 3).toBe(result.crewUsage[0].usage.output_tokens / 2);
       },
     );
   }, T);
