@@ -1,4 +1,4 @@
-import { APIConnectionError, APIError } from '@anthropic-ai/sdk'
+import { APIConnectionError, APIError } from './messagesSdk.js'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createOpenAIShimClient } from './openaiShim.js'
 
@@ -705,7 +705,7 @@ test('wraps fetch failed as APIConnectionError so the query loop can retry', asy
   }
 })
 
-test('streams reasoning deltas as Anthropic thinking blocks without duplicating text', async () => {
+test('streams reasoning deltas as MessagesClient thinking blocks without duplicating text', async () => {
   globalThis.fetch = (async () =>
     makeSseResponse(
       makeStreamChunks([

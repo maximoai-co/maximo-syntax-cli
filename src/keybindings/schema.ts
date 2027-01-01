@@ -6,6 +6,9 @@
 import { z } from "zod/v4";
 import { lazySchema } from "../utils/lazySchema.js";
 
+export const KEYBINDINGS_SCHEMA_URL =
+  "https://raw.githubusercontent.com/maximoai-co/maximo-syntax-cli/main/docs/keybindings.schema.json";
+
 /**
  * Valid context names where keybindings can be applied.
  */

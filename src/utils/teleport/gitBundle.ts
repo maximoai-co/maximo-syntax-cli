@@ -140,7 +140,7 @@ async function _bundleWithFallback(
   return {
     ok: false,
     error:
-      'Repo is too large to bundle. Please setup GitHub on https://maximo.ai/code',
+      'Repo is too large to bundle. Please setup GitHub on https://maximoai.co/syntax',
     failReason: 'too_large',
   }
 }

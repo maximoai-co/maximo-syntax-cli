@@ -4,7 +4,6 @@ import type { AddressInfo } from "net";
 import { logEvent } from "src/services/analytics/index.js";
 import { getOauthConfig } from "../../constants/oauth.js";
 import { logError } from "../../utils/log.js";
-import { MAXIMO_OAUTH_CONFIG, shouldUseMaximoAIAuth } from "./client.js";
 
 /**
  * Temporary localhost HTTP server that listens for OAuth authorization code redirects.
@@ -91,10 +90,7 @@ export class AuthCodeListener {
       return;
     }
 
-    // Default behavior: Choose success page based on granted permissions
-    const successUrl = shouldUseMaximoAIAuth(scopes)
-      ? MAXIMO_OAUTH_CONFIG.CLAUDEAI_SUCCESS_URL
-      : getOauthConfig().CONSOLE_SUCCESS_URL;
+    const successUrl = getOauthConfig().SUCCESS_URL;
 
     // Send browser to success page
     this.pendingResponse.writeHead(302, { Location: successUrl });
@@ -112,7 +108,7 @@ export class AuthCodeListener {
     if (!this.pendingResponse) return;
 
     // TODO: swap to a different url once we have an error page
-    const errorUrl = getOauthConfig().CLAUDEAI_SUCCESS_URL;
+    const errorUrl = getOauthConfig().SUCCESS_URL;
 
     // Send browser to error page
     this.pendingResponse.writeHead(302, { Location: errorUrl });

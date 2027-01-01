@@ -5,7 +5,10 @@
     "$schema": {
       "description": "JSON Schema reference for Maximo Syntax settings",
       "type": "string",
-      "const": "https://json.schemastore.org/claude-code-settings.json"
+      "enum": [
+        "https://raw.githubusercontent.com/maximoai-co/maximo-syntax-cli/main/docs/settings.schema.json",
+        "https://json.schemastore.org/claude-code-settings.json"
+      ]
     },
     "apiKeyHelper": {
       "description": "Path to a script that outputs authentication values",
@@ -56,7 +59,7 @@
       "type": "boolean"
     },
     "loadOtherToolAgents": {
-      "description": "Also load agents from .agents/agents and .claude/agents (project and home folders). Maximo's own agents win; a clashing name stays available as provider:name (default: true).",
+      "description": "Also load agents from other supported agent directories (project and home folders). Maximo's own agents win; a clashing name stays available as provider:name (default: true).",
       "type": "boolean"
     },
     "agentStreamText": {
@@ -248,7 +251,7 @@
       }
     },
     "modelOverrides": {
-      "description": "Override mapping from Anthropic model ID (e.g. \"claude-opus-4-6\") to provider-specific model ID (e.g. a Bedrock inference profile ARN). Typically set in managed settings by enterprise administrators.",
+      "description": "Override mapping from a catalog model ID to provider-specific model ID (e.g. a Bedrock inference profile ARN). Typically set in managed settings by enterprise administrators.",
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -683,7 +686,7 @@
       "additionalProperties": false
     },
     "enabledPlugins": {
-      "description": "Enabled plugins using plugin-id@marketplace-id format. Example: { \"formatter@anthropic-tools\": true }. Also supports extended format with version constraints.",
+      "description": "Enabled plugins using plugin-id@marketplace-id format. Example: { \"formatter@team-tools\": true }. Also supports extended format with version constraints.",
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -1066,7 +1069,7 @@
                                   "type": "string"
                                 },
                                 "path": {
-                                  "description": "Subdirectory within the repo containing the plugin (e.g., \"tools/claude-plugin\"). Cloned sparsely using partial clone (--filter=tree:0) to minimize bandwidth for monorepos.",
+                                  "description": "Subdirectory within the repo containing the plugin (e.g., \"tools/formatter\"). Cloned sparsely using partial clone (--filter=tree:0) to minimize bandwidth for monorepos.",
                                   "type": "string",
                                   "minLength": 1
                                 },
@@ -1511,7 +1514,7 @@
                               "type": "string"
                             },
                             "path": {
-                              "description": "Subdirectory within the repo containing the plugin (e.g., \"tools/claude-plugin\"). Cloned sparsely using partial clone (--filter=tree:0) to minimize bandwidth for monorepos.",
+                              "description": "Subdirectory within the repo containing the plugin (e.g., \"tools/formatter\"). Cloned sparsely using partial clone (--filter=tree:0) to minimize bandwidth for monorepos.",
                               "type": "string",
                               "minLength": 1
                             },
@@ -1942,7 +1945,7 @@
                               "type": "string"
                             },
                             "path": {
-                              "description": "Subdirectory within the repo containing the plugin (e.g., \"tools/claude-plugin\"). Cloned sparsely using partial clone (--filter=tree:0) to minimize bandwidth for monorepos.",
+                              "description": "Subdirectory within the repo containing the plugin (e.g., \"tools/formatter\"). Cloned sparsely using partial clone (--filter=tree:0) to minimize bandwidth for monorepos.",
                               "type": "string",
                               "minLength": 1
                             },
@@ -2409,7 +2412,7 @@
       "type": "boolean"
     },
     "allowedChannelPlugins": {
-      "description": "Teams/Enterprise allowlist of channel plugins. When set, replaces the default Anthropic allowlist — admins decide which plugins may push inbound messages. Undefined falls back to the default. Requires channelsEnabled: true.",
+      "description": "Teams/Enterprise allowlist of channel plugins. When set, replaces the default publisher allowlist — admins decide which plugins may push inbound messages. Undefined falls back to the default. Requires channelsEnabled: true.",
       "type": "array",
       "items": {
         "type": "object",
@@ -2501,6 +2504,13 @@
       }
     },
     "claudeMdExcludes": {
+      "description": "Legacy setting. Use maximoMdExcludes for new configurations.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "maximoMdExcludes": {
       "description": "Glob patterns or absolute paths of MAXIMO.md files to exclude from loading. Patterns are matched against absolute file paths using picomatch. Only applies to User, Project, and Local memory types (Managed/policy files cannot be excluded). Examples: \"/home/user/monorepo/MAXIMO.md\", \"**/code/MAXIMO.md\", \"**/some-dir/.maximo/rules/**\"",
       "type": "array",
       "items": {

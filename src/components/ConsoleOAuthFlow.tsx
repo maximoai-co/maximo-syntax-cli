@@ -221,13 +221,13 @@ export function ConsoleOAuthFlow({
   );
   // Handle Escape to go back from maximoai_setup
   useKeybinding(
-    "escape",
+    "confirm:no",
     () => {
       setMaximoApiKey("");
       setOAuthStatus({ state: "idle" });
     },
     {
-      context: "Navigation",
+      context: "Settings",
       isActive:
         oauthStatus.state === "maximoai_setup" ||
         oauthStatus.state === "mytabulon_method" ||
@@ -1366,8 +1366,8 @@ function OAuthStatusMessage(t0: OAuthStatusMessageProps) {
         t5 = (
           <Text>
             · Amazon Bedrock:{" "}
-            <Link url="https://code.maximo.com/docs/en/amazon-bedrock">
-              https://code.maximo.com/docs/en/amazon-bedrock
+            <Link url="https://github.com/maximoai-co/maximo-syntax-cli#readme">
+              https://github.com/maximoai-co/maximo-syntax-cli#readme
             </Link>
           </Text>
         );
@@ -1380,8 +1380,8 @@ function OAuthStatusMessage(t0: OAuthStatusMessageProps) {
         t6 = (
           <Text>
             · Microsoft Foundry:{" "}
-            <Link url="https://code.maximo.com/docs/en/microsoft-foundry">
-              https://code.maximo.com/docs/en/microsoft-foundry
+            <Link url="https://github.com/maximoai-co/maximo-syntax-cli#readme">
+              https://github.com/maximoai-co/maximo-syntax-cli#readme
             </Link>
           </Text>
         );
@@ -1409,8 +1409,8 @@ function OAuthStatusMessage(t0: OAuthStatusMessageProps) {
             {t6}
             <Text>
               · Vertex AI:{" "}
-              <Link url="https://code.maximo.com/docs/en/google-vertex-ai">
-                https://code.maximo.com/docs/en/google-vertex-ai
+              <Link url="https://github.com/maximoai-co/maximo-syntax-cli#readme">
+                https://github.com/maximoai-co/maximo-syntax-cli#readme
               </Link>
             </Text>
           </Box>

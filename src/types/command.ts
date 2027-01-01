@@ -1,4 +1,4 @@
-import type { ContentBlockParam } from '@anthropic-ai/sdk/resources/index.mjs'
+import type { ContentBlockParam } from '../services/api/messagesSdk.js'
 import type { UUID } from 'crypto'
 import type { CanUseToolFn } from '../hooks/useCanUseTool.js'
 import type { CompactionResult } from '../services/compact/compact.js'
@@ -175,13 +175,13 @@ type LocalJSXCommand = {
  * Commands with `availability` are only shown if the user matches at least one
  * of the listed auth types. See meetsAvailabilityRequirement() in commands.ts.
  *
- * Example: `availability: ['claude-ai', 'console']` shows the command to
+ * Example: `availability: ['maximo-ai', 'console']` shows the command to
  * maximo.ai subscribers and direct Console API key users (api.anthropic.com),
  * but hides it from Bedrock/Vertex/Foundry users and custom base URL users.
  */
 export type CommandAvailability =
   // maximo.ai OAuth subscriber (Pro/Max/Team/Enterprise via maximo.ai)
-  | 'claude-ai'
+  | 'maximo-ai'
   // Console API key user (direct api.anthropic.com, not via maximo.ai OAuth)
   | 'console'
 

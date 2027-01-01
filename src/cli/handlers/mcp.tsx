@@ -404,7 +404,7 @@ export async function mcpAddFromDesktopHandler(options: {
         "desktop" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     });
     const { readMaximoDesktopMcpServers } = await import(
-      "../../utils/claudeDesktop.js"
+      "../../utils/maximoDesktop.js"
     );
     const servers = await readMaximoDesktopMcpServers();
     if (Object.keys(servers).length === 0) {

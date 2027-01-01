@@ -7,14 +7,14 @@
  * mirror alongside the leaf's state.
  */
 
-import { CLAUDE_AI_INFERENCE_SCOPE } from "../../constants/oauth.js";
+import { MAXIMO_AI_INFERENCE_SCOPE } from "../../constants/oauth.js";
 import {
   getApiKeyWithSource,
   getMaximoAIOAuthTokens,
 } from "../../utils/auth.js";
 import {
   getAPIProvider,
-  isFirstPartyAnthropicBaseUrl,
+  isDefaultMessagesEndpoint,
 } from "../../utils/model/providers.js";
 
 import {
@@ -55,7 +55,7 @@ export function isRemoteManagedSettingsEligible(): boolean {
   }
 
   // Custom base URL users should not hit the settings endpoint
-  if (!isFirstPartyAnthropicBaseUrl()) {
+  if (!isDefaultMessagesEndpoint()) {
     return (cached = setEligibility(false));
   }
 
@@ -86,7 +86,7 @@ export function isRemoteManagedSettingsEligible(): boolean {
 
   if (
     tokens?.accessToken &&
-    tokens.scopes?.includes(CLAUDE_AI_INFERENCE_SCOPE) &&
+    tokens.scopes?.includes(MAXIMO_AI_INFERENCE_SCOPE) &&
     (tokens.subscriptionType === "enterprise" ||
       tokens.subscriptionType === "team")
   ) {

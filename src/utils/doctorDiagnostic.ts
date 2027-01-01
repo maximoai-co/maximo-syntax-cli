@@ -215,9 +215,6 @@ async function detectMultipleInstallations(): Promise<
   }
 
   // Check for global npm installation of Maximo's own package.
-  // We only look for our own package here — we do NOT scan for
-  // @anthropic-ai/claude-code, because that is a separate CLI and detecting it
-  // as a "leftover" would make the two fight over the user's global install.
   const packagesToCheck = MACRO.PACKAGE_URL ? [MACRO.PACKAGE_URL] : [];
   const npmResult = await execFileNoThrow("npm", [
     "-g",
@@ -229,7 +226,7 @@ async function detectMultipleInstallations(): Promise<
     const npmPrefix = npmResult.stdout.trim();
     const isWindows = getPlatform() === "windows";
 
-    // First check for active installations via bin/claude
+    // First check for active installations via bin/maximo
     // Linux / macOS have prefix/bin/maximo and prefix/lib/node_modules
     // Windows has prefix/maximo and prefix/node_modules
     const globalBinPath = isWindows
@@ -246,7 +243,7 @@ async function detectMultipleInstallations(): Promise<
 
     if (globalBinExists) {
       // Check if this is actually a Homebrew cask installation, not npm-global
-      // When npm is installed via Homebrew, both can exist at /opt/homebrew/bin/claude
+      // When npm is installed via Homebrew, both can exist at /opt/homebrew/bin/maximo
       // We need to resolve the symlink to see where it actually points
       let isCurrentHomebrewInstallation = false;
 
@@ -469,21 +466,21 @@ async function detectConfigurationIssues(
   if (type === "npm-local") {
     // Check if maximo is already accessible via PATH
     const whichResult = await which("maximo");
-    const claudeInPath = !!whichResult;
+    const maximoInPath = !!whichResult;
 
     // Only show warning if maximo is NOT in PATH AND no valid alias exists
-    if (!claudeInPath && !validAlias) {
+    if (!maximoInPath && !validAlias) {
       if (existingAlias) {
         // Alias exists but points to invalid target
         warnings.push({
           issue: "Local installation not accessible",
-          fix: `Alias exists but points to invalid target: ${existingAlias}. Update alias: alias claude="~/.maximo/local/maximo"`,
+          fix: `Alias exists but points to invalid target: ${existingAlias}. Update alias: alias maximo="~/.maximo/local/maximo"`,
         });
       } else {
         // No alias exists and not in PATH
         warnings.push({
           issue: "Local installation not accessible",
-          fix: 'Create alias: alias claude="~/.maximo/local/maximo"',
+          fix: 'Create alias: alias maximo="~/.maximo/local/maximo"',
         });
       }
     }
@@ -546,9 +543,6 @@ export async function getDoctorDiagnostic(): Promise<DiagnosticInfo> {
 
     for (const install of npmInstalls) {
       if (install.type === "npm-global") {
-        // Only suggest removing Maximo's own package. We deliberately do NOT
-        // touch @anthropic-ai/claude-code — that is a separate CLI and removing
-        // it would make the two fight over the user's global install.
         const uninstallCmd = MACRO.PACKAGE_URL
           ? `npm -g uninstall ${MACRO.PACKAGE_URL}`
           : "npm -g uninstall @maximoai/maximo-syntax-cli";

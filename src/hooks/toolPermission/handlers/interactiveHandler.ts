@@ -1,4 +1,4 @@
-import type { ContentBlockParam } from "@anthropic-ai/sdk/resources/messages.mjs";
+import type { ContentBlockParam } from "../../../services/api/messagesSdk.js";
 import { randomUUID } from "crypto";
 import type { BridgePermissionCallbacks } from "../../../bridge/bridgePermissionCallbacks.js";
 import type { ChannelPermissionCallbacks } from "../../../services/mcp/channelPermissions.js";

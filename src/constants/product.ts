@@ -1,8 +1,8 @@
 export const PRODUCT_URL = "https://maximoai.co/syntax/";
 
 // Maximo Syntax Remote session URLs
-export const CLAUDE_AI_BASE_URL = "https://maximo.ai";
-export const CLAUDE_AI_LOCAL_BASE_URL = "http://localhost:4000";
+export const MAXIMO_AI_BASE_URL = "https://maximoai.co";
+export const MAXIMO_AI_LOCAL_BASE_URL = "http://localhost:4000";
 
 /**
  * Determine if we're in a local-dev environment for remote sessions.
@@ -26,9 +26,9 @@ export function getMaximoAiBaseUrl(
   ingressUrl?: string
 ): string {
   if (isRemoteSessionLocal(sessionId, ingressUrl)) {
-    return CLAUDE_AI_LOCAL_BASE_URL;
+    return MAXIMO_AI_LOCAL_BASE_URL;
   }
-  return CLAUDE_AI_BASE_URL;
+  return MAXIMO_AI_BASE_URL;
 }
 
 /**

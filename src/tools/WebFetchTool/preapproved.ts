@@ -12,9 +12,8 @@
 // that sandbox network restrictions require explicit user permission rules.
 
 export const PREAPPROVED_HOSTS = new Set([
-  // Anthropic
+  // Maximo API and supported development resources
   "api.maximoai.co",
-  "code.maximo.com",
   "modelcontextprotocol.io",
   "github.com/anthropics",
   "agentskills.io",

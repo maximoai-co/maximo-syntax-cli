@@ -28,7 +28,7 @@ type ProviderRoot = {
 const PROJECT_PROVIDER_ROOTS: readonly ProviderRoot[] = [
   { provider: "maximo", relativePath: ".maximo/skills", label: "Maximo" },
   { provider: "agents", relativePath: ".agents/skills", label: "Agent Skills" },
-  { provider: "claude", relativePath: ".claude/skills", label: "Claude Code" },
+  { provider: "claude", relativePath: ".claude/skills", label: "Imported skills" },
   { provider: "gemini", relativePath: ".gemini/skills", label: "Gemini CLI" },
   { provider: "grok", relativePath: ".grok/skills", label: "Grok CLI" },
   { provider: "opencode", relativePath: ".opencode/skills", label: "OpenCode" },
@@ -38,7 +38,7 @@ const USER_PROVIDER_ROOTS: readonly ProviderRoot[] = [
   { provider: "maximo", relativePath: "skills", label: "Maximo" },
   { provider: "agents", relativePath: ".agents/skills", label: "Agent Skills" },
   { provider: "codex", relativePath: "skills", label: "Codex CLI" },
-  { provider: "claude", relativePath: ".claude/skills", label: "Claude Code" },
+  { provider: "claude", relativePath: ".claude/skills", label: "Imported skills" },
   { provider: "gemini", relativePath: ".gemini/skills", label: "Gemini CLI" },
   {
     provider: "antigravity",

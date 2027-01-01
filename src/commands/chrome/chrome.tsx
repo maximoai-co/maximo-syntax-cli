@@ -1,3 +1,4 @@
+import { CHROME_EXTENSION_URL, CHROME_PERMISSIONS_URL, CHROME_RECONNECT_URL } from "../../utils/browserBridge/setupPortable.js";
 import { c as _c } from "react-compiler-runtime";
 import React, { useState } from "react";
 import {
@@ -10,16 +11,13 @@ import { useAppState } from "../../state/AppState.js";
 import { isMaximoAISubscriber } from "../../utils/auth.js";
 import { openBrowser } from "../../utils/browser.js";
 import {
-  CLAUDE_IN_CHROME_MCP_SERVER_NAME,
+  BROWSER_BRIDGE_MCP_SERVER_NAME,
   openInChrome,
-} from "../../utils/claudeInChrome/common.js";
-import { isChromeExtensionInstalled } from "../../utils/claudeInChrome/setup.js";
+} from "../../utils/browserBridge/common.js";
+import { isChromeExtensionInstalled } from "../../utils/browserBridge/setup.js";
 import { getGlobalConfig, saveGlobalConfig } from "../../utils/config.js";
 import { env } from "../../utils/env.js";
 import { isRunningOnHomespace } from "../../utils/envUtils.js";
-const CHROME_EXTENSION_URL = "https://maximo.ai/chrome";
-const CHROME_PERMISSIONS_URL = "https://clau.de/chrome/permissions";
-const CHROME_RECONNECT_URL = "https://clau.de/chrome/reconnect";
 type MenuAction =
   | "install-extension"
   | "reconnect"
@@ -324,7 +322,7 @@ function MaximoInChromeMenu(t0) {
   if ($[33] === Symbol.for("react.memo_cache_sentinel")) {
     t10 = (
       <Text dimColor={true}>
-        Learn more: https://code.maximo.com/docs/en/chrome
+        Learn more: https://github.com/maximoai-co/maximo-syntax-cli#readme
       </Text>
     );
     $[33] = t10;
@@ -378,7 +376,7 @@ function _temp3(k_1) {
   return k_1 + 1;
 }
 function _temp2(c) {
-  return c.name === CLAUDE_IN_CHROME_MCP_SERVER_NAME;
+  return c.name === BROWSER_BRIDGE_MCP_SERVER_NAME;
 }
 function _temp(s) {
   return s.mcp.clients;

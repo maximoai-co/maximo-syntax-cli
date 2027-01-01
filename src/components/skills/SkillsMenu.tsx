@@ -114,7 +114,7 @@ export function SkillsMenu({ onExit, commands }: Props): React.ReactNode {
       <Box flexDirection="column" gap={1}>
         {skills.length === 0 ? (
           <Text dimColor>
-            Skills are loaded from .maximo/skills, .agents/skills, .claude/skills,
+            Skills are loaded from .maximo/skills, .agents/skills,
             .gemini/skills, .grok/skills, and .opencode/skills.
           </Text>
         ) : null}

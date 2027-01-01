@@ -16,8 +16,6 @@ import type { Entry } from "../types/logs.js";
 import {
   type AttributionData,
   calculateCommitAttribution,
-  isInternalModelRepo,
-  isInternalModelRepoCached,
   sanitizeModelName,
 } from "./commitAttribution.js";
 import { logForDebugging } from "./debug.js";
@@ -26,8 +24,6 @@ import { logError } from "./log.js";
 import {
   getCanonicalName,
   getMainLoopModel,
-  getPublicModelDisplayName,
-  getPublicModelName,
 } from "./model/model.js";
 import { isMemoryFileAccess } from "./sessionFileAccessHooks.js";
 import { getTranscriptPath } from "./sessionStorage.js";
@@ -42,13 +38,11 @@ export type AttributionTexts = {
 /**
  * Returns attribution text for commits and PRs based on user settings.
  * Handles:
- * - Dynamic model name via getPublicModelName()
  * - Custom attribution settings (settings.attribution.commit/pr)
  * - Backward compatibility with deprecated includeCoAuthoredBy setting
  * - Remote mode: returns session URL for attribution
  */
 export function getAttributionTexts(): AttributionTexts {
-
   if (getClientType() === "remote") {
     const remoteSessionId = process.env.MAXIMO_SYNTAX_REMOTE_SESSION_ID;
     if (remoteSessionId) {
@@ -62,17 +56,8 @@ export function getAttributionTexts(): AttributionTexts {
     return { commit: "", pr: "" };
   }
 
-  // @[MODEL LAUNCH]: Update the hardcoded fallback model name below (guards against codename leaks).
-  // For internal repos, use the real model name. For external repos,
-  // fall back to "Maximo AI" for unrecognized models to avoid leaking codenames.
-  const model = getMainLoopModel();
-  const isKnownPublicModel = getPublicModelDisplayName(model) !== null;
-  const modelName =
-    isInternalModelRepoCached() || isKnownPublicModel
-      ? getPublicModelName(model)
-      : "maximoai";
   const defaultAttribution = `🤖 Generated with [Maximo Syntax](${PRODUCT_URL})`;
-  const defaultCommit = `Co-Authored-By: maximoai <dev@maximoai.co>`; // Reverted to maximoai
+  const defaultCommit = `Co-Authored-By: Maximo Syntax <dev@maximoai.co>`;
 
   const settings = getInitialSettings();
 
@@ -279,12 +264,12 @@ async function getTranscriptStats(): Promise<{
 /**
  * Get enhanced PR attribution text with Maximo contribution stats.
  *
- * Format: "🤖 Generated with Maximo Syntax (93% 3-shotted by claude-opus-4-5)"
+ * Format: "🤖 Generated with Maximo Syntax (93% 3-shotted by maximo-atlas-1.6)"
  *
  * Rules:
  * - Shows Maximo contribution percentage from commit attribution
  * - Shows N-shotted where N is the prompt count (1-shotted, 2-shotted, etc.)
- * - Shows short model name (e.g., claude-opus-4-5)
+ * - Shows short model name (e.g., maximo-atlas-1.6)
  * - Returns default attribution if stats can't be computed
  *
  * @param getAppState Function to get the current AppState (from command context)
@@ -333,47 +318,34 @@ export async function getEnhancedPRAttribution(
   }
 
   // Get attribution stats (transcript is read once for both prompt count and memory access)
-  const [attributionData, { promptCount, memoryAccessCount }, isInternal] =
+  const [attributionData, { promptCount, memoryAccessCount }] =
     await Promise.all([
       getPRAttributionData(appState),
       getTranscriptStats(),
-      isInternalModelRepo(),
     ]);
 
-  const claudePercent = attributionData?.summary.claudePercent ?? 0;
+  const assistantPercent = attributionData?.summary.assistantPercent ?? 0;
 
   logForDebugging(
-    `PR Attribution: claudePercent: ${claudePercent}, promptCount: ${promptCount}, memoryAccessCount: ${memoryAccessCount}`
+    `PR Attribution: assistantPercent: ${assistantPercent}, promptCount: ${promptCount}, memoryAccessCount: ${memoryAccessCount}`
   );
 
-  // Get short model name, sanitized for non-internal repos
-  const rawModelName = getCanonicalName(getMainLoopModel());
-  const shortModelName = isInternal
-    ? rawModelName
-    : sanitizeModelName(rawModelName);
+  const shortModelName = sanitizeModelName(getCanonicalName(getMainLoopModel()));
 
   // If no attribution data, return default
-  if (claudePercent === 0 && promptCount === 0 && memoryAccessCount === 0) {
+  if (assistantPercent === 0 && promptCount === 0 && memoryAccessCount === 0) {
     logForDebugging("PR Attribution: returning default (no data)");
     return defaultAttribution;
   }
 
-  // Build the enhanced attribution: "🤖 Generated with Maximo Syntax (93% 3-shotted by claude-opus-4-5, 2 memories recalled)"
+  // Build the enhanced attribution: "🤖 Generated with Maximo Syntax (93% 3-shotted by maximo-atlas-1.6, 2 memories recalled)"
   const memSuffix =
     memoryAccessCount > 0
       ? `, ${memoryAccessCount} ${
           memoryAccessCount === 1 ? "memory" : "memories"
         } recalled`
       : "";
-  const summary = `🤖 Generated with [Maximo Syntax](${PRODUCT_URL}) (${claudePercent}% ${promptCount}-shotted by ${shortModelName}${memSuffix})`;
-
-  // Append trailer lines for squash-merge survival. Only for allowlisted repos
-  // (INTERNAL_MODEL_REPOS) and only in builds with COMMIT_ATTRIBUTION enabled —
-  // attributionTrailer.ts contains excluded strings, so reach it via dynamic
-  // import behind feature(). When the repo is configured with
-  // squash_merge_commit_message=PR_BODY (cli, apps), the PR body becomes the
-  // squash commit body verbatim — trailer lines at the end become proper git
-  // trailers on the squash commit.
+  const summary = `🤖 Generated with [Maximo Syntax](${PRODUCT_URL}) (${assistantPercent}% of changes, ${promptCount} prompts, ${shortModelName}${memSuffix})`;
 
   logForDebugging(`PR Attribution: returning summary: ${summary}`);
   return summary;

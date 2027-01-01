@@ -1,14 +1,13 @@
 // Critical system constants extracted to break circular dependencies
 
 import { getFeatureValue_CACHED_MAY_BE_STALE } from "../services/analytics/featureFlags.js";
-import { logForDebugging } from "../utils/debug.js";
 import { isEnvDefinedFalsy } from "../utils/envUtils.js";
 import { getAPIProvider } from "../utils/model/providers.js";
 import { getWorkload } from "../utils/workloadContext.js";
 
-const DEFAULT_PREFIX = `You are Maximo Syntax, Maximo AI's official CLI for Maximo.`;
-const AGENT_SDK_MAXIMO_SYNTAX_PRESET_PREFIX = `You are Maximo Syntax, Maximo AI's official CLI for Maximo, running within the Maximo Agent SDK.`;
-const AGENT_SDK_PREFIX = `You are a Maximo agent, built on Maximo AI's Maximo Agent SDK.`;
+const DEFAULT_PREFIX = "You are Maximo Syntax, the coding assistant from Maximo AI Ltd.";
+const AGENT_SDK_MAXIMO_SYNTAX_PRESET_PREFIX = "You are Maximo Syntax, running in the Maximo Agent SDK.";
+const AGENT_SDK_PREFIX = "You are a Maximo Syntax agent built with the Maximo Agent SDK.";
 
 const CLI_SYSPROMPT_PREFIX_VALUES = [
   DEFAULT_PREFIX,
@@ -44,58 +43,21 @@ export function getCLISyspromptPrefix(options?: {
   return DEFAULT_PREFIX;
 }
 
-/**
- * Check if attribution header is enabled.
- * Enabled by default, can be disabled via env var or GrowthBook killswitch.
- */
 function isAttributionHeaderEnabled(): boolean {
-  if (isEnvDefinedFalsy(process.env.MAXIMO_SYNTAX_ATTRIBUTION_HEADER)) {
-    return false;
-  }
-  return getFeatureValue_CACHED_MAY_BE_STALE("maximo_attribution_header", true);
+  return !isEnvDefinedFalsy(process.env.MAXIMO_SYNTAX_ATTRIBUTION_HEADER) &&
+    getFeatureValue_CACHED_MAY_BE_STALE("maximo_attribution_header", true);
 }
 
-/**
- * Get attribution header for API requests.
- * Returns a header string with cc_version (including fingerprint) and cc_entrypoint.
- * Enabled by default, can be disabled via env var or GrowthBook killswitch.
- *
- * When NATIVE_CLIENT_ATTESTATION is enabled, includes a `cch=00000` placeholder.
- * Before the request is sent, Bun's native HTTP stack finds this placeholder
- * in the request body and overwrites the zeros with a computed hash. The
- * server verifies this token to confirm the request came from a real Maximo
- * Code client. See bun-maximo ai/src/http/Attestation.zig for implementation.
- *
- * We use a placeholder (instead of injecting from Zig) because same-length
- * replacement avoids Content-Length changes and buffer reallocation.
- */
+/** Preserve the wire fields used for request accounting and workload routing. */
 export function getAttributionHeader(fingerprint: string): string {
-  if (!isAttributionHeaderEnabled()) {
-    return "";
-  }
+  if (!isAttributionHeaderEnabled()) return "";
 
-  // The fingerprint changes with every first message. It sits at the very top
-  // of the system prompt, so on other providers it made every session's
-  // prompt different from its second line and no session could reuse another
-  // one's cached prefix (~24K tokens). Only Anthropic's own API reads it.
-  const version =
-    getAPIProvider() === "firstParty"
-      ? `${MACRO.VERSION}.${fingerprint}`
-      : MACRO.VERSION;
+  // Keep the prompt prefix stable for providers that cache across sessions.
+  const version = getAPIProvider() === "firstParty"
+    ? `${MACRO.DISPLAY_VERSION}.${fingerprint}`
+    : MACRO.DISPLAY_VERSION;
   const entrypoint = process.env.MAXIMO_SYNTAX_ENTRYPOINT ?? "unknown";
-
-  // cch=00000 placeholder is overwritten by Bun's HTTP stack with attestation token
-  const cch = "";
-  // cc_workload: turn-scoped hint so the API can route e.g. cron-initiated
-  // requests to a lower QoS pool. Absent = interactive default. Safe re:
-  // fingerprint (computed from msg chars + version only, line 78 above) and
-  // cch attestation (placeholder overwritten in serialized body bytes after
-  // this string is built). Server _parse_cc_header tolerates unknown extra
-  // fields so old API deploys silently ignore this.
   const workload = getWorkload();
   const workloadPair = workload ? ` cc_workload=${workload};` : "";
-  const header = `x-maximo-ai-billing-header: cc_version=${version}; cc_entrypoint=${entrypoint};${cch}${workloadPair}`;
-
-  logForDebugging(`attribution header ${header}`);
-  return header;
+  return `x-maximo-ai-billing-header: cc_version=${version}; cc_entrypoint=${entrypoint};${workloadPair}`;
 }

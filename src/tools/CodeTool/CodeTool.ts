@@ -14,7 +14,7 @@
 import { createChildAbortController } from '../../utils/abortController.js'
 import { readFile, stat } from 'fs/promises'
 import { z } from 'zod/v4'
-import type { Base64ImageSource, ImageBlockParam, TextBlockParam, ToolUseBlock } from '@anthropic-ai/sdk/resources/index.mjs'
+import type { Base64ImageSource, ImageBlockParam, TextBlockParam, ToolUseBlock } from '../../services/api/messagesSdk.js'
 import { getSessionId } from '../../bootstrap/state.js'
 import { buildTool, findToolByName, type Tool, type ToolDef, type ToolUseContext } from '../../Tool.js'
 import type { CanUseToolFn } from '../../hooks/useCanUseTool.js'

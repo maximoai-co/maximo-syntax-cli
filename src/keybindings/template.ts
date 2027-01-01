@@ -4,6 +4,7 @@
  */
 
 import { jsonStringify } from '../utils/slowOperations.js'
+import { KEYBINDINGS_SCHEMA_URL } from './schema.js'
 import { DEFAULT_BINDINGS } from './defaultBindings.js'
 import {
   NON_REBINDABLE,
@@ -43,8 +44,8 @@ export function generateKeybindingsTemplate(): string {
 
   // Format as object wrapper with bindings array
   const config = {
-    $schema: 'https://www.schemastore.org/claude-code-keybindings.json',
-    $docs: 'https://code.maximo.com/docs/en/keybindings',
+    $schema: KEYBINDINGS_SCHEMA_URL,
+    $docs: 'https://github.com/maximoai-co/maximo-syntax-cli#readme',
     bindings,
   }
 

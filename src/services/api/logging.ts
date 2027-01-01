@@ -1,9 +1,9 @@
 import { getEnv } from "../../utils/envAliases.js";
-import { APIError } from '@anthropic-ai/sdk'
+import { APIError } from './messagesSdk.js'
 import type {
   BetaStopReason,
   BetaUsage as Usage,
-} from '@anthropic-ai/sdk/resources/beta/messages/messages.mjs'
+} from './messagesSdk.js'
 import {
   addToTotalDurationState,
   consumePostCompaction,

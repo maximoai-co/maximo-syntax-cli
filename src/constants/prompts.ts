@@ -57,7 +57,7 @@ import type { OutputStyleConfig } from "./outputStyles.js";
 import { CYBER_RISK_INSTRUCTION } from "./cyberRiskInstruction.js";
 
 export const MAXIMO_SYNTAX_DOCS_MAP_URL =
-  "https://code.maximo.com/docs/en/maximo_syntax_docs_map.md";
+  "https://raw.githubusercontent.com/maximoai-co/maximo-syntax-cli/main/README.md";
 
 /**
  * Boundary marker separating static (cross-org cacheable) content from dynamic content.
@@ -437,7 +437,7 @@ export async function getSystemPrompt(
 ): Promise<string[]> {
   if (isEnvTruthy(process.env.MAXIMO_SYNTAX_SIMPLE)) {
     return [
-      `You are Maximo Syntax, Maximo AI's official CLI for Maximo.\n\nCWD: ${getCwd()}\nDate: ${getSessionStartDate()}`,
+      `You are Maximo Syntax, the coding assistant from Maximo AI Ltd.\n\nCWD: ${getCwd()}\nDate: ${getSessionStartDate()}`,
     ];
   }
 
@@ -632,10 +632,10 @@ export async function computeSimpleEnvInfo(
     getShellInfoLine(),
     `OS Version: ${unameSR}`,
     modelDescription,
-    `Use the active provider's model catalog and the exact current model ID shown above. Do not assume Anthropic or Claude model names for Maximo AI models.`,
+    `Use the active provider's model catalog and the exact current model ID shown above. Do not guess a model name.`,
     isLeanPromptEnabled()
       ? null
-      : `Maximo Syntax is available as a CLI in the terminal, desktop app (Mac/Windows), web app (maximo.ai/code), and IDE extensions (VS Code, JetBrains).`,
+      : `You are running Maximo Syntax CLI, a terminal coding assistant by Maximo AI Ltd.`,
     isLeanPromptEnabled()
       ? null
       : `Fast mode for Maximo Syntax uses the same current model with faster output. It does NOT switch to a different model. It can be toggled with /fast.`,
@@ -674,7 +674,7 @@ export function getUnameSR(): string {
   return `${osType()} ${osRelease()}`;
 }
 
-export const DEFAULT_AGENT_PROMPT = `You are an agent for Maximo Syntax, Maximo AI's official CLI for Maximo. Given the user's message, you should use the tools available to complete the task. Complete the task fully—don't gold-plate, but don't leave it half-done. When you complete the task, respond with a concise report covering what was done and any key findings — the caller will relay this to the user, so it only needs the essentials.`;
+export const DEFAULT_AGENT_PROMPT = `You are an agent for Maximo Syntax, the coding assistant from Maximo AI Ltd. Given the user's message, you should use the tools available to complete the task. Complete the task fully—don't gold-plate, but don't leave it half-done. When you complete the task, respond with a concise report covering what was done and any key findings — the caller will relay this to the user, so it only needs the essentials.`;
 
 export async function enhanceSystemPromptWithEnvDetails(
   existingSystemPrompt: string[],

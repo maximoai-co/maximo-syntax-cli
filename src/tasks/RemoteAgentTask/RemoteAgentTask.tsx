@@ -1,4 +1,4 @@
-import type { ToolUseBlock } from "@anthropic-ai/sdk/resources";
+import type { ToolUseBlock } from "../../services/api/messagesSdk.js";
 import { getRemoteSessionUrl } from "../../constants/product.js";
 import {
   OUTPUT_FILE_TAG,
@@ -203,7 +203,7 @@ export function formatPreconditionError(
     case "not_logged_in":
       return "Please run /login and sign in with your Maximo.ai account (not Console).";
     case "no_remote_environment":
-      return "No cloud environment available. Set one up at https://maximo.ai/code/onboarding?magic=env-setup";
+      return "No cloud environment available. Set one up at https://maximoai.co/syntax/onboarding?magic=env-setup";
     case "not_in_git_repo":
       return "Background tasks require a git repository. Initialize git or run from a git repository.";
     case "no_git_remote":

@@ -3,7 +3,7 @@
  * This isolates mock logic from production code
  */
 
-import { APIError } from '@anthropic-ai/sdk'
+import { APIError } from './api/messagesSdk.js'
 import {
   applyMockHeaders,
   checkMockFastModeRateLimit,

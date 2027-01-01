@@ -13,7 +13,7 @@ import {
   getIsNonInteractiveSession,
   getSessionId,
 } from "../../bootstrap/state.js";
-import { MaximoCodeInternalEvent } from "../../types/generated/events_mono/claude_code/v1/claude_code_internal_event.js";
+import { MaximoCodeInternalEvent } from "../../types/generated/events_mono/syntax/v1/internal_event.js";
 import { getMaximoConfigHomeDir } from "../../utils/envUtils.js";
 import { errorMessage, isFsInaccessible, toError } from "../../utils/errors.js";
 import { readJSONLFile } from "../../utils/json.js";
@@ -281,7 +281,7 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
       // Filter for event logs only (by scope name)
       const eventLogs = logs.filter(
         (log) =>
-          log.instrumentationScope?.name === "com.anthropic.maximo_syntax.events"
+          log.instrumentationScope?.name === "co.maximoai.syntax.events"
       );
 
       if (eventLogs.length === 0) {

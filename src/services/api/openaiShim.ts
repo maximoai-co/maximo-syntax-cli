@@ -1,9 +1,9 @@
 /**
  * OpenAI-compatible API shim for Maximo Syntax.
  *
- * Translates Anthropic SDK calls (anthropic.beta.messages.create) into
+ * Translates Messages SDK calls (messagesClient.beta.messages.create) into
  * OpenAI-compatible chat completion requests and streams back events
- * in the Anthropic streaming format so the rest of the codebase is unaware.
+ * in the Messages streaming format so the rest of the codebase is unaware.
  *
  * Supports: OpenAI, Azure OpenAI, Ollama, LM Studio, OpenRouter,
  * Together, Groq, Fireworks, DeepSeek, Mistral, and any OpenAI-compatible API.
@@ -19,16 +19,16 @@
 import {
   APIConnectionError,
   APIError,
-} from "@anthropic-ai/sdk";
+} from "./messagesSdk.js";
 import { atlasDefaultEffort } from "../../utils/atlasEffort.js";
 import { resolveProviderQualifiedModel } from "../../utils/model/modelProviders.js";
 import {
-  codexStreamToAnthropic,
+  codexMessageStream,
   collectCodexCompletedResponse,
-  convertCodexResponseToAnthropicMessage,
+  convertCodexResponseToMessage,
   performCodexRequest,
-  type AnthropicUsage,
-  type AnthropicStreamEvent,
+  type MessageUsage,
+  type MessageStreamEvent,
   type ShimCreateParams,
 } from "./codexShim.js";
 import {
@@ -36,7 +36,7 @@ import {
   resolveProviderRequest,
 } from "./providerConfig.js";
 import {
-  anthropicUsageFromOpenAI,
+  usageFromOpenAI,
   type OpenAICompatibleUsage,
 } from "./openaiUsage.js";
 import { createHash } from "crypto";
@@ -100,11 +100,11 @@ export function defaultReasoningEffortFor(model: string): string | undefined {
 }
 
 // ---------------------------------------------------------------------------
-// Types — minimal subset of Anthropic SDK types we need to produce
+// Types — minimal subset of Messages SDK types we need to produce
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
-// Message format conversion: Anthropic → OpenAI
+// Message format conversion: Messages → OpenAI
 // ---------------------------------------------------------------------------
 
 interface OpenAIMessage {
@@ -242,7 +242,7 @@ function convertContentBlocks(
 /**
  * Tool results are represented as `tool` messages by the Chat Completions
  * API. Most OpenAI-compatible APIs only accept text in that message, while
- * Anthropic allows an image to be nested inside the tool_result content.
+ * Messages allows an image to be nested inside the tool_result content.
  * Preserve the textual part in the tool message and return images separately
  * so the caller can send them in a normal user message immediately afterward.
  */
@@ -391,7 +391,7 @@ function convertMessages(
           });
         }
 
-        // Images nested in Anthropic tool_result blocks cannot be represented
+        // Images nested in Messages tool_result blocks cannot be represented
         // by an OpenAI `tool` message. Send them as a regular user message
         // after all tool messages so parallel tool-call pairing remains valid.
         if (toolResultImages.length > 0) {
@@ -480,7 +480,7 @@ function convertMessages(
 
 /**
  * OpenAI requires every key in `properties` to also appear in `required`.
- * Anthropic schemas often mark fields as optional (omitted from `required`),
+ * Messages schemas often mark fields as optional (omitted from `required`),
  * which causes 400 errors on OpenAI/Codex endpoints. This normalizes the
  * schema by ensuring `required` is a superset of `properties` keys.
  */
@@ -531,7 +531,7 @@ function convertTools(
 }
 
 // ---------------------------------------------------------------------------
-// Streaming: OpenAI SSE → Anthropic stream events
+// Streaming: OpenAI SSE → Messages stream events
 // ---------------------------------------------------------------------------
 
 interface OpenAIStreamChunk {
@@ -564,19 +564,19 @@ function makeMessageId(): string {
 
 function convertChunkUsage(
   usage: OpenAIStreamChunk["usage"] | undefined
-): Partial<AnthropicUsage> | undefined {
+): Partial<MessageUsage> | undefined {
   if (!usage) return undefined;
-  return anthropicUsageFromOpenAI(usage);
+  return usageFromOpenAI(usage);
 }
 
 /**
  * Async generator that transforms an OpenAI SSE stream into
- * Anthropic-format BetaRawMessageStreamEvent objects.
+ * Messages-format BetaRawMessageStreamEvent objects.
  */
-async function* openaiStreamToAnthropic(
+async function* openAIMessageStream(
   response: Response,
   model: string
-): AsyncGenerator<AnthropicStreamEvent> {
+): AsyncGenerator<MessageStreamEvent> {
   const messageId = makeMessageId();
   let contentBlockIndex = 0;
   const activeToolCalls = new Map<
@@ -587,7 +587,7 @@ async function* openaiStreamToAnthropic(
   let hasEmittedThinkingStart = false;
   let hasEmittedContentStart = false;
   let lastStopReason: "tool_use" | "max_tokens" | "end_turn" | null = null;
-  let latestUsage: Partial<AnthropicUsage> | undefined;
+  let latestUsage: Partial<MessageUsage> | undefined;
   let hasEmittedFinalUsage = false;
   let hasProcessedFinishReason = false;
 
@@ -866,7 +866,7 @@ type BufferedAssistantMessage = {
   model: string;
   content: Array<Record<string, unknown>>;
   stop_reason: string;
-  usage: AnthropicUsage;
+  usage: MessageUsage;
 };
 
 /**
@@ -874,9 +874,9 @@ type BufferedAssistantMessage = {
  * close it. Keep text-only turns streaming, but translate buffered vision
  * responses back into the event shape the agent loop already consumes.
  */
-async function* bufferedMessageToAnthropic(
+async function* bufferedMessageStream(
   message: BufferedAssistantMessage,
-): AsyncGenerator<AnthropicStreamEvent> {
+): AsyncGenerator<MessageStreamEvent> {
   let contentBlockIndex = 0;
   const hasToolUse = message.content.some((block) => block.type === "tool_use");
 
@@ -1015,17 +1015,17 @@ function throwOpenAICompatibleHttpError(response: Response, errorBody: string): 
 }
 
 // ---------------------------------------------------------------------------
-// The shim client — duck-types as Anthropic SDK
+// The shim client — duck-types as Messages SDK
 // ---------------------------------------------------------------------------
 
 class OpenAIShimStream {
-  private generator: AsyncGenerator<AnthropicStreamEvent>;
+  private generator: AsyncGenerator<MessageStreamEvent>;
   private cleanup: () => void;
   // The controller property is checked by maximo.ts to distinguish streams from error messages
   controller: AbortController;
 
   constructor(
-    generator: AsyncGenerator<AnthropicStreamEvent>,
+    generator: AsyncGenerator<MessageStreamEvent>,
     requestController: AbortController,
     cleanup: () => void,
   ) {
@@ -1095,15 +1095,15 @@ class OpenAIShimMessages {
               request.resolvedModel,
             ) as BufferedAssistantMessage;
             return new OpenAIShimStream(
-              bufferedMessageToAnthropic(message),
+              bufferedMessageStream(message),
               requestControl.controller,
               requestControl.dispose,
             );
           }
           return new OpenAIShimStream(
             request.transport === "codex_responses"
-              ? codexStreamToAnthropic(response, request.resolvedModel)
-              : openaiStreamToAnthropic(response, request.resolvedModel),
+              ? codexMessageStream(response, request.resolvedModel)
+              : openAIMessageStream(response, request.resolvedModel),
             requestControl.controller,
             requestControl.dispose,
           );
@@ -1112,7 +1112,7 @@ class OpenAIShimMessages {
         let data;
         if (request.transport === "codex_responses") {
           data = await collectCodexCompletedResponse(response);
-          return convertCodexResponseToAnthropicMessage(
+          return convertCodexResponseToMessage(
             data,
             request.resolvedModel,
           );
@@ -1376,7 +1376,7 @@ class OpenAIShimMessages {
       model: data.model ?? model,
       stop_reason: stopReason,
       stop_sequence: null,
-      usage: anthropicUsageFromOpenAI(data.usage),
+      usage: usageFromOpenAI(data.usage),
     };
   }
 }
@@ -1397,7 +1397,7 @@ type RequestControl = {
 
 /**
  * Gives OpenAI-compatible requests the same bounded lifetime as the native
- * Anthropic client. The signal remains active while an SSE body is being read,
+ * Messages client. The signal remains active while an SSE body is being read,
  * not just while response headers are being fetched.
  */
 function createRequestControl(

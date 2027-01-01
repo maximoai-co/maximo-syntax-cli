@@ -42,7 +42,6 @@ import { addToHistory } from "./history.js";
 import type { Root } from "./ink.js";
 import { launchRepl } from "./replLauncher.js";
 import { refreshGrowthBookAfterAuthChange } from "./services/analytics/featureFlags.js";
-import { fetchBootstrapData } from "./services/api/bootstrap.js";
 import type {
   McpSdkServerConfig,
   McpServerConfig,
@@ -151,7 +150,7 @@ import { SHOW_CURSOR } from "./ink/termio/dec.js";
 import { exitWithError, getRenderContext, renderAndRun, showSetupScreens } from "./interactiveHelpers.js";
 import { initBuiltinPlugins } from "./plugins/bundled/index.js";
 /* eslint-enable @typescript-eslint/no-require-imports */
-import { checkQuotaStatus } from "./services/claudeAiLimits.js";
+import { checkQuotaStatus } from "./services/accountLimits.js";
 import {
   getMcpToolsCommandsAndResources,
   prefetchAllMcpResources,
@@ -171,12 +170,12 @@ import {
 } from "./utils/autoUpdater.js";
 import { reconcileAutoUpdateScheduler } from "./utils/autoUpdateSchedulerSetup.js";
 import { startMemoryGuard } from "./utils/memoryGuard.js";
-import { CLAUDE_IN_CHROME_SKILL_HINT } from "./utils/claudeInChrome/prompt.js";
+import { BROWSER_BRIDGE_SKILL_HINT } from "./utils/browserBridge/prompt.js";
 import {
   setupMaximoInChrome,
   shouldAutoEnableMaximoInChrome,
   shouldEnableMaximoInChrome,
-} from "./utils/claudeInChrome/setup.js";
+} from "./utils/browserBridge/setup.js";
 import { getContextWindowForModel } from "./utils/context.js";
 import { loadConversationForResume } from "./utils/conversationRecovery.js";
 import {
@@ -255,9 +254,9 @@ import { isXaaEnabled } from "src/services/mcp/xaaIdpLogin.js";
 import { getRelevantTips } from "src/services/tips/tipRegistry.js";
 import { logContextMetrics } from "src/utils/api.js";
 import {
-  CLAUDE_IN_CHROME_MCP_SERVER_NAME,
+  BROWSER_BRIDGE_MCP_SERVER_NAME,
   isMaximoInChromeMCPServer,
-} from "src/utils/claudeInChrome/common.js";
+} from "src/utils/browserBridge/common.js";
 import { registerCleanup } from "src/utils/cleanupRegistry.js";
 import { eagerParseCliFlag } from "src/utils/cliArgs.js";
 import { createEmptyAttributionState } from "src/utils/commitAttribution.js";
@@ -625,7 +624,7 @@ function loadSettingsFromFlag(settingsFile: string): void {
       // the cache prefix and causing a 12x input token cost penalty.
       // The content hash ensures identical settings produce the same path
       // across process boundaries (each SDK query() spawns a new process).
-      settingsPath = generateTempFilePath("claude-settings", ".json", {
+      settingsPath = generateTempFilePath("maximo-settings", ".json", {
         contentHash: trimmedSettings,
       });
       writeFileSync_DEPRECATED(settingsPath, trimmedSettings, "utf8");
@@ -1967,7 +1966,7 @@ async function run(): Promise<CommanderCommand> {
             .map(([name]) => name);
           let reservedNameError: string | null = null;
           if (nonSdkConfigNames.some(isMaximoInChromeMCPServer)) {
-            reservedNameError = `Invalid MCP configuration: "${CLAUDE_IN_CHROME_MCP_SERVER_NAME}" is a reserved MCP name.`;
+            reservedNameError = `Invalid MCP configuration: "${BROWSER_BRIDGE_MCP_SERVER_NAME}" is a reserved MCP name.`;
           }
           if (reservedNameError) {
             // stderr+exit(1) — a throw here becomes a silent unhandled
@@ -2062,7 +2061,7 @@ async function run(): Promise<CommanderCommand> {
             ...chromeMcpConfig,
           };
           const hint =
-            CLAUDE_IN_CHROME_SKILL_HINT;
+            BROWSER_BRIDGE_SKILL_HINT;
           appendSystemPrompt = appendSystemPrompt
             ? `${appendSystemPrompt}\n\n${hint}`
             : hint;
@@ -2815,10 +2814,6 @@ async function run(): Promise<CommanderCommand> {
         );
         checkQuotaStatus().catch((error) => logError(error));
 
-        // Fetch bootstrap data from the server and update all cache values.
-        void fetchBootstrapData();
-
-        // TODO: Consolidate other prefetches into a single bootstrap request.
         if (
           !getFeatureValue_CACHED_MAY_BE_STALE("maximo_miraculo_the_bard", false)
         ) {
@@ -3026,7 +3021,7 @@ async function run(): Promise<CommanderCommand> {
       logManagedSettings();
 
       // Register PID file for concurrent-session detection (~/.maximo/sessions/)
-      // and fire multi-clauding telemetry. Lives here (not init.ts) so only the
+      // and fire concurrent session telemetry. Lives here (not init.ts) so only the
       // REPL path registers — not subcommands like `maximo doctor`. Chained:
       // count must run after register's write completes or it misses our own file.
       void registerSession().then((registered) => {
@@ -3265,7 +3260,7 @@ async function run(): Promise<CommanderCommand> {
         // climbed to 76s. If fetch+connect doesn't finish in time, proceed;
         // the promise keeps running and updates headlessStore in the
         // background so turn 2+ still sees connectors.
-        const CLAUDE_AI_MCP_TIMEOUT_MS = 5_000;
+        const MAXIMO_AI_MCP_TIMEOUT_MS = 5_000;
         const maximoaiConnect = maximoaiConfigPromise.then(
           (maximoaiConfigs) => {
             if (Object.keys(maximoaiConfigs).length > 0) {
@@ -3344,7 +3339,7 @@ async function run(): Promise<CommanderCommand> {
           new Promise<boolean>((resolve) => {
             maximoaiTimer = setTimeout(
               (r) => r(true),
-              CLAUDE_AI_MCP_TIMEOUT_MS,
+              MAXIMO_AI_MCP_TIMEOUT_MS,
               resolve
             );
           }),
@@ -3352,7 +3347,7 @@ async function run(): Promise<CommanderCommand> {
         if (maximoaiTimer) clearTimeout(maximoaiTimer);
         if (maximoaiTimedOut) {
           logForDebugging(
-            `[MCP] maximo.ai connectors not ready after ${CLAUDE_AI_MCP_TIMEOUT_MS}ms — proceeding; background connection continues`
+            `[MCP] maximo.ai connectors not ready after ${MAXIMO_AI_MCP_TIMEOUT_MS}ms — proceeding; background connection continues`
           );
         }
         profileCheckpoint("after_connectMcp_maximoai");
@@ -4908,7 +4903,7 @@ async function run(): Promise<CommanderCommand> {
     }
   }
 
-  // Remote Control command — connect local environment to maximo.ai/code.
+  // Remote Control command — connect local environment to maximoai.co/syntax.
   // The actual command is intercepted by the fast-path in cli.tsx before
   // Commander.js runs, so this registration exists only for help output.
   // Always hidden: isBridgeEnabled() at this point (before enableConfigs)

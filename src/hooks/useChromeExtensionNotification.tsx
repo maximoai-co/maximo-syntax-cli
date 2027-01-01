@@ -4,7 +4,7 @@ import { isMaximoAISubscriber } from "../utils/auth.js";
 import {
   isChromeExtensionInstalled,
   shouldEnableMaximoInChrome,
-} from "../utils/claudeInChrome/setup.js";
+} from "../utils/browserBridge/setup.js";
 import { isRunningOnHomespace } from "../utils/envUtils.js";
 import { useStartupNotification } from "./notifs/useStartupNotification.js";
 function getChromeFlag(): boolean | undefined {
@@ -42,7 +42,7 @@ async function _temp() {
       key: "chrome-extension-not-detected",
       jsx: (
         <Text color="warning">
-          Chrome extension not detected · https://maximo.ai/chrome to install
+          Chrome extension not detected · Run /chrome to connect
         </Text>
       ),
       priority: "immediate",

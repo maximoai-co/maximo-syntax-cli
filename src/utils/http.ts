@@ -28,7 +28,7 @@ export function getUserAgent(): string {
   // Turn-/process-scoped workload tag for cron-initiated requests. 1P-only
   // observability — proxies strip HTTP headers; QoS routing uses cc_workload
   // in the billing-header attribution block instead (see constants/system.ts).
-  // getAnthropicClient (client.ts:98) calls this per-request inside withRetry,
+  // getMessages (client.ts:98) calls this per-request inside withRetry,
   // so the read picks up the same setWorkload() value as getAttributionHeader.
   const workload = getWorkload();
   const workloadSuffix = workload ? `, workload/${workload}` : "";
@@ -57,7 +57,7 @@ export function getMCPUserAgent(): string {
 // operators match in robots.txt); the maximo-syntax suffix lets them distinguish
 // local CLI traffic from maximo.ai server-side fetches.
 export function getWebFetchUserAgent(): string {
-  return `Maximo-User (${getMaximoCodeUserAgent()}; +https://support.maximo.ai/)`;
+  return `Maximo-User (${getMaximoCodeUserAgent()}; +https://maximoai.co/syntax)`;
 }
 
 export type AuthHeaders = {

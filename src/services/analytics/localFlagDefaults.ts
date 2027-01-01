@@ -123,7 +123,7 @@ export const LOCAL_FLAG_DEFAULTS: Readonly<Record<string, unknown>> = Object.fre
   maximo_fgts: true,
   maximo_frond_boric: {},
   maximo_grey_step2: {
-    "dialogDescription": "Effort determines how long Claude thinks for when completing your task. We recommend medium effort for most tasks to balance speed and intelligence and maximize rate limits. Use ultrathink to trigger high effort when needed.",
+    "dialogDescription": "Effort sets how long the model can spend on a task. Start with medium and use high for harder problems.",
     "dialogTitle": "We recommend medium effort for Opus",
     "enabled": true
   },

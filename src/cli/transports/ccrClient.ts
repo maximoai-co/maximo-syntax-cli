@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
+import type { SDKPartialAssistantMessage } from "src/entrypoints/sdk/coreTypes.js";
 import type {
-  SDKPartialAssistantMessage,
   StdoutMessage,
 } from "src/entrypoints/sdk/controlTypes.js";
 import { decodeJwtExpiry } from "../../bridge/jwtUtils.js";

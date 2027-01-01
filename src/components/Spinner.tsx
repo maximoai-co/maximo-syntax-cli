@@ -220,7 +220,7 @@ function SpinnerWithVerbInner({
   // progress updates to s.tasks trigger re-renders that keep this fresh.
   const leaderTokenCount = Math.round(responseLengthRef.current / 4);
   const defaultColor: keyof Theme = "maximo";
-  const defaultShimmerColor = "claudeShimmer";
+  const defaultShimmerColor = "syntaxShimmer";
   const messageColor = overrideColor ?? defaultColor;
   const shimmerColor = overrideShimmerColor ?? defaultShimmerColor;
 

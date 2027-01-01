@@ -309,7 +309,7 @@ export async function update() {
     process.stderr.write("  • Network connectivity issues\n");
     process.stderr.write("  • npm registry is unreachable\n");
     process.stderr.write("  • Corporate proxy/firewall blocking npm\n");
-    if (MACRO.PACKAGE_URL && !MACRO.PACKAGE_URL.startsWith("@anthropic")) {
+    if (MACRO.PACKAGE_URL !== "@maximoai/maximo-syntax-cli") {
       process.stderr.write(
         "  • Internal/development build not published to npm\n"
       );

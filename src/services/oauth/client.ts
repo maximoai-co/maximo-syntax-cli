@@ -6,8 +6,8 @@ import {
 } from "src/services/analytics/index.js";
 import {
   ALL_OAUTH_SCOPES,
-  CLAUDE_AI_INFERENCE_SCOPE,
-  CLAUDE_AI_OAUTH_SCOPES,
+  MAXIMO_AI_INFERENCE_SCOPE,
+  MAXIMO_AI_OAUTH_SCOPES,
   getOauthConfig,
 } from "../../constants/oauth.js";
 import {
@@ -36,7 +36,7 @@ import type {
  * @private Only call this if you're OAuth / auth related code!
  */
 export function shouldUseMaximoAIAuth(scopes: string[] | undefined): boolean {
-  return Boolean(scopes?.includes(CLAUDE_AI_INFERENCE_SCOPE));
+  return Boolean(scopes?.includes(MAXIMO_AI_INFERENCE_SCOPE));
 }
 
 export function parseScopes(scopeString?: string): string[] {
@@ -51,23 +51,8 @@ export function parseTokenScopes(
   if (scopes.length > 0) {
     return scopes;
   }
-  return fallbackToMaximoAIScopes ? [...CLAUDE_AI_OAUTH_SCOPES] : [];
+  return fallbackToMaximoAIScopes ? [...MAXIMO_AI_OAUTH_SCOPES] : [];
 }
-
-// Maximo backend OAuth configuration
-export const MAXIMO_OAUTH_CONFIG = {
-  BASE_API_URL: "https://api.maximoai.co",
-  AUTHORIZE_URL: "https://api.maximoai.co/syntax/auth/oauth/authorize",
-  TOKEN_URL: "https://api.maximoai.co/syntax/auth/oauth/token",
-  API_KEY_URL: "https://api.maximoai.co/syntax/auth/oauth/claude_cli/create_api_key",
-  ROLES_URL: "https://api.maximoai.co/syntax/auth/oauth/claude_cli/roles",
-  PROFILE_URL: "https://api.maximoai.co/syntax/auth/oauth/profile",
-  MANUAL_REDIRECT_URL: "https://api.maximoai.co/syntax/auth/oauth/code/callback",
-  CLIENT_ID: "maximo-cli-client",
-  // Maximo-branded success page
-  CLAUDEAI_SUCCESS_URL: "https://maximoai.co/syntax/oauth/success",
-  CONSOLE_SUCCESS_URL: "https://maximoai.co/syntax/oauth/success",
-};
 
 export function buildAuthUrl({
   codeChallenge,
@@ -90,31 +75,17 @@ export function buildAuthUrl({
   loginHint?: string;
   loginMethod?: string;
 }): string {
-  // Use Maximo backend for loginWithMaximoAi (Option 2), Anthropic for Console (Option 3)
-  const authUrlBase = loginWithMaximoAi
-    ? MAXIMO_OAUTH_CONFIG.AUTHORIZE_URL
-    : getOauthConfig().CONSOLE_AUTHORIZE_URL;
-
-  const authUrl = new URL(authUrlBase);
+  const config = getOauthConfig();
+  const authUrl = new URL(config.AUTHORIZE_URL);
   authUrl.searchParams.append("code", "true");
-  // Use Maximo client_id for Maximo OAuth, Anthropic for Console
-  authUrl.searchParams.append(
-    "client_id",
-    loginWithMaximoAi
-      ? MAXIMO_OAUTH_CONFIG.CLIENT_ID
-      : getOauthConfig().CLIENT_ID
-  );
+  authUrl.searchParams.append("client_id", config.CLIENT_ID);
   authUrl.searchParams.append("response_type", "code");
   authUrl.searchParams.append(
     "redirect_uri",
-    isManual
-      ? loginWithMaximoAi
-        ? MAXIMO_OAUTH_CONFIG.MANUAL_REDIRECT_URL
-        : getOauthConfig().MANUAL_REDIRECT_URL
-      : `http://localhost:${port}/callback`
+    isManual ? config.MANUAL_REDIRECT_URL : `http://localhost:${port}/callback`
   );
   const scopesToUse = inferenceOnly
-    ? [CLAUDE_AI_INFERENCE_SCOPE] // Long-lived inference-only tokens
+    ? [MAXIMO_AI_INFERENCE_SCOPE] // Long-lived inference-only tokens
     : ALL_OAUTH_SCOPES;
   authUrl.searchParams.append("scope", scopesToUse.join(" "));
   authUrl.searchParams.append("code_challenge", codeChallenge);
@@ -148,7 +119,7 @@ export async function exchangeCodeForTokens(
   expiresIn?: number,
   loginWithMaximoAi?: boolean
 ): Promise<OAuthTokenExchangeResponse> {
-  const config = loginWithMaximoAi ? MAXIMO_OAUTH_CONFIG : getOauthConfig();
+  const config = getOauthConfig();
   const requestBody: Record<string, string | number> = {
     grant_type: "authorization_code",
     code: authorizationCode,
@@ -184,7 +155,7 @@ export async function refreshOAuthToken(
   refreshToken: string,
   { scopes: requestedScopes, loginWithMaximoAi }: { scopes?: string[]; loginWithMaximoAi?: boolean } = {}
 ): Promise<OAuthTokens> {
-  const config = loginWithMaximoAi ? MAXIMO_OAUTH_CONFIG : getOauthConfig();
+  const config = getOauthConfig();
   const requestBody = {
     grant_type: "refresh_token",
     refresh_token: refreshToken,
@@ -192,7 +163,7 @@ export async function refreshOAuthToken(
     // Request specific scopes, defaulting to the full Maximo AI set.
     scope: (requestedScopes?.length
       ? requestedScopes
-      : CLAUDE_AI_OAUTH_SCOPES
+      : MAXIMO_AI_OAUTH_SCOPES
     ).join(" "),
   };
 
@@ -217,7 +188,7 @@ export async function refreshOAuthToken(
     const shouldFallbackToMaximoAIScopes =
       loginWithMaximoAi ||
       !requestedScopes?.length ||
-      requestedScopes.includes(CLAUDE_AI_INFERENCE_SCOPE);
+      requestedScopes.includes(MAXIMO_AI_INFERENCE_SCOPE);
     const scopes = parseTokenScopes(
       data.scope,
       shouldFallbackToMaximoAIScopes
@@ -305,7 +276,7 @@ export async function fetchAndStoreUserRoles(
   accessToken: string,
   loginWithMaximoAi?: boolean
 ): Promise<void> {
-  const config = loginWithMaximoAi ? MAXIMO_OAUTH_CONFIG : getOauthConfig();
+  const config = getOauthConfig();
   const response = await axios.get(config.ROLES_URL, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
@@ -343,7 +314,7 @@ export async function createAndStoreApiKey(
   loginWithMaximoAi?: boolean
 ): Promise<string | null> {
   try {
-    const config = loginWithMaximoAi ? MAXIMO_OAUTH_CONFIG : getOauthConfig();
+    const config = getOauthConfig();
     const response = await axios.post(config.API_KEY_URL, null, {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
@@ -394,8 +365,7 @@ export async function fetchProfileInfo(accessToken: string, loginWithMaximoAi?: 
   subscriptionCreatedAt?: string;
   rawProfile?: OAuthProfileResponse;
 }> {
-  const config = loginWithMaximoAi ? MAXIMO_OAUTH_CONFIG : getOauthConfig();
-  const profile = await getOauthProfileFromOauthToken(accessToken, loginWithMaximoAi);
+  const profile = await getOauthProfileFromOauthToken(accessToken);
   const orgType = profile?.organization?.organization_type;
 
   // Reuse the logic from fetchSubscriptionType

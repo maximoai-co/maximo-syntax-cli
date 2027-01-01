@@ -253,7 +253,7 @@ test("X2: Anthropic screens and upsells are gone", () => {
 });
 
 test("X2: hint tags are still removed from tool output", async () => {
-  const { extractMaximoCodeHints } = await import("../../src/utils/claudeCodeHints.ts");
+  const { extractMaximoCodeHints } = await import("../../src/utils/syntaxHints.ts");
   const r = extractMaximoCodeHints('ok\n<claude-code-hint v="1" type="plugin" value="x@y" />\ndone', "tool --x");
   expect(r.stripped).not.toContain("claude-code-hint");
   expect(r.stripped).toContain("ok");

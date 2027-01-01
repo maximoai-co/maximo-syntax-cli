@@ -1,6 +1,6 @@
-import { shouldAutoEnableMaximoInChrome } from "src/utils/claudeInChrome/setup.js";
+import { shouldAutoEnableMaximoInChrome } from "src/utils/browserBridge/setup.js";
 import { registerBatchSkill } from "./batch.js";
-import { registerMaximoInChromeSkill } from "./claudeInChrome.js";
+import { registerMaximoInChromeSkill } from "./browserBridge.js";
 import { registerDebugSkill } from "./debug.js";
 import { registerKeybindingsSkill } from "./keybindings.js";
 import { registerLoremIpsumSkill } from "./loremIpsum.js";

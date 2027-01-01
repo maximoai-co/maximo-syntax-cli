@@ -172,7 +172,7 @@ export function MCPSettings(t0) {
       }
       if (servers.length === 0 && agentMcpServers.length === 0) {
         onComplete(
-          "No MCP servers configured. Please run /doctor if this is unexpected. Otherwise, run `maximo mcp --help` or visit https://code.maximo.com/docs/en/mcp to learn more."
+          "No MCP servers configured. Please run /doctor if this is unexpected. Otherwise, run `maximo mcp --help` or visit https://github.com/maximoai-co/maximo-syntax-cli#readme to learn more."
         );
       }
     };

@@ -69,7 +69,7 @@ export function SelectEventMode(t0) {
         <Text dimColor={true}>
           {figures.info} This menu is read-only. To add or modify hooks, edit
           settings.json directly or ask Maximo.{" "}
-          <Link url="https://code.maximo.com/docs/en/hooks">Learn more</Link>
+          <Link url="https://github.com/maximoai-co/maximo-syntax-cli#readme">Learn more</Link>
         </Text>
       </Box>
     );

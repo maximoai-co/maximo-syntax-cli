@@ -2,7 +2,7 @@ import { c as _c } from "react-compiler-runtime";
 import React, { useEffect, useMemo, useState } from "react";
 import { extraUsage } from "src/commands/extra-usage/index.js";
 import { Box, Text } from "src/ink.js";
-import { useMaximoAiLimits } from "src/services/claudeAiLimitsHook.js";
+import { useMaximoAiLimits } from "src/services/accountLimitsHook.js";
 import { shouldProcessMockLimits } from "src/services/rateLimitMocking.js"; // Used for /mock-limits command
 import {
   getRateLimitTier,
@@ -86,11 +86,11 @@ export function RateLimitMessage(t0) {
   const canSeeRateLimitOptionsUpsell = shouldShowUpsell && !isMax20x;
   const [hasOpenedInteractiveMenu, setHasOpenedInteractiveMenu] =
     useState(false);
-  const claudeAiLimits = useMaximoAiLimits();
+  const accountLimits = useMaximoAiLimits();
   const isCurrentlyRateLimited =
-    claudeAiLimits.status === "rejected" &&
-    claudeAiLimits.resetsAt !== undefined &&
-    !claudeAiLimits.isUsingOverage;
+    accountLimits.status === "rejected" &&
+    accountLimits.resetsAt !== undefined &&
+    !accountLimits.isUsingOverage;
   const shouldAutoOpenRateLimitOptionsMenu =
     canSeeRateLimitOptionsUpsell &&
     !hasOpenedInteractiveMenu &&

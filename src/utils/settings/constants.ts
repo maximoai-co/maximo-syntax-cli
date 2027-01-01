@@ -194,9 +194,7 @@ export const SOURCES = [
   "userSettings",
 ] as const satisfies readonly EditableSettingSource[];
 
-/**
- * The JSON Schema URL for Maximo Syntax settings
- * You can edit the contents at https://github.com/SchemaStore/schemastore/blob/master/src/schemas/json/claude-code-settings.json
- */
 export const MAXIMO_SYNTAX_SETTINGS_SCHEMA_URL =
+  "https://raw.githubusercontent.com/maximoai-co/maximo-syntax-cli/main/docs/settings.schema.json";
+export const LEGACY_SETTINGS_SCHEMA_URL =
   "https://json.schemastore.org/claude-code-settings.json";

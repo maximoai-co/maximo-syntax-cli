@@ -43,7 +43,7 @@ export const ENV_GROUP_ORDER: EnvGroup[] = [
 
 // Ordered: the first rule that matches wins.
 const GROUP_RULES: Array<[RegExp, EnvGroup]> = [
-  [/^(AWS_|ANTHROPIC_BEDROCK|ANTHROPIC_VERTEX|ANTHROPIC_FOUNDRY|CLOUD_ML_|GOOGLE_|VERTEX_|AZURE_|MAXIMO_SYNTAX_USE_(BEDROCK|VERTEX|FOUNDRY)|MAXIMO_SYNTAX_SKIP_(BEDROCK|VERTEX|FOUNDRY))/, 'Cloud providers'],
+  [/^(AWS_|MAXIMO_SYNTAX_(BEDROCK|VERTEX|FOUNDRY)_|ANTHROPIC_BEDROCK|ANTHROPIC_VERTEX|ANTHROPIC_FOUNDRY|CLOUD_ML_|GOOGLE_|VERTEX_|AZURE_|MAXIMO_SYNTAX_USE_(BEDROCK|VERTEX|FOUNDRY)|MAXIMO_SYNTAX_SKIP_(BEDROCK|VERTEX|FOUNDRY))/, 'Cloud providers'],
   [/UPDATE|UPDATER/, 'Updates'],
   [/TELEMETRY|^OTEL_|ANALYTICS|METRICS|NONESSENTIAL|ERROR_REPORTING|FEEDBACK|SURVEY|SENTRY|DATADOG/, 'Privacy and telemetry'],
   [/TIMEOUT|PROXY|RETRY|RETRIES|_CA_|CERT|^NODE_EXTRA_CA|TLS|SSL|STREAM_IDLE/, 'Network and timeouts'],
@@ -73,8 +73,13 @@ export const ENV_DESCRIPTIONS: Record<string, string> = {
   OPENAI_BASE_URL: 'Base URL of the OpenAI-compatible provider.',
   OPENAI_MODEL: 'Model name for the OpenAI-compatible provider.',
   GEMINI_API_KEY: 'API key for Google Gemini.',
-  MAXIMO_SYNTAX_MODEL: 'Model to use (also read for Bedrock, Vertex and Foundry). Older name: ANTHROPIC_MODEL.',
-  MAXIMO_SYNTAX_LEGACY_ENV_NOTICE_SHOWN: 'Set to 1 to hide the one-line notice about older variable names (CLAUDE_*, OPENCLAUDE_*, ANTHROPIC_MODEL and the like); set for you once it has been shown.',
+  MAXIMO_SYNTAX_MODEL: 'Model to use, including for Bedrock, Vertex and Foundry.',
+  MAXIMO_SYNTAX_BEDROCK_BASE_URL: 'Optional Bedrock gateway URL.',
+  MAXIMO_SYNTAX_VERTEX_PROJECT_ID: 'Google Cloud project for Vertex AI.',
+  MAXIMO_SYNTAX_FOUNDRY_RESOURCE: 'Azure AI Foundry resource name.',
+  MAXIMO_SYNTAX_FOUNDRY_BASE_URL: 'Azure AI Foundry endpoint.',
+  MAXIMO_SYNTAX_FOUNDRY_API_KEY: 'API key for Azure AI Foundry.',
+  MAXIMO_SYNTAX_LEGACY_ENV_NOTICE_SHOWN: 'Set to 1 to hide the one-line migration notice for older settings.',
   MAXIMO_SYNTAX_DISABLE_NONESSENTIAL_TRAFFIC: 'Turn off update checks, telemetry, error reporting and other non-essential network calls.',
   DISABLE_AUTOUPDATER: 'Turn off update checks and installs.',
   DISABLE_TELEMETRY: 'Turn off usage telemetry.',
@@ -84,7 +89,7 @@ export const ENV_DESCRIPTIONS: Record<string, string> = {
   MAXIMO_SYNTAX_ENABLE_TASKS: 'Offer the shared task list tools (TaskCreate, TaskList, TaskGet, TaskUpdate) in print mode too; turned on by orchestrator mode.',
   MAXIMO_SYNTAX_ORCHESTRATOR: 'Experimental orchestrator mode: plan on the shared task list, parallel workers in git worktrees, then a checker (1 on, 0 off). Setting: orchestratorMode. Flag: --orchestrator.',
   MAXIMO_SYNTAX_MAX_AGENT_DEPTH: 'How deep sub-agents may nest (default 1: only the main conversation starts agents; up to 5). Setting: maxAgentDepth.',
-  MAXIMO_SYNTAX_OTHER_TOOL_AGENTS: 'Load agents from .agents/agents and .claude/agents too (default on; 0 turns it off). Setting: loadOtherToolAgents.',
+  MAXIMO_SYNTAX_OTHER_TOOL_AGENTS: 'Load agents from other supported agent directories too (default on; 0 turns it off). Setting: loadOtherToolAgents.',
   MAXIMO_SYNTAX_AGENT_TRACING: 'Export an OpenTelemetry span per sub-agent run, with model and tool spans nested under it (1 on, 0 off; default off). Needs MAXIMO_SYNTAX_ENABLE_TELEMETRY=1 and OTEL_TRACES_EXPORTER. Setting: agentTracing.',
   MAXIMO_SYNTAX_STREAM_AGENT_TEXT: 'Forward a sub-agent\'s text to the parent\'s output, and its streaming deltas with --include-partial-messages (1 on, 0 off; default off). Setting: agentStreamText.',
   MAXIMO_SYNTAX_AGENT_CONTINUATION: 'Let the model continue a finished sub-agent with SendMessage without agent teams (default on; 0 turns it off). Setting: agentContinuation.',

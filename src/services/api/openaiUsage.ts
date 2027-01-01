@@ -1,13 +1,13 @@
-import type { AnthropicUsage } from './codexShim.js'
+import type { MessageUsage } from './codexShim.js'
 
 /**
- * OpenAI-compatible usage, turned into Anthropic usage with each token
+ * OpenAI-compatible usage, split into message counters with each token
  * counted once.
  *
  * OpenAI's `prompt_tokens` (Chat Completions) and `input_tokens` (Responses)
  * already include the tokens served from the prompt cache. Some gateways
- * (OpenRouter with Anthropic models) also include the tokens written to it.
- * Anthropic's `input_tokens` is only the fresh part, with
+ * also include the tokens written to it.
+ * The query loop's `input_tokens` is only the fresh part, with
  * `cache_read_input_tokens` and `cache_creation_input_tokens` beside it.
  *
  * The shims used to copy `prompt_tokens` into `input_tokens` and write 0 for
@@ -36,7 +36,7 @@ export type OpenAICompatibleUsage = {
   } | null
   /** DeepSeek's spelling of cached prompt tokens. */
   prompt_cache_hit_tokens?: Count
-  /** Gateways that pass Anthropic's own fields through. */
+  /** Gateways that return the individual counters directly. */
   cache_read_input_tokens?: Count
   cache_creation_input_tokens?: Count
 }
@@ -46,9 +46,9 @@ const count = (value: Count): number =>
     ? Math.floor(value)
     : 0
 
-export function anthropicUsageFromOpenAI(
+export function usageFromOpenAI(
   usage: OpenAICompatibleUsage | null | undefined,
-): AnthropicUsage {
+): MessageUsage {
   const prompt = count(usage?.prompt_tokens ?? usage?.input_tokens)
   const cached = Math.max(
     count(usage?.prompt_tokens_details?.cached_tokens),

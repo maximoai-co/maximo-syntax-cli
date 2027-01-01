@@ -1,4 +1,4 @@
-import type { Anthropic } from '@anthropic-ai/sdk'
+import type { MessagesClient } from '../services/api/messagesSdk.js'
 import {
   getSystemPrompt,
   SYSTEM_PROMPT_DYNAMIC_BOUNDARY,
@@ -66,8 +66,8 @@ const MANUAL_COMPACT_BUFFER_NAME = 'Compact buffer'
 export const TOOL_TOKEN_COUNT_OVERHEAD = 500
 
 async function countTokensWithFallback(
-  messages: Anthropic.Beta.Messages.BetaMessageParam[],
-  tools: Anthropic.Beta.Messages.BetaToolUnion[],
+  messages: MessagesClient.Beta.Messages.BetaMessageParam[],
+  tools: MessagesClient.Beta.Messages.BetaToolUnion[],
 ): Promise<number | null> {
   try {
     const result = await countMessagesTokensWithAPI(messages, tools)
@@ -310,21 +310,21 @@ async function countSystemTokens(
 
 async function countMemoryFileTokens(): Promise<{
   memoryFileDetails: MemoryFile[]
-  claudeMdTokens: number
+  instructionTokens: number
 }> {
   // Simple mode disables MAXIMO.md loading, so don't report tokens for them
   if (isEnvTruthy(process.env.MAXIMO_SYNTAX_SIMPLE)) {
-    return { memoryFileDetails: [], claudeMdTokens: 0 }
+    return { memoryFileDetails: [], instructionTokens: 0 }
   }
 
   const memoryFilesData = filterInjectedMemoryFiles(await getMemoryFiles())
   const memoryFileDetails: MemoryFile[] = []
-  let claudeMdTokens = 0
+  let instructionTokens = 0
 
   if (memoryFilesData.length < 1) {
     return {
       memoryFileDetails: [],
-      claudeMdTokens: 0,
+      instructionTokens: 0,
     }
   }
 
@@ -340,7 +340,7 @@ async function countMemoryFileTokens(): Promise<{
   )
 
   for (const { file, tokens } of claudeMdTokenCounts) {
-    claudeMdTokens += tokens
+    instructionTokens += tokens
     memoryFileDetails.push({
       path: file.path,
       type: file.type,
@@ -348,7 +348,7 @@ async function countMemoryFileTokens(): Promise<{
     })
   }
 
-  return { claudeMdTokens, memoryFileDetails }
+  return { instructionTokens, memoryFileDetails }
 }
 
 async function countBuiltInToolTokens(
@@ -919,7 +919,7 @@ export async function analyzeContextUsage(
   // Critical operations that should not fail due to skills
   const [
     { systemPromptTokens, systemPromptSections },
-    { claudeMdTokens, memoryFileDetails },
+    { instructionTokens, memoryFileDetails },
     {
       builtInToolTokens,
       deferredBuiltinDetails,
@@ -1038,11 +1038,11 @@ export async function analyzeContextUsage(
   }
 
   // Memory files after custom agents
-  if (claudeMdTokens > 0) {
+  if (instructionTokens > 0) {
     cats.push({
       name: 'Memory files',
-      tokens: claudeMdTokens,
-      color: 'claude',
+      tokens: instructionTokens,
+      color: 'maximo',
     })
   }
 

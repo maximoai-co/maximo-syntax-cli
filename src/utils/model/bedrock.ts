@@ -1,3 +1,4 @@
+import { cloudSettings } from "../cloudSettings.js";
 import memoize from 'lodash-es/memoize.js'
 import { refreshAndGetAwsCredentials } from '../auth.js'
 import { getAWSRegion, isEnvTruthy } from '../envUtils.js'
@@ -59,8 +60,8 @@ async function createBedrockClient() {
 
   const clientConfig: ConstructorParameters<typeof BedrockClient>[0] = {
     region,
-    ...(process.env.ANTHROPIC_BEDROCK_BASE_URL && {
-      endpoint: process.env.ANTHROPIC_BEDROCK_BASE_URL,
+    ...(cloudSettings().bedrockUrl && {
+      endpoint: cloudSettings().bedrockUrl,
     }),
     ...(await getAWSClientProxyConfig()),
     ...(skipAuth && {
@@ -102,8 +103,8 @@ export async function createBedrockRuntimeClient() {
 
   const clientConfig: ConstructorParameters<typeof BedrockRuntimeClient>[0] = {
     region,
-    ...(process.env.ANTHROPIC_BEDROCK_BASE_URL && {
-      endpoint: process.env.ANTHROPIC_BEDROCK_BASE_URL,
+    ...(cloudSettings().bedrockUrl && {
+      endpoint: cloudSettings().bedrockUrl,
     }),
     ...(await getAWSClientProxyConfig()),
     ...(skipAuth && {

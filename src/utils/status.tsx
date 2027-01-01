@@ -1,3 +1,4 @@
+import { cloudSettings } from "./cloudSettings.js";
 import chalk from "chalk";
 import figures from "figures";
 import * as React from "react";
@@ -313,15 +314,15 @@ export function buildAPIProviderProperties(): Property[] {
     });
   }
   if (apiProvider === "firstParty") {
-    const anthropicBaseUrl = process.env.ANTHROPIC_BASE_URL;
-    if (anthropicBaseUrl) {
+    const messagesBaseUrl = process.env.ANTHROPIC_BASE_URL;
+    if (messagesBaseUrl) {
       properties.push({
-        label: "Anthropic base URL",
-        value: anthropicBaseUrl,
+        label: "Messages API URL",
+        value: messagesBaseUrl,
       });
     }
   } else if (apiProvider === "bedrock") {
-    const bedrockBaseUrl = process.env.BEDROCK_BASE_URL;
+    const bedrockBaseUrl = cloudSettings().bedrockUrl ?? process.env.BEDROCK_BASE_URL;
     if (bedrockBaseUrl) {
       properties.push({
         label: "Bedrock base URL",
@@ -345,7 +346,7 @@ export function buildAPIProviderProperties(): Property[] {
         value: vertexBaseUrl,
       });
     }
-    const gcpProject = process.env.ANTHROPIC_VERTEX_PROJECT_ID;
+    const gcpProject = cloudSettings().vertexProject;
     if (gcpProject) {
       properties.push({
         label: "GCP project",
@@ -362,14 +363,14 @@ export function buildAPIProviderProperties(): Property[] {
       });
     }
   } else if (apiProvider === "foundry") {
-    const foundryBaseUrl = process.env.ANTHROPIC_FOUNDRY_BASE_URL;
+    const foundryBaseUrl = cloudSettings().foundryUrl;
     if (foundryBaseUrl) {
       properties.push({
         label: "Microsoft Foundry base URL",
         value: foundryBaseUrl,
       });
     }
-    const foundryResource = process.env.ANTHROPIC_FOUNDRY_RESOURCE;
+    const foundryResource = cloudSettings().foundryResource;
     if (foundryResource) {
       properties.push({
         label: "Microsoft Foundry resource",

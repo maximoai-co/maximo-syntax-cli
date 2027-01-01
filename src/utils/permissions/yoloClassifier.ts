@@ -1,7 +1,7 @@
 import { feature } from "bun:bundle";
 import { collectPermissionContext, type PermissionEvidence } from "./permissionContext.js";
-import type Anthropic from "@anthropic-ai/sdk";
-import type { BetaToolUnion } from "@anthropic-ai/sdk/resources/beta/messages.js";
+import type MessagesClient from "../../services/api/messagesSdk.js";
+import type { BetaToolUnion } from "../../services/api/messagesSdk.js";
 import { mkdir, writeFile } from "fs/promises";
 import { dirname, join } from "path";
 import { z } from "zod/v4";
@@ -94,7 +94,7 @@ export type AutoModeRules = {
  * captured tag contents ARE the defaults. Bullet items are single-line in the
  * template; each line starting with `- ` becomes one array entry.
  * Used by `maximo auto-mode defaults`. Always returns external defaults,
- * never the Anthropic-internal template.
+ * never the internal template.
  */
 export function getDefaultExternalAutoModeRules(): AutoModeRules {
   return {
@@ -397,7 +397,7 @@ export function buildTranscriptForClassifier(
  * getUserContext), the classifier proceeds without MAXIMO.md — same as
  * pre-PR behavior.
  */
-function buildMaximoMdMessage(): Anthropic.MessageParam | null {
+function buildMaximoMdMessage(): MessagesClient.MessageParam | null {
   const claudeMd = getCachedMaximoMdContent();
   if (claudeMd === null) return null;
   return {
@@ -545,7 +545,7 @@ function parseXmlThinking(text: string): string | null {
  * Extract usage stats from an API response.
  */
 function extractUsage(
-  result: Anthropic.Beta.Messages.BetaMessage
+  result: MessagesClient.Beta.Messages.BetaMessage
 ): ClassifierUsage {
   return {
     inputTokens: result.usage.input_tokens,
@@ -560,7 +560,7 @@ function extractUsage(
  * non-enumerable `_request_id` property on response objects.
  */
 function extractRequestId(
-  result: Anthropic.Beta.Messages.BetaMessage
+  result: MessagesClient.Beta.Messages.BetaMessage
 ): string | undefined {
   return (result as { _request_id?: string | null })._request_id ?? undefined;
 }
@@ -657,11 +657,11 @@ function getClassifierThinkingConfig(
  * prompt caching (1h TTL) across calls.
  */
 async function classifyYoloActionXml(
-  prefixMessages: Anthropic.MessageParam[],
+  prefixMessages: MessagesClient.MessageParam[],
   systemPrompt: string,
   userPrompt: string,
   userContentBlocks: Array<
-    Anthropic.TextBlockParam | Anthropic.ImageBlockParam
+    MessagesClient.TextBlockParam | MessagesClient.ImageBlockParam
   >,
   model: string,
   promptLengths: {
@@ -687,7 +687,7 @@ async function classifyYoloActionXml(
       ? "xml_fast"
       : "xml_thinking";
   const xmlSystemPrompt = replaceOutputFormatWithXml(systemPrompt);
-  const systemBlocks: Anthropic.TextBlockParam[] = [
+  const systemBlocks: MessagesClient.TextBlockParam[] = [
     {
       type: "text" as const,
       text: xmlSystemPrompt,
@@ -706,7 +706,7 @@ async function classifyYoloActionXml(
   // Wrap all content (transcript + action) in <transcript> tags.
   // The action is the final tool_use block in the transcript.
   const wrappedContent: Array<
-    Anthropic.TextBlockParam | Anthropic.ImageBlockParam
+    MessagesClient.TextBlockParam | MessagesClient.ImageBlockParam
   > = [
     { type: "text" as const, text: "<transcript>\n" },
     ...userContentBlocks,
@@ -1001,14 +1001,14 @@ export async function classifyYoloAction(
 
   const systemPrompt = await buildYoloSystemPrompt(context);
   const transcriptEntries = buildTranscriptEntries(messages);
-  const claudeMdMessage = buildMaximoMdMessage();
-  const prefixMessages: Anthropic.MessageParam[] = claudeMdMessage
-    ? [claudeMdMessage]
+  const instructionMessage = buildMaximoMdMessage();
+  const prefixMessages: MessagesClient.MessageParam[] = instructionMessage
+    ? [instructionMessage]
     : [];
 
   let toolCallsLength = actionCompact.length;
   let userPromptsLength = 0;
-  const userContentBlocks: Anthropic.TextBlockParam[] = [];
+  const userContentBlocks: MessagesClient.TextBlockParam[] = [];
   for (const entry of transcriptEntries) {
     for (const block of entry.content) {
       const serialized = toCompactBlock(block, entry.role, lookup);

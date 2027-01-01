@@ -5,7 +5,7 @@ import { execa } from "execa";
 import { mkdir, stat } from "fs/promises";
 import memoize from "lodash-es/memoize.js";
 import { join } from "path";
-import { CLAUDE_AI_PROFILE_SCOPE } from "src/constants/oauth.js";
+import { MAXIMO_AI_PROFILE_SCOPE } from "src/constants/oauth.js";
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
@@ -141,7 +141,7 @@ export function isAccountAuthEnabled(): boolean {
   // 2. User has an external API key (regardless of proxy configuration)
   // 3. User has an external auth token (regardless of proxy configuration)
   // this may cause issues if users have complex proxy / gateway "client-side creds" auth scenarios,
-  // e.g. if they want to set X-Api-Key to a gateway key but use Anthropic OAuth for the Authorization
+  // e.g. if they want to set X-Api-Key to a gateway key but use Maximo OAuth for the Authorization
   // if we get reports of that, we should probably add an env var to force OAuth enablement
   const shouldDisableAuth =
     is3P ||
@@ -254,7 +254,6 @@ export function getApiKeyWithSource(
   }
 
   // On homespace, don't use ANTHROPIC_API_KEY (use Console key instead)
-  // https://anthropic.slack.com/archives/C08428WSLKV/p1747331773214779
   const apiKeyEnv = isRunningOnHomespace()
     ? undefined
     : process.env.ANTHROPIC_API_KEY;
@@ -285,7 +284,7 @@ export function getApiKeyWithSource(
       !process.env.MAXIMO_SYNTAX_OAUTH_TOKEN_FILE_DESCRIPTOR
     ) {
       throw new Error(
-        "ANTHROPIC_API_KEY or MAXIMO_SYNTAX_OAUTH_TOKEN env var is required"
+        "Set a provider API key or MAXIMO_SYNTAX_OAUTH_TOKEN to continue."
       );
     }
 
@@ -1491,13 +1490,13 @@ async function checkAndRefreshOAuthTokenIfNeededImpl(
   }
 
   // Tokens are still expired, try to acquire lock and refresh
-  const claudeDir = getMaximoConfigHomeDir();
-  await mkdir(claudeDir, { recursive: true });
+  const configDirPath = getMaximoConfigHomeDir();
+  await mkdir(configDirPath, { recursive: true });
 
   let release;
   try {
     logEvent("maximo_oauth_token_refresh_lock_acquiring", {});
-    release = await lockfile.lock(claudeDir);
+    release = await lockfile.lock(configDirPath);
     logEvent("maximo_oauth_token_refresh_lock_acquired", {});
   } catch (err) {
     if ((err as { code?: string }).code === "ELOCKED") {
@@ -1539,7 +1538,7 @@ async function checkAndRefreshOAuthTokenIfNeededImpl(
     logEvent("maximo_oauth_token_refresh_starting", {});
     const refreshedTokens = await refreshOAuthToken(lockedTokens.refreshToken, {
       // For Maximo.ai subscribers, omit scopes so the default
-      // CLAUDE_AI_OAUTH_SCOPES applies — this allows scope expansion
+      // MAXIMO_AI_OAUTH_SCOPES applies — this allows scope expansion
       // (e.g. adding user:file_upload) on refresh without re-login.
       scopes: shouldUseMaximoAIAuth(lockedTokens.scopes)
         ? undefined
@@ -1655,7 +1654,7 @@ export function hasMaximoAISubscriptionDisplayAccount(): boolean {
  */
 export function hasProfileScope(): boolean {
   return (
-    getMaximoAIOAuthTokens()?.scopes?.includes(CLAUDE_AI_PROFILE_SCOPE) ?? false
+    getMaximoAIOAuthTokens()?.scopes?.includes(MAXIMO_AI_PROFILE_SCOPE) ?? false
   );
 }
 

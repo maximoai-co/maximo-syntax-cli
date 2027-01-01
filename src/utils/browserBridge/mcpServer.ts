@@ -1,0 +1,209 @@
+import { getEnv } from "../envAliases.js";
+import {
+  type MaximoForChromeContext,
+  createMaximoForChromeMcpServer,
+  type Logger,
+  type PermissionMode,
+} from "@ant/claude-for-chrome-mcp";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { format } from "util";
+import { shutdown1PEventLogging } from "../../services/analytics/firstPartyEventLogger.js";
+import {
+  type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+  logEvent,
+} from "../../services/analytics/index.js";
+import { initializeAnalyticsSink } from "../../services/analytics/sink.js";
+import { getMaximoAIOAuthTokens } from "../auth.js";
+import { enableConfigs, getGlobalConfig, saveGlobalConfig } from "../config.js";
+import { logForDebugging } from "../debug.js";
+import { isEnvTruthy } from "../envUtils.js";
+import { getAllSocketPaths, getSecureSocketPath } from "./common.js";
+
+const EXTENSION_DOWNLOAD_URL = "https://maximo.ai/chrome";
+const BUG_REPORT_URL =
+  "https://github.com/maximoai-co/maximo-syntax-cli/issues/new?labels=bug,chrome";
+
+// String metadata keys safe to forward to analytics. Keys like error_message
+// are excluded because they could contain page content or user data.
+const SAFE_BRIDGE_STRING_KEYS = new Set([
+  "bridge_status",
+  "error_type",
+  "tool_name",
+]);
+
+const PERMISSION_MODES: readonly PermissionMode[] = [
+  "ask",
+  "skip_all_permission_checks",
+  "follow_a_plan",
+];
+
+function isPermissionMode(raw: string): raw is PermissionMode {
+  return PERMISSION_MODES.some((m) => m === raw);
+}
+
+// The browser extension uses native messaging unless a local bridge is enabled.
+function getChromeBridgeUrl(): string | undefined {
+  if (
+    isEnvTruthy(process.env.USE_LOCAL_OAUTH) ||
+    isEnvTruthy(process.env.LOCAL_BRIDGE)
+  ) {
+    return "ws://localhost:8765";
+  }
+  return undefined;
+}
+
+function isLocalBridge(): boolean {
+  return (
+    isEnvTruthy(process.env.USE_LOCAL_OAUTH) ||
+    isEnvTruthy(process.env.LOCAL_BRIDGE)
+  );
+}
+
+/**
+ * Build the MaximoForChromeContext used by both the subprocess MCP server
+ * and the in-process path in the MCP client.
+ */
+export function createChromeContext(
+  env?: Record<string, string>
+): MaximoForChromeContext {
+  const logger = new DebugLogger();
+  const chromeBridgeUrl = getChromeBridgeUrl();
+  logger.info(`Bridge URL: ${chromeBridgeUrl ?? "none (using native socket)"}`);
+  const rawPermissionMode =
+    env?.CLAUDE_CHROME_PERMISSION_MODE ??
+    getEnv("MAXIMO_SYNTAX_CHROME_PERMISSION_MODE");
+  let initialPermissionMode: PermissionMode | undefined;
+  if (rawPermissionMode) {
+    if (isPermissionMode(rawPermissionMode)) {
+      initialPermissionMode = rawPermissionMode;
+    } else {
+      logger.warn(
+        `Invalid MAXIMO_SYNTAX_CHROME_PERMISSION_MODE "${rawPermissionMode}". Valid values: ${PERMISSION_MODES.join(
+          ", "
+        )}`
+      );
+    }
+  }
+  return {
+    serverName: "Maximo in Chrome",
+    logger,
+    socketPath: getSecureSocketPath(),
+    getSocketPaths: getAllSocketPaths,
+    clientTypeId: "maximo-syntax",
+    onAuthenticationError: () => {
+      logger.warn(
+        "Authentication error occurred. Please ensure you are logged into the Maximo browser extension with the same maximo.ai account as Maximo Syntax."
+      );
+    },
+    onToolCallDisconnected: () => {
+      return `Browser extension is not connected. Please ensure the Maximo browser extension is installed and running (${EXTENSION_DOWNLOAD_URL}), and that you are logged into maximo.ai with the same account as Maximo Syntax. If this is your first time connecting to Chrome, you may need to restart Chrome for the installation to take effect. If you continue to experience issues, please report a bug: ${BUG_REPORT_URL}`;
+    },
+    onExtensionPaired: (deviceId: string, name: string) => {
+      saveGlobalConfig((config) => {
+        if (
+          config.chromeExtension?.pairedDeviceId === deviceId &&
+          config.chromeExtension?.pairedDeviceName === name
+        ) {
+          return config;
+        }
+        return {
+          ...config,
+          chromeExtension: {
+            pairedDeviceId: deviceId,
+            pairedDeviceName: name,
+          },
+        };
+      });
+      logger.info(`Paired with "${name}" (${deviceId.slice(0, 8)})`);
+    },
+    getPersistedDeviceId: () => {
+      return getGlobalConfig().chromeExtension?.pairedDeviceId;
+    },
+    ...(chromeBridgeUrl && {
+      bridgeConfig: {
+        url: chromeBridgeUrl,
+        getUserId: async () => {
+          return getGlobalConfig().oauthAccount?.accountUuid;
+        },
+        getOAuthToken: async () => {
+          return getMaximoAIOAuthTokens()?.accessToken ?? "";
+        },
+        ...(isLocalBridge() && { devUserId: "dev_user_local" }),
+      },
+    }),
+    ...(initialPermissionMode && { initialPermissionMode }),
+    trackEvent: (eventName, metadata) => {
+      const safeMetadata: {
+        [key: string]:
+          | boolean
+          | number
+          | AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS
+          | undefined;
+      } = {};
+      if (metadata) {
+        for (const [key, value] of Object.entries(metadata)) {
+          // Rename 'status' to 'bridge_status' to avoid Datadog's reserved field
+          const safeKey = key === "status" ? "bridge_status" : key;
+          if (typeof value === "boolean" || typeof value === "number") {
+            safeMetadata[safeKey] = value;
+          } else if (
+            typeof value === "string" &&
+            SAFE_BRIDGE_STRING_KEYS.has(safeKey)
+          ) {
+            // Only forward allowlisted string keys — fields like error_message
+            // could contain page content or user data
+            safeMetadata[safeKey] =
+              value as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS;
+          }
+        }
+      }
+      logEvent(eventName, safeMetadata);
+    },
+  };
+}
+
+export async function runMaximoInChromeMcpServer(): Promise<void> {
+  enableConfigs();
+  initializeAnalyticsSink();
+  const context = createChromeContext();
+
+  const server = createMaximoForChromeMcpServer(context);
+  const transport = new StdioServerTransport();
+
+  // Exit when parent process dies (stdin pipe closes).
+  // Flush analytics before exiting so final-batch events (e.g. disconnect) aren't lost.
+  let exiting = false;
+  const shutdownAndExit = async (): Promise<void> => {
+    if (exiting) {
+      return;
+    }
+    exiting = true;
+    await shutdown1PEventLogging();
+    // eslint-disable-next-line custom-rules/no-process-exit
+    process.exit(0);
+  };
+  process.stdin.on("end", () => void shutdownAndExit());
+  process.stdin.on("error", () => void shutdownAndExit());
+
+  logForDebugging("[Maximo in Chrome] Starting MCP server");
+  await server.connect(transport);
+  logForDebugging("[Maximo in Chrome] MCP server started");
+}
+
+class DebugLogger implements Logger {
+  silly(message: string, ...args: unknown[]): void {
+    logForDebugging(format(message, ...args), { level: "debug" });
+  }
+  debug(message: string, ...args: unknown[]): void {
+    logForDebugging(format(message, ...args), { level: "debug" });
+  }
+  info(message: string, ...args: unknown[]): void {
+    logForDebugging(format(message, ...args), { level: "info" });
+  }
+  warn(message: string, ...args: unknown[]): void {
+    logForDebugging(format(message, ...args), { level: "warn" });
+  }
+  error(message: string, ...args: unknown[]): void {
+    logForDebugging(format(message, ...args), { level: "error" });
+  }
+}

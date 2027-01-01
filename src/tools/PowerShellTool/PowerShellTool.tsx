@@ -1,4 +1,4 @@
-import type { ToolResultBlockParam } from "@anthropic-ai/sdk/resources/index.mjs";
+import type { ToolResultBlockParam } from "../../services/api/messagesSdk.js";
 import {
   copyFile,
   stat as fsStat,
@@ -30,7 +30,7 @@ import {
 } from "../../tasks/LocalShellTask/LocalShellTask.js";
 import type { AgentId } from "../../types/ids.js";
 import type { AssistantMessage } from "../../types/message.js";
-import { extractMaximoCodeHints } from "../../utils/claudeCodeHints.js";
+import { extractMaximoCodeHints } from "../../utils/syntaxHints.js";
 import { isEnvTruthy } from "../../utils/envUtils.js";
 import {
   errorMessage as getErrorMessage,

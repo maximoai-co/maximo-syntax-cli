@@ -23,7 +23,7 @@ type TipMatcher = {
   tip: ValidationTip
 }
 
-const DOCUMENTATION_BASE = 'https://code.maximo.com/docs/en'
+const DOCUMENTATION_BASE = 'https://github.com/maximoai-co/maximo-syntax-cli/blob/main/docs'
 
 const TIP_MATCHERS: TipMatcher[] = [
   {
@@ -32,7 +32,7 @@ const TIP_MATCHERS: TipMatcher[] = [
     tip: {
       suggestion:
         'Valid modes: "acceptEdits" (ask before file changes), "plan" (analysis only), "bypassPermissions" (auto-accept all), or "default" (standard behavior)',
-      docLink: `${DOCUMENTATION_BASE}/iam#permission-modes`,
+      docLink: `${DOCUMENTATION_BASE}/settings.schema.json`,
     },
   },
   {
@@ -59,7 +59,7 @@ const TIP_MATCHERS: TipMatcher[] = [
     tip: {
       suggestion:
         'Environment variables must be strings. Wrap numbers and booleans in quotes. Example: "DEBUG": "true", "PORT": "3000"',
-      docLink: `${DOCUMENTATION_BASE}/settings#environment-variables`,
+      docLink: `${DOCUMENTATION_BASE}/environment.md`,
     },
   },
   {
@@ -98,7 +98,7 @@ const TIP_MATCHERS: TipMatcher[] = [
     tip: {
       suggestion:
         'Check for typos or refer to the documentation for valid fields',
-      docLink: `${DOCUMENTATION_BASE}/settings`,
+      docLink: `${DOCUMENTATION_BASE}/settings.schema.json`,
     },
   },
   {
@@ -126,15 +126,15 @@ const TIP_MATCHERS: TipMatcher[] = [
     tip: {
       suggestion:
         'Must be an array of directory paths. Example: ["~/projects", "/tmp/workspace"]. You can also use --add-dir flag or /add-dir command',
-      docLink: `${DOCUMENTATION_BASE}/iam#working-directories`,
+      docLink: `${DOCUMENTATION_BASE}/settings.schema.json`,
     },
   },
 ]
 
 const PATH_DOC_LINKS: Record<string, string> = {
-  permissions: `${DOCUMENTATION_BASE}/iam#configuring-permissions`,
-  env: `${DOCUMENTATION_BASE}/settings#environment-variables`,
-  hooks: `${DOCUMENTATION_BASE}/hooks`,
+  permissions: `${DOCUMENTATION_BASE}/settings.schema.json`,
+  env: `${DOCUMENTATION_BASE}/environment.md`,
+  hooks: `${DOCUMENTATION_BASE}/settings.schema.json`,
 }
 
 export function getValidationTip(context: TipContext): ValidationTip | null {

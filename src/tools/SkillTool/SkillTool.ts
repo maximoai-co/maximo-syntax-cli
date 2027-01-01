@@ -1,4 +1,4 @@
-import type { ToolResultBlockParam } from "@anthropic-ai/sdk/resources/index.mjs";
+import type { ToolResultBlockParam } from "../../services/api/messagesSdk.js";
 import uniqBy from "lodash-es/uniqBy.js";
 import { dirname } from "path";
 import { getProjectRoot } from "src/bootstrap/state.js";

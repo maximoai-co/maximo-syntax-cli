@@ -98,7 +98,7 @@ const autoModeStateModule = feature("TRANSCRIPT_CLASSIFIER")
 import type {
   Base64ImageSource,
   ImageBlockParam,
-} from "@anthropic-ai/sdk/resources/messages.mjs";
+} from "../../../services/api/messagesSdk.js";
 /* eslint-enable @typescript-eslint/no-require-imports */
 import type { PastedContent } from "../../../utils/config.js";
 import type { ImageDimensions } from "../../../utils/imageResizer.js";

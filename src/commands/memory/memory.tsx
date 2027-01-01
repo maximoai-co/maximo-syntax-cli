@@ -91,7 +91,7 @@ function MemoryCommand({
 
         <Box marginTop={1}>
           <Text dimColor>
-            Learn more: <Link url="https://code.maximo.com/docs/en/memory" />
+            Learn more: <Link url="https://github.com/maximoai-co/maximo-syntax-cli#readme" />
           </Text>
         </Box>
       </Box>

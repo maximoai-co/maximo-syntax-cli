@@ -4,7 +4,7 @@
  * can still work from the objective alone.
  */
 
-import { APIUserAbortError } from '@anthropic-ai/sdk'
+import { APIUserAbortError } from '../api/messagesSdk.js'
 import { writeFile } from 'fs/promises'
 import { join } from 'path'
 import { getEmptyToolPermissionContext } from '../../Tool.js'
@@ -81,7 +81,7 @@ export async function generateGoalPlan(params: {
           isNonInteractiveSession: true,
           hasAppendSystemPrompt: false,
           agents: [],
-          querySource: 'goal_planner' as never,
+          querySource: 'goal_planner',
           mcpTools: [],
           skipCacheWrite: true,
         },

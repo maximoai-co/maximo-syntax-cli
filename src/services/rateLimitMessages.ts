@@ -10,9 +10,8 @@ import {
 } from "../utils/auth.js";
 import { hasMaximoAiBillingAccess } from "../utils/billing.js";
 import { formatResetTime } from "../utils/format.js";
-import type { MaximoAILimits } from "./claudeAiLimits.js";
+import type { MaximoAILimits } from "./accountLimits.js";
 
-const FEEDBACK_CHANNEL_ANT = "#briarpatch-cc";
 
 /**
  * All possible rate limit error message prefixes

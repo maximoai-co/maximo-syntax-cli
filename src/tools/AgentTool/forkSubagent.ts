@@ -1,4 +1,4 @@
-import type { BetaToolUseBlock } from '@anthropic-ai/sdk/resources/beta/messages/messages.mjs'
+import type { BetaToolUseBlock } from '../../services/api/messagesSdk.js'
 import { randomUUID } from 'crypto'
 import {
   FORK_BOILERPLATE_TAG,

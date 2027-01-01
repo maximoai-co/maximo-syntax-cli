@@ -6,19 +6,19 @@ import { Text } from "src/ink.js";
 import {
   getRateLimitWarning,
   getUsingOverageText,
-} from "src/services/claudeAiLimits.js";
-import { useMaximoAiLimits } from "src/services/claudeAiLimitsHook.js";
+} from "src/services/accountLimits.js";
+import { useMaximoAiLimits } from "src/services/accountLimitsHook.js";
 import { getSubscriptionType } from "src/utils/auth.js";
 import { hasMaximoAiBillingAccess } from "src/utils/billing.js";
 import { getIsRemoteMode } from "../../bootstrap/state.js";
 export function useRateLimitWarningNotification(model) {
   const $ = _c(17);
   const { addNotification } = useNotifications();
-  const claudeAiLimits = useMaximoAiLimits();
+  const accountLimits = useMaximoAiLimits();
   let t0;
-  if ($[0] !== claudeAiLimits || $[1] !== model) {
-    t0 = getRateLimitWarning(claudeAiLimits, model);
-    $[0] = claudeAiLimits;
+  if ($[0] !== accountLimits || $[1] !== model) {
+    t0 = getRateLimitWarning(accountLimits, model);
+    $[0] = accountLimits;
     $[1] = model;
     $[2] = t0;
   } else {
@@ -26,9 +26,9 @@ export function useRateLimitWarningNotification(model) {
   }
   const rateLimitWarning = t0;
   let t1;
-  if ($[3] !== claudeAiLimits) {
-    t1 = getUsingOverageText(claudeAiLimits);
-    $[3] = claudeAiLimits;
+  if ($[3] !== accountLimits) {
+    t1 = getUsingOverageText(accountLimits);
+    $[3] = accountLimits;
     $[4] = t1;
   } else {
     t1 = $[4];
@@ -59,7 +59,7 @@ export function useRateLimitWarningNotification(model) {
   let t5;
   if (
     $[7] !== addNotification ||
-    $[8] !== claudeAiLimits.isUsingOverage ||
+    $[8] !== accountLimits.isUsingOverage ||
     $[9] !== hasShownOverageNotification ||
     $[10] !== usingOverageText
   ) {
@@ -68,7 +68,7 @@ export function useRateLimitWarningNotification(model) {
         return;
       }
       if (
-        claudeAiLimits.isUsingOverage &&
+        accountLimits.isUsingOverage &&
         !hasShownOverageNotification &&
         (!isTeamOrEnterprise || hasBillingAccess)
       ) {
@@ -79,13 +79,13 @@ export function useRateLimitWarningNotification(model) {
         });
         setHasShownOverageNotification(true);
       } else {
-        if (!claudeAiLimits.isUsingOverage && hasShownOverageNotification) {
+        if (!accountLimits.isUsingOverage && hasShownOverageNotification) {
           setHasShownOverageNotification(false);
         }
       }
     };
     t5 = [
-      claudeAiLimits.isUsingOverage,
+      accountLimits.isUsingOverage,
       usingOverageText,
       hasShownOverageNotification,
       addNotification,
@@ -93,7 +93,7 @@ export function useRateLimitWarningNotification(model) {
       isTeamOrEnterprise,
     ];
     $[7] = addNotification;
-    $[8] = claudeAiLimits.isUsingOverage;
+    $[8] = accountLimits.isUsingOverage;
     $[9] = hasShownOverageNotification;
     $[10] = usingOverageText;
     $[11] = t4;

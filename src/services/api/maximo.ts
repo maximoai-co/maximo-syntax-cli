@@ -16,13 +16,13 @@ import type {
   BetaToolUnion,
   BetaUsage,
   BetaMessageParam as MessageParam,
-} from "@anthropic-ai/sdk/resources/beta/messages/messages.mjs";
-import type { TextBlockParam } from "@anthropic-ai/sdk/resources/index.mjs";
-import type { Stream } from "@anthropic-ai/sdk/streaming.mjs";
+} from "./messagesSdk.js";
+import type { TextBlockParam } from "./messagesSdk.js";
+import type { Stream } from "./messagesSdk.js";
 import { randomUUID } from "crypto";
 import {
   getAPIProvider,
-  isFirstPartyAnthropicBaseUrl,
+  isDefaultMessagesEndpoint,
 } from "src/utils/model/providers.js";
 import {
   getAttributionHeader,
@@ -95,7 +95,7 @@ import {
   currentLimits,
   extractQuotaStatusFromError,
   extractQuotaStatusFromHeaders,
-} from "../claudeAiLimits.js";
+} from "../accountLimits.js";
 import { getAPIContextManagement } from "../compact/apiMicrocompact.js";
 
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -104,12 +104,12 @@ const autoModeStateModule = feature("TRANSCRIPT_CLASSIFIER")
   : null;
 
 import { feature } from "bun:bundle";
-import type { ClientOptions } from "@anthropic-ai/sdk";
+import type { ClientOptions } from "./messagesSdk.js";
 import {
   APIConnectionTimeoutError,
   APIError,
   APIUserAbortError,
-} from "@anthropic-ai/sdk/error";
+} from "./messagesSdk.js";
 import { getAfkModeHeaderLatched, getCacheEditingHeaderLatched, getFastModeHeaderLatched, getLastApiCompletionTimestamp, getPromptCache1hAllowlist, getPromptCache1hEligible, getSessionId, getThinkingClearLatched, setAfkModeHeaderLatched, setFastModeHeaderLatched, setLastMainRequestId, setPromptCache1hAllowlist, setPromptCache1hEligible, setThinkingClearLatched } from "src/bootstrap/state.js";
 import {
   AFK_MODE_BETA_HEADER,
@@ -142,8 +142,8 @@ import {
   shouldIncludeFirstPartyOnlyBetas,
   shouldUseGlobalCacheScope,
 } from "src/utils/betas.js";
-import { CLAUDE_IN_CHROME_MCP_SERVER_NAME } from "src/utils/claudeInChrome/common.js";
-import { CHROME_TOOL_SEARCH_INSTRUCTIONS } from "src/utils/claudeInChrome/prompt.js";
+import { BROWSER_BRIDGE_MCP_SERVER_NAME } from "src/utils/browserBridge/common.js";
+import { CHROME_TOOL_SEARCH_INSTRUCTIONS } from "src/utils/browserBridge/prompt.js";
 import { getMaxThinkingTokensForModel } from "src/utils/context.js";
 import { logForDebugging } from "src/utils/debug.js";
 import { logForDiagnosticsNoPII } from "src/utils/diagLogs.js";
@@ -204,7 +204,7 @@ import { consumePendingCacheEdits, getPinnedCacheEdits, pinCacheEdits } from "..
 import { getInitializationStatus } from "../lsp/manager.js";
 import { isToolFromMcpServer } from "../mcp/utils.js";
 import { withStreamingVCR, withVCR } from "../vcr.js";
-import { CLIENT_REQUEST_ID_HEADER, getAnthropicClient } from "./client.js";
+import { CLIENT_REQUEST_ID_HEADER, getMessagesClient } from "./client.js";
 import {
   API_ERROR_MESSAGE_PREFIX,
   CUSTOM_OFF_SWITCH_MESSAGE,
@@ -500,16 +500,16 @@ export async function verifyApiKey(
     return await returnValue(
       withRetry(
         () =>
-          getAnthropicClient({
+          getMessagesClient({
             apiKey,
             maxRetries: 3,
             model,
             source: "verify_api_key",
           }),
-        async (anthropic) => {
+        async (messagesClient) => {
           const messages: MessageParam[] = [{ role: "user", content: "test" }];
           // biome-ignore lint/plugin: API key verification is intentionally a minimal direct call
-          await anthropic.beta.messages.create({
+          await messagesClient.beta.messages.create({
             model,
             max_tokens: 1,
             messages,
@@ -799,13 +799,13 @@ export async function* executeNonStreamingRequest(
   const fallbackTimeoutMs = getNonstreamingFallbackTimeoutMs();
   const generator = withRetry(
     () =>
-      getAnthropicClient({
+      getMessagesClient({
         maxRetries: 0,
         model: clientOptions.model,
         fetchOverride: clientOptions.fetchOverride,
         source: clientOptions.source,
       }),
-    async (anthropic, attempt, context) => {
+    async (messagesClient, attempt, context) => {
       const start = Date.now();
       const retryParams = paramsFromContext(context);
       captureRequest(retryParams);
@@ -818,7 +818,7 @@ export async function* executeNonStreamingRequest(
 
       try {
         // biome-ignore lint/plugin: non-streaming API call
-        return await anthropic.beta.messages.create(
+        return await messagesClient.beta.messages.create(
           {
             ...adjustedParams,
             model: normalizeModelStringForAPI(adjustedParams.model),
@@ -1289,7 +1289,7 @@ async function* queryModel(
   // (attachments.ts) instead of here. This per-request sys-prompt append
   // busts the prompt cache when chrome connects late.
   const hasChromeTools = filteredTools.some((t) =>
-    isToolFromMcpServer(t.name, CLAUDE_IN_CHROME_MCP_SERVER_NAME)
+    isToolFromMcpServer(t.name, BROWSER_BRIDGE_MCP_SERVER_NAME)
   );
   const injectChromeHere =
     useToolSearch && hasChromeTools && !isMcpInstructionsDeltaEnabled();
@@ -1683,13 +1683,13 @@ async function* queryModel(
     queryCheckpoint("query_client_creation_start");
     const generator = withRetry(
       () =>
-        getAnthropicClient({
+        getMessagesClient({
           maxRetries: 0, // Disabled auto-retry in favor of manual implementation
           model: options.model,
           fetchOverride: options.fetchOverride,
           source: options.querySource,
         }),
-      async (anthropic, attempt, context) => {
+      async (messagesClient, attempt, context) => {
         attemptNumber = attempt;
         isFastModeRequest = context.fastMode ?? false;
         start = Date.now();
@@ -1717,7 +1717,7 @@ async function* queryModel(
         // server request ID) can still be correlated with server logs.
         // First-party only — 3P providers don't log it (inc-4029 class).
         clientRequestId =
-          getAPIProvider() === "firstParty" && isFirstPartyAnthropicBaseUrl()
+          getAPIProvider() === "firstParty" && isDefaultMessagesEndpoint()
             ? randomUUID()
             : undefined;
 
@@ -1725,7 +1725,7 @@ async function* queryModel(
         // BetaMessageStream calls partialParse() on every input_json_delta, which we don't need
         // since we handle tool input accumulation ourselves
         // biome-ignore lint/plugin: main conversation loop handles attribution separately
-        const result = await anthropic.beta.messages
+        const result = await messagesClient.beta.messages
           .create(
             { ...params, stream: true },
             {
@@ -2416,7 +2416,6 @@ async function* queryModel(
       // If the streaming failure was itself a 529, count it toward the
       // consecutive-529 budget so total 529s-before-model-fallback is the
       // same whether the overload was hit in streaming or non-streaming mode.
-      // This is a speculative fix for https://github.com/anthropics/claude-code/issues/1513
       // Instrumentation: proves executeNonStreamingRequest was entered (vs. the
       // fallback event firing but the call itself hanging at dispatch).
       logForDiagnosticsNoPII("info", "cli_nonstreaming_fallback_started");
@@ -2785,7 +2784,7 @@ export function cleanupStream(
 
 /**
  * Updates usage statistics with new values from streaming API events.
- * Note: Anthropic's streaming API provides cumulative usage totals, not incremental deltas.
+ * Note: Messages's streaming API provides cumulative usage totals, not incremental deltas.
  * Each event contains the complete usage up to that point in the stream.
  *
  * Input-related tokens (input_tokens, cache_creation_input_tokens, cache_read_input_tokens)

@@ -72,7 +72,7 @@ const largeMemoryFilesNotice: StatusNoticeDefinition = {
     );
   },
 };
-const claudeAiSubscriberExternalTokenNotice: StatusNoticeDefinition = {
+const accountExternalTokenNotice: StatusNoticeDefinition = {
   id: "claude-ai-external-token",
   type: "warning",
   isActive: () => {
@@ -117,7 +117,7 @@ const apiKeyConflictNotice: StatusNoticeDefinition = {
       <Box flexDirection="row" marginTop={1}>
         <Text color="warning">{figures.warning}</Text>
         <Text color="warning">
-          Auth conflict: Using {apiKeySource} instead of Anthropic Console key.
+          Auth conflict: Using {apiKeySource} instead of saved account key.
           Either unset {apiKeySource}, or run `maximo /logout`.
         </Text>
       </Box>
@@ -231,7 +231,7 @@ const jetbrainsPluginNotice: StatusNoticeDefinition = {
         <Text>
           Install the <Text color="ide">{ideName}</Text> plugin from the
           JetBrains Marketplace:{" "}
-          <Text bold>https://docs.maximo.com/s/claude-code-jetbrains</Text>
+          <Text bold>https://maximoai.co/syntax</Text>
         </Text>
       </Box>
     );
@@ -242,7 +242,7 @@ const jetbrainsPluginNotice: StatusNoticeDefinition = {
 export const statusNoticeDefinitions: StatusNoticeDefinition[] = [
   largeMemoryFilesNotice,
   largeAgentDescriptionsNotice,
-  claudeAiSubscriberExternalTokenNotice,
+  accountExternalTokenNotice,
   apiKeyConflictNotice,
   bothAuthMethodsNotice,
   jetbrainsPluginNotice,

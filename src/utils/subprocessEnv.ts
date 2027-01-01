@@ -3,7 +3,7 @@ import { isEnvTruthy } from './envUtils.js'
 /**
  * Env vars to strip from subprocess environments when running inside GitHub
  * Actions. This prevents prompt-injection attacks from exfiltrating secrets
- * via shell expansion (e.g., ${ANTHROPIC_API_KEY}) in Bash tool commands.
+ * via shell expansion in Bash tool commands.
  *
  * The parent maximo process keeps these vars (needed for API calls, lazy
  * credential reads). Only child processes (bash, shell snapshot, MCP stdio, LSP, hooks) are scrubbed.
@@ -13,7 +13,10 @@ import { isEnvTruthy } from './envUtils.js'
  * expires when the workflow ends.
  */
 const GHA_SUBPROCESS_SCRUB = [
-  // Anthropic auth — maximo re-reads these per-request, subprocesses don't need them
+  // Provider auth — maximo re-reads these per-request, subprocesses don't need them
+  'MAXIMO_API_KEY',
+  'OPENAI_API_KEY',
+  'MAXIMO_SYNTAX_FOUNDRY_API_KEY',
   'ANTHROPIC_API_KEY',
   'MAXIMO_SYNTAX_OAUTH_TOKEN',
   'ANTHROPIC_AUTH_TOKEN',
@@ -45,8 +48,7 @@ const GHA_SUBPROCESS_SCRUB = [
   'ACTIONS_RUNTIME_TOKEN',
   'ACTIONS_RUNTIME_URL',
 
-  // claude-code-action-specific duplicates — action JS consumes these during
-  // prepare, before spawning maximo. ALL_INPUTS contains anthropic_api_key as JSON.
+  // Workflow inputs may contain credentials even after individual keys are removed.
   'ALL_INPUTS',
   'OVERRIDE_GITHUB_TOKEN',
   'DEFAULT_WORKFLOW_TOKEN',
@@ -58,9 +60,7 @@ const GHA_SUBPROCESS_SCRUB = [
  * spawning subprocesses (Bash tool, shell snapshot, MCP stdio servers, LSP
  * servers, shell hooks).
  *
- * Gated on MAXIMO_SYNTAX_SUBPROCESS_ENV_SCRUB. claude-code-action sets this
- * automatically when `allowed_non_write_users` is configured — the flag that
- * exposes a workflow to untrusted content (prompt injection surface).
+ * Gated on MAXIMO_SYNTAX_SUBPROCESS_ENV_SCRUB. Enable in GitHub Actions.
  */
 // Registered by init.ts after the upstreamproxy module is dynamically imported
 // in CCR sessions. Stays undefined in non-CCR startups so we never pull in the

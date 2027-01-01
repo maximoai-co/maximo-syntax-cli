@@ -2,23 +2,23 @@ import type {
   ResolvedCodexCredentials,
   ResolvedProviderRequest,
 } from './providerConfig.js'
-import { anthropicUsageFromOpenAI, type OpenAICompatibleUsage } from './openaiUsage.js'
+import { usageFromOpenAI, type OpenAICompatibleUsage } from './openaiUsage.js'
 import { readWithTimeouts } from './streamTimeouts.js'
 
-export interface AnthropicUsage {
+export interface MessageUsage {
   input_tokens: number
   output_tokens: number
   cache_creation_input_tokens: number
   cache_read_input_tokens: number
 }
 
-export interface AnthropicStreamEvent {
+export interface MessageStreamEvent {
   type: string
   message?: Record<string, unknown>
   index?: number
   content_block?: Record<string, unknown>
   delta?: Record<string, unknown>
-  usage?: Partial<AnthropicUsage>
+  usage?: Partial<MessageUsage>
 }
 
 export interface ShimCreateParams {
@@ -73,8 +73,8 @@ type CodexSseEvent = {
 }
 
 /** Responses API usage: its input_tokens include the cached part (openaiUsage.ts). */
-function makeUsage(usage?: OpenAICompatibleUsage | null): AnthropicUsage {
-  return anthropicUsageFromOpenAI(usage)
+function makeUsage(usage?: OpenAICompatibleUsage | null): MessageUsage {
+  return usageFromOpenAI(usage)
 }
 
 function makeMessageId(): string {
@@ -150,7 +150,7 @@ function convertToolResultToText(content: unknown): string {
   }
 
   // Responses function_call_output is text-only. The actual image is sent
-  // as a separate user message by convertAnthropicMessagesToResponsesInput.
+  // as a separate user message by convertMessagesToResponsesInput.
   // Keep a marker here so the function output is never empty.
   if (hasImage && chunks.length === 0) {
     chunks.push('[Tool returned an image.]')
@@ -240,7 +240,7 @@ function convertContentBlocksToResponsesParts(
   return parts
 }
 
-export function convertAnthropicMessagesToResponsesInput(
+export function convertMessagesToResponsesInput(
   messages: Array<{ role?: string; message?: { role?: string; content?: unknown }; content?: unknown }>,
 ): ResponsesInputItem[] {
   const items: ResponsesInputItem[] = []
@@ -443,7 +443,7 @@ export async function performCodexRequest(options: {
   defaultHeaders: Record<string, string>
   signal?: AbortSignal
 }): Promise<Response> {
-  const input = convertAnthropicMessagesToResponsesInput(
+  const input = convertMessagesToResponsesInput(
     options.params.messages as Array<{
       role?: string
       message?: { role?: string; content?: unknown }
@@ -633,10 +633,10 @@ export async function collectCodexCompletedResponse(
   return completedResponse
 }
 
-export async function* codexStreamToAnthropic(
+export async function* codexMessageStream(
   response: Response,
   model: string,
-): AsyncGenerator<AnthropicStreamEvent> {
+): AsyncGenerator<MessageStreamEvent> {
   const messageId = makeMessageId()
   const toolBlocksByItemId = new Map<
     string,
@@ -810,7 +810,7 @@ export async function* codexStreamToAnthropic(
   yield { type: 'message_stop' }
 }
 
-export function convertCodexResponseToAnthropicMessage(
+export function convertCodexResponseToMessage(
   data: Record<string, any>,
   model: string,
 ): Record<string, unknown> {

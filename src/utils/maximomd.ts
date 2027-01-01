@@ -544,7 +544,7 @@ function extractIncludePathsFromTokens(
 const MAX_INCLUDE_DEPTH = 5;
 
 /**
- * Checks whether a MAXIMO.md file path is excluded by the claudeMdExcludes setting.
+ * Checks whether a MAXIMO.md file path is excluded by the maximoMdExcludes setting.
  * Only applies to User, Project, and Local memory types.
  * Managed, AutoMem, and TeamMem types are never excluded.
  *
@@ -556,7 +556,8 @@ function isMaximoMdExcluded(filePath: string, type: MemoryType): boolean {
     return false;
   }
 
-  const patterns = getInitialSettings().claudeMdExcludes;
+  const settings = getInitialSettings();
+  const patterns = settings.maximoMdExcludes ?? settings.claudeMdExcludes;
   if (!patterns || patterns.length === 0) {
     return false;
   }
@@ -638,7 +639,7 @@ export async function processMemoryFile(
     return [];
   }
 
-  // Skip if path is excluded by claudeMdExcludes setting
+  // Skip if path is excluded by maximoMdExcludes setting
   if (isMaximoMdExcluded(filePath, type)) {
     return [];
   }

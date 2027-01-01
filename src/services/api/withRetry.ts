@@ -1,9 +1,9 @@
-import type Anthropic from "@anthropic-ai/sdk";
+import type MessagesClient from "./messagesSdk.js";
 import {
   APIConnectionError,
   APIError,
   APIUserAbortError,
-} from "@anthropic-ai/sdk";
+} from "./messagesSdk.js";
 import type { QuerySource } from "src/constants/querySource.js";
 import type { SystemAPIErrorMessage } from "src/types/message.js";
 import { isAwsCredentialsProviderError } from "src/utils/aws.js";
@@ -123,7 +123,7 @@ function providerErrorBlob(error: unknown): string {
 }
 
 /**
- * OpenAI-compatible TPM / short-window 429s. Distinct from Anthropic
+ * OpenAI-compatible TPM / short-window 429s. Distinct from Messages
  * subscriber quota 429s, which can last hours and should not spin-retry.
  */
 export function isTransientProviderRateLimit(error: unknown): boolean {
@@ -245,9 +245,9 @@ export class FallbackTriggeredError extends Error {
 }
 
 export async function* withRetry<T>(
-  getClient: () => Promise<Anthropic>,
+  getClient: () => Promise<MessagesClient>,
   operation: (
-    client: Anthropic,
+    client: MessagesClient,
     attempt: number,
     context: RetryContext
   ) => Promise<T>,
@@ -259,7 +259,7 @@ export async function* withRetry<T>(
     thinkingConfig: options.thinkingConfig,
     ...(isFastModeEnabled() && { fastMode: options.fastMode }),
   };
-  let client: Anthropic | null = null;
+  let client: MessagesClient | null = null;
   let consecutive529Errors = options.initialConsecutive529Errors ?? 0;
   let lastError: unknown;
   let persistentAttempt = 0;
@@ -445,7 +445,7 @@ export async function* withRetry<T>(
 
       // AWS/GCP errors aren't always APIError, but can be retried.
       // OpenAI-compatible shim errors are often generic Error/TypeError
-      // (`fetch failed`, HTTP 429 JSON) rather than Anthropic APIError.
+      // (`fetch failed`, HTTP 429 JSON) rather than Messages APIError.
       const handledCloudAuthError =
         handleAwsCredentialError(error) || handleGcpCredentialError(error);
       if (!handledCloudAuthError && !isRetryableApiFailure(error)) {
@@ -843,7 +843,7 @@ function shouldRetry(error: APIError): boolean {
   // Enterprise users can retry because they typically use PAYG instead of rate limits
   if (error.status === 429) {
     // OpenAI-compatible TPM 429s ("retry shortly") are short-window and
-    // should retry even for subscribers. Anthropic quota 429s can last hours.
+    // should retry even for subscribers. Messages quota 429s can last hours.
     if (isTransientProviderRateLimit(error)) return true;
     return !isMaximoAISubscriber() || isEnterpriseSubscriber();
   }

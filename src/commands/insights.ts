@@ -1,4 +1,5 @@
 import { diffLines } from "diff";
+import type { Dirent } from "fs";
 import { mkdir, readdir, readFile, unlink, writeFile } from "fs/promises";
 import { extname, join } from "path";
 import type { Command } from "../commands.js";
@@ -97,7 +98,7 @@ type SessionMeta = {
   lines_removed: number;
   files_modified: number;
   message_hours: number[];
-  user_message_timestamps: string[]; // ISO timestamps for multi-clauding detection
+  user_message_timestamps: string[]; // ISO timestamps for concurrent sessions detection
 };
 
 type SessionFacets = {
@@ -106,13 +107,13 @@ type SessionFacets = {
   goal_categories: Record<string, number>;
   outcome: string;
   user_satisfaction_counts: Record<string, number>;
-  claude_helpfulness: string;
+  assistant_helpfulness: string;
   session_type: string;
   friction_counts: Record<string, number>;
   friction_detail: string;
   primary_success: string;
   brief_summary: string;
-  user_instructions_to_claude?: string[];
+  user_instructions_to_assistant?: string[];
 };
 
 type AggregatedData = {
@@ -160,7 +161,7 @@ type AggregatedData = {
   days_active: number;
   messages_per_day: number;
   message_hours: number[]; // Hour of day for each user message (for time of day chart)
-  // Multi-clauding stats (matching Python reference)
+  // Keep the existing JSON export field for downstream report readers.
   multi_clauding: {
     overlap_events: number;
     sessions_involved: number;
@@ -328,7 +329,7 @@ function extractToolStats(log: LogOption): {
   linesRemoved: number;
   filesModified: Set<string>;
   messageHours: number[];
-  userMessageTimestamps: string[]; // ISO timestamps for multi-clauding detection
+  userMessageTimestamps: string[]; // ISO timestamps for concurrent sessions detection
 } {
   const toolCounts: Record<string, number> = {};
   const languages: Record<string, number> = {};
@@ -349,7 +350,7 @@ function extractToolStats(log: LogOption): {
   let linesRemoved = 0;
   const filesModified = new Set<string>();
   const messageHours: number[] = [];
-  const userMessageTimestamps: string[] = []; // For multi-clauding detection
+  const userMessageTimestamps: string[] = []; // For concurrent sessions detection
   let usesMcp = false;
   let usesWebSearch = false;
   let usesWebFetch = false;
@@ -453,13 +454,13 @@ function extractToolStats(log: LogOption): {
 
       // Only track message hours and response times for actual human messages
       if (isHumanMessage) {
-        // Track message hour for time-of-day analysis and timestamp for multi-clauding
+        // Track message hour for time-of-day analysis and timestamp for concurrent sessions
         if (msgTimestamp) {
           try {
             const msgDate = new Date(msgTimestamp);
             const hour = msgDate.getHours(); // Local hour 0-23
             messageHours.push(hour);
-            // Collect timestamp for multi-clauding detection (matching Python)
+            // Collect timestamp for concurrent sessions detection (matching Python)
             userMessageTimestamps.push(msgTimestamp);
           } catch {
             // Skip invalid timestamps
@@ -791,6 +792,16 @@ async function loadCachedFacets(
   try {
     const content = await readFile(facetPath, { encoding: "utf-8" });
     const parsed: unknown = jsonParse(content);
+    // Retain reports cached before the field was renamed.
+    if (parsed && typeof parsed === "object" && "claude_helpfulness" in parsed &&
+        !("assistant_helpfulness" in parsed)) {
+      Object.assign(parsed, { assistant_helpfulness: parsed.claude_helpfulness });
+    }
+    if (parsed && typeof parsed === "object" && !("user_instructions_to_assistant" in parsed)) {
+      const old = "user_instructions_to_maximo" in parsed ? parsed.user_instructions_to_maximo :
+        "user_instructions_to_claude" in parsed ? parsed.user_instructions_to_claude : undefined;
+      if (Array.isArray(old)) Object.assign(parsed, { user_instructions_to_assistant: old });
+    }
     if (!isValidSessionFacets(parsed)) {
       // Delete corrupted cache file so it gets re-extracted next run
       try {
@@ -861,7 +872,7 @@ RESPOND WITH ONLY A VALID JSON OBJECT matching this schema:
   "goal_categories": {"category_name": count, ...},
   "outcome": "fully_achieved|mostly_achieved|partially_achieved|not_achieved|unclear_from_transcript",
   "user_satisfaction_counts": {"level": count, ...},
-  "claude_helpfulness": "unhelpful|slightly_helpful|moderately_helpful|very_helpful|essential",
+  "assistant_helpfulness": "unhelpful|slightly_helpful|moderately_helpful|very_helpful|essential",
   "session_type": "single_task|multi_task|iterative_refinement|exploration|quick_question",
   "friction_counts": {"friction_type": count, ...},
   "friction_detail": "One sentence describing friction or empty",
@@ -901,11 +912,11 @@ RESPOND WITH ONLY A VALID JSON OBJECT matching this schema:
 }
 
 /**
- * Detects multi-clauding (using multiple Maximo sessions concurrently).
+ * Detects concurrent sessions (using multiple Maximo sessions concurrently).
  * Uses a sliding window to find the pattern: session1 -> session2 -> session1
  * within a 30-minute window.
  */
-export function detectMultiClauding(
+export function detectParallelSessions(
   sessions: Array<{
     session_id: string;
     user_message_timestamps: string[];
@@ -1031,7 +1042,7 @@ function aggregateData(
     days_active: 0,
     messages_per_day: 0,
     message_hours: [],
-    // Multi-clauding stats (matching Python reference)
+    // Concurrent session statistics
     multi_clauding: {
       overlap_events: 0,
       sessions_involved: 0,
@@ -1109,8 +1120,8 @@ function aggregateData(
       }
 
       // Helpfulness
-      result.helpfulness[sessionFacets.claude_helpfulness] =
-        (result.helpfulness[sessionFacets.claude_helpfulness] || 0) + 1;
+      result.helpfulness[sessionFacets.assistant_helpfulness] =
+        (result.helpfulness[sessionFacets.assistant_helpfulness] || 0) + 1;
 
       // Session types
       result.session_types[sessionFacets.session_type] =
@@ -1164,7 +1175,7 @@ function aggregateData(
   // Store message hours for time-of-day chart
   result.message_hours = allMessageHours;
 
-  result.multi_clauding = detectMultiClauding(sessions);
+  result.multi_clauding = detectParallelSessions(sessions);
 
   return result;
 }
@@ -1192,7 +1203,7 @@ RESPOND WITH ONLY A VALID JSON OBJECT:
   ]
 }
 
-Include 4-5 areas. Skip internal CC operations.`,
+Include 4-5 areas. Skip internal Syntax operations.`,
     maxTokens: 8192,
   },
   {
@@ -1240,7 +1251,7 @@ Include 3 friction categories with 2 examples each.`,
     name: "suggestions",
     prompt: `Analyze this Maximo Syntax usage data and suggest improvements.
 
-## CC FEATURES REFERENCE (pick from these for features_to_try):
+## SYNTAX FEATURES REFERENCE (pick from these for features_to_try):
 1. **MCP Servers**: Connect Maximo to external tools, databases, and APIs via Model Context Protocol.
    - How to use: Run \`maximo mcp add <server-name> -- <command>\`
    - Good for: database queries, Slack integration, GitHub issue lookup, connecting to internal APIs
@@ -1263,20 +1274,20 @@ Include 3 friction categories with 2 examples each.`,
 
 RESPOND WITH ONLY A VALID JSON OBJECT:
 {
-  "claude_md_additions": [
+  "maximo_md_additions": [
     {"addition": "A specific line or block to add to MAXIMO.md based on workflow patterns. E.g., 'Always run tests after modifying auth-related files'", "why": "1 sentence explaining why this would help based on actual sessions", "prompt_scaffold": "Instructions for where to add this in MAXIMO.md. E.g., 'Add under ## Testing section'"}
   ],
   "features_to_try": [
-    {"feature": "Feature name from CC FEATURES REFERENCE above", "one_liner": "What it does", "why_for_you": "Why this would help YOU based on your sessions", "example_code": "Actual command or config to copy"}
+    {"feature": "Feature name from SYNTAX FEATURES REFERENCE above", "one_liner": "What it does", "why_for_you": "Why this would help YOU based on your sessions", "example_code": "Actual command or config to copy"}
   ],
   "usage_patterns": [
     {"title": "Short title", "suggestion": "1-2 sentence summary", "detail": "3-4 sentences explaining how this applies to YOUR work", "copyable_prompt": "A specific prompt to copy and try"}
   ]
 }
 
-IMPORTANT for claude_md_additions: PRIORITIZE instructions that appear MULTIPLE TIMES in the user data. If user told Maximo the same thing in 2+ sessions (e.g., 'always run tests', 'use TypeScript'), that's a PRIME candidate - they shouldn't have to repeat themselves.
+IMPORTANT for maximo_md_additions: PRIORITIZE instructions that appear MULTIPLE TIMES in the user data. If user told Maximo the same thing in 2+ sessions (e.g., 'always run tests', 'use TypeScript'), that's a PRIME candidate - they shouldn't have to repeat themselves.
 
-IMPORTANT for features_to_try: Pick 2-3 from the CC FEATURES REFERENCE above. Include 2-3 items for each category.`,
+IMPORTANT for features_to_try: Pick 2-3 from the SYNTAX FEATURES REFERENCE above. Include 2-3 items for each category.`,
     maxTokens: 8192,
   },
   {
@@ -1336,7 +1347,7 @@ type InsightResults = {
     }>;
   };
   suggestions?: {
-    claude_md_additions?: Array<{
+    maximo_md_additions?: Array<{
       addition: string;
       why: string;
       where?: string;
@@ -1431,7 +1442,7 @@ async function generateParallelInsights(
   // Build data context string
   const facetSummaries = Array.from(facets.values())
     .slice(0, 50)
-    .map((f) => `- ${f.brief_summary} (${f.outcome}, ${f.claude_helpfulness})`)
+    .map((f) => `- ${f.brief_summary} (${f.outcome}, ${f.assistant_helpfulness})`)
     .join("\n");
 
   const frictionDetails = Array.from(facets.values())
@@ -1441,7 +1452,7 @@ async function generateParallelInsights(
     .join("\n");
 
   const userInstructions = Array.from(facets.values())
-    .flatMap((f) => f.user_instructions_to_maximo || [])
+    .flatMap((f) => f.user_instructions_to_assistant || [])
     .slice(0, 15)
     .map((i) => `- ${i}`)
     .join("\n");
@@ -1476,7 +1487,7 @@ async function generateParallelInsights(
     facetSummaries +
     "\n\nFRICTION DETAILS:\n" +
     frictionDetails +
-    "\n\nUSER INSTRUCTIONS TO CLAUDE:\n" +
+    "\n\nUSER INSTRUCTIONS TO MAXIMO:\n" +
     (userInstructions || "None captured");
 
   // Run sections in parallel first (excluding at_a_glance)
@@ -1925,20 +1936,20 @@ function generateHtmlReport(
   const suggestionsHtml = suggestions
     ? `
     ${
-      suggestions.claude_md_additions &&
-      suggestions.claude_md_additions.length > 0
+      suggestions.maximo_md_additions &&
+      suggestions.maximo_md_additions.length > 0
         ? `
-    <h2 id="section-features">Existing CC Features to Try</h2>
-    <div class="claude-md-section">
+    <h2 id="section-features">Maximo Syntax Features to Try</h2>
+    <div class="maximo-md-section">
       <h3>Suggested MAXIMO.md Additions</h3>
       <p style="font-size: 12px; color: #64748b; margin-bottom: 12px;">Just copy this into Maximo Syntax to add it to your MAXIMO.md.</p>
-      <div class="claude-md-actions">
+      <div class="maximo-md-actions">
         <button class="copy-all-btn" onclick="copyAllCheckedMaximoMd()">Copy All Checked</button>
       </div>
-      ${suggestions.claude_md_additions
+      ${suggestions.maximo_md_additions
         .map(
           (add, i) => `
-        <div class="claude-md-item">
+        <div class="maximo-md-item">
           <input type="checkbox" id="cmd-${i}" class="cmd-checkbox" checked data-text="${escapeHtml(
             add.prompt_scaffold || add.where || "Add to MAXIMO.md"
           )}\\n\\n${escapeHtml(add.addition)}">
@@ -2080,85 +2091,6 @@ function generateHtmlReport(
     `
       : "";
 
-  // Build Team Feedback section (collapsible, ant-only)
-  const ccImprovements =
-    [];
-  const modelImprovements =
-    [];
-  const teamFeedbackHtml =
-    ccImprovements.length > 0 || modelImprovements.length > 0
-      ? `
-    <h2 id="section-feedback" class="feedback-header">Closing the Loop: Feedback for Other Teams</h2>
-    <p class="feedback-intro">Suggestions for the CC product and model teams based on your usage patterns. Click to expand.</p>
-    ${
-      ccImprovements.length > 0
-        ? `
-    <div class="collapsible-section">
-      <div class="collapsible-header" onclick="toggleCollapsible(this)">
-        <span class="collapsible-arrow">▶</span>
-        <h3>Product Improvements for CC Team</h3>
-      </div>
-      <div class="collapsible-content">
-        <div class="suggestions-section">
-          ${ccImprovements
-            .map(
-              (imp) => `
-            <div class="feedback-card team-card">
-              <div class="feedback-title">${escapeHtml(imp.title || "")}</div>
-              <div class="feedback-detail">${escapeHtml(imp.detail || "")}</div>
-              ${
-                imp.evidence
-                  ? `<div class="feedback-evidence"><em>Evidence:</em> ${escapeHtml(
-                      imp.evidence
-                    )}</div>`
-                  : ""
-              }
-            </div>
-          `
-            )
-            .join("")}
-        </div>
-      </div>
-    </div>
-    `
-        : ""
-    }
-    ${
-      modelImprovements.length > 0
-        ? `
-    <div class="collapsible-section">
-      <div class="collapsible-header" onclick="toggleCollapsible(this)">
-        <span class="collapsible-arrow">▶</span>
-        <h3>Model Behavior Improvements</h3>
-      </div>
-      <div class="collapsible-content">
-        <div class="suggestions-section">
-          ${modelImprovements
-            .map(
-              (imp) => `
-            <div class="feedback-card model-card">
-              <div class="feedback-title">${escapeHtml(imp.title || "")}</div>
-              <div class="feedback-detail">${escapeHtml(imp.detail || "")}</div>
-              ${
-                imp.evidence
-                  ? `<div class="feedback-evidence"><em>Evidence:</em> ${escapeHtml(
-                      imp.evidence
-                    )}</div>`
-                  : ""
-              }
-            </div>
-          `
-            )
-            .join("")}
-        </div>
-      </div>
-    </div>
-    `
-        : ""
-    }
-    `
-      : "";
-
   // Build Fun Ending section
   const funEnding = insights.fun_ending;
   const funEndingHtml = funEnding?.headline
@@ -2263,37 +2195,15 @@ function generateHtmlReport(
     .horizon-title { font-weight: 600; font-size: 15px; color: #5b21b6; margin-bottom: 8px; }
     .horizon-possible { font-size: 14px; color: #334155; margin-bottom: 10px; line-height: 1.5; }
     .horizon-tip { font-size: 13px; color: #6b21a8; background: rgba(255,255,255,0.6); padding: 8px 12px; border-radius: 4px; }
-    .feedback-header { margin-top: 48px; color: #64748b; font-size: 16px; }
-    .feedback-intro { font-size: 13px; color: #94a3b8; margin-bottom: 16px; }
-    .feedback-section { margin-top: 16px; }
-    .feedback-section h3 { font-size: 14px; font-weight: 600; color: #475569; margin-bottom: 12px; }
-    .feedback-card { background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-bottom: 12px; }
-    .feedback-card.team-card { background: #eff6ff; border-color: #bfdbfe; }
-    .feedback-card.model-card { background: #faf5ff; border-color: #e9d5ff; }
-    .feedback-title { font-weight: 600; font-size: 14px; color: #0f172a; margin-bottom: 6px; }
-    .feedback-detail { font-size: 13px; color: #475569; line-height: 1.5; }
-    .feedback-evidence { font-size: 12px; color: #64748b; margin-top: 8px; }
     .fun-ending { background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); border: 1px solid #fbbf24; border-radius: 12px; padding: 24px; margin-top: 40px; text-align: center; }
     .fun-headline { font-size: 18px; font-weight: 600; color: #78350f; margin-bottom: 8px; }
     .fun-detail { font-size: 14px; color: #92400e; }
-    .collapsible-section { margin-top: 16px; }
-    .collapsible-header { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 12px 0; border-bottom: 1px solid #e2e8f0; }
-    .collapsible-header h3 { margin: 0; font-size: 14px; font-weight: 600; color: #475569; }
-    .collapsible-arrow { font-size: 12px; color: #94a3b8; transition: transform 0.2s; }
-    .collapsible-content { display: none; padding-top: 16px; }
-    .collapsible-content.open { display: block; }
-    .collapsible-header.open .collapsible-arrow { transform: rotate(90deg); }
     @media (max-width: 640px) { .charts-row { grid-template-columns: 1fr; } .stats-row { justify-content: center; } }
   `;
 
   const hourCountsJson = getHourCountsJson(data.message_hours);
 
   const js = `
-    function toggleCollapsible(header) {
-      header.classList.toggle('open');
-      const content = header.nextElementSibling;
-      content.classList.toggle('open');
-    }
     function copyText(btn) {
       const code = btn.previousElementSibling;
       navigator.clipboard.writeText(code.textContent).then(() => {
@@ -2410,13 +2320,12 @@ function generateHtmlReport(
 
     <nav class="nav-toc">
       <a href="#section-work">What You Work On</a>
-      <a href="#section-usage">How You Use CC</a>
+      <a href="#section-usage">How You Use Maximo Syntax</a>
       <a href="#section-wins">Impressive Things</a>
       <a href="#section-friction">Where Things Go Wrong</a>
       <a href="#section-features">Features to Try</a>
       <a href="#section-patterns">New Usage Patterns</a>
       <a href="#section-horizon">On the Horizon</a>
-      <a href="#section-feedback">Team Feedback</a>
     </nav>
 
     <div class="stats-row">
@@ -2470,9 +2379,9 @@ function generateHtmlReport(
       </div>
     </div>
 
-    <!-- Multi-clauding Section (matching Python reference) -->
+    <!-- Parallel sessions -->
     <div class="chart-card" style="margin: 24px 0;">
-      <div class="chart-title">Multi-Clauding (Parallel Sessions)</div>
+      <div class="chart-title">Parallel Sessions</div>
       ${
         data.multi_clauding.overlap_events === 0
           ? `
@@ -2507,8 +2416,7 @@ function generateHtmlReport(
           </div>
         </div>
         <p style="font-size: 13px; color: #475569; margin-top: 12px;">
-          You run multiple Maximo Syntax sessions simultaneously. Multi-clauding is detected when sessions
-          overlap in time, suggesting parallel workflows.
+          This chart counts Maximo Syntax sessions that overlap in time.
         </p>
       `
       }
@@ -2573,7 +2481,6 @@ function generateHtmlReport(
 
     ${funEndingHtml}
 
-    ${teamFeedbackHtml}
   </div>
   <script>${js}</script>
 </body>
@@ -2585,7 +2492,7 @@ function generateHtmlReport(
 // ============================================================================
 
 /**
- * Structured export format for claudescope consumption
+ * Structured export format for session analysis
  */
 export type InsightsExport = {
   metadata: {
@@ -2617,7 +2524,7 @@ export function buildExportData(
   facets: Map<string, SessionFacets>,
   remoteStats?: { hosts: RemoteHostInfo[]; totalCopied: number }
 ): InsightsExport {
-  const version = typeof MACRO !== "undefined" ? MACRO.VERSION : "unknown";
+  const version = typeof MACRO !== "undefined" ? MACRO.DISPLAY_VERSION : "unknown";
 
   const remote_hosts_collected = remoteStats?.hosts
     .filter((h) => h.sessionCount > 0)
@@ -2690,7 +2597,7 @@ type LiteSessionInfo = {
 async function scanAllSessions(): Promise<LiteSessionInfo[]> {
   const projectsDir = getProjectsDir();
 
-  let dirents: Awaited<ReturnType<typeof readdir>>;
+  let dirents: Dirent[];
   try {
     dirents = await readdir(projectsDir, { withFileTypes: true });
   } catch {

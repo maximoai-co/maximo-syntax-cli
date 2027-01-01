@@ -193,7 +193,7 @@ export function resolveAppliedEffort(
       if (!supportedLevels.includes(resolved)) {
         return (
           getDefaultEffortForModel(model) ??
-          supportedLevels[supportedLevels.length - 1]
+          supportedLevels.findLast(isEffortLevel)
         );
       }
     }

@@ -86,12 +86,12 @@ export function MCPRemoteServerMenu({
   const authAbortControllerRef = useRef<AbortController | null>(null);
   const [isMaximoAIAuthenticating, setIsMaximoAIAuthenticating] =
     useState(false);
-  const [claudeAIAuthUrl, setMaximoAIAuthUrl] = useState<string | null>(null);
+  const [maximoAIAuthUrl, setMaximoAIAuthUrl] = useState<string | null>(null);
   const [isMaximoAIClearingAuth, setIsMaximoAIClearingAuth] = useState(false);
-  const [claudeAIClearAuthUrl, setMaximoAIClearAuthUrl] = useState<
+  const [maximoAIClearAuthUrl, setMaximoAIClearAuthUrl] = useState<
     string | null
   >(null);
-  const [claudeAIClearAuthBrowserOpened, setMaximoAIClearAuthBrowserOpened] =
+  const [maximoAIClearAuthBrowserOpened, setMaximoAIClearAuthBrowserOpened] =
     useState(false);
   const [urlCopied, setUrlCopied] = useState(false);
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(
@@ -247,12 +247,12 @@ export function MCPRemoteServerMenu({
       void handleMaximoAIAuthComplete();
     }
     if (key.return && isMaximoAIClearingAuth) {
-      if (claudeAIClearAuthBrowserOpened) {
+      if (maximoAIClearAuthBrowserOpened) {
         void handleMaximoAIClearAuthComplete();
       } else {
         // First Enter: open the browser
         const connectorsUrl = `${
-          getOauthConfig().CLAUDE_AI_ORIGIN
+          getOauthConfig().MAXIMO_AI_ORIGIN
         }/settings/connectors`;
         setMaximoAIClearAuthUrl(connectorsUrl);
         setMaximoAIClearAuthBrowserOpened(true);
@@ -261,7 +261,7 @@ export function MCPRemoteServerMenu({
     }
     if (input === "c" && !urlCopied) {
       const urlToCopy =
-        authorizationUrl || claudeAIAuthUrl || claudeAIClearAuthUrl;
+        authorizationUrl || maximoAIAuthUrl || maximoAIClearAuthUrl;
       if (urlToCopy) {
         void setClipboard(urlToCopy).then((raw) => {
           if (unmountedRef.current) return;
@@ -284,7 +284,7 @@ export function MCPRemoteServerMenu({
   ).length;
   const toggleMcpServer = useMcpToggleEnabled();
   const handleMaximoAIAuth = React.useCallback(async () => {
-    const claudeAiBaseUrl = getOauthConfig().CLAUDE_AI_ORIGIN;
+    const maximoAiBaseUrl = getOauthConfig().MAXIMO_AI_ORIGIN;
     const accountInfo = getOauthAccountInfo();
     const orgUuid = accountInfo?.organizationUuid;
     let authUrl: string;
@@ -301,10 +301,10 @@ export function MCPRemoteServerMenu({
       const productSurface = encodeURIComponent(
         process.env.MAXIMO_SYNTAX_ENTRYPOINT || "cli"
       );
-      authUrl = `${claudeAiBaseUrl}/api/organizations/${orgUuid}/mcp/start-auth/${serverId}?product_surface=${productSurface}`;
+      authUrl = `${maximoAiBaseUrl}/api/organizations/${orgUuid}/mcp/start-auth/${serverId}?product_surface=${productSurface}`;
     } else {
       // Fall back to settings/connectors if we don't have the required IDs
-      authUrl = `${claudeAiBaseUrl}/settings/connectors`;
+      authUrl = `${maximoAiBaseUrl}/settings/connectors`;
     }
     setMaximoAIAuthUrl(authUrl);
     setIsMaximoAIAuthenticating(true);
@@ -533,7 +533,7 @@ export function MCPRemoteServerMenu({
           <Spinner />
           <Text> A browser window will open for authentication</Text>
         </Box>
-        {claudeAIAuthUrl && (
+        {maximoAIAuthUrl && (
           <Box flexDirection="column">
             <Box>
               <Text dimColor>
@@ -548,7 +548,7 @@ export function MCPRemoteServerMenu({
                 </Text>
               )}
             </Box>
-            <Link url={claudeAIAuthUrl} />
+            <Link url={maximoAIAuthUrl} />
           </Box>
         )}
         <Box marginLeft={3} flexDirection="column">
@@ -571,13 +571,13 @@ export function MCPRemoteServerMenu({
     return (
       <Box flexDirection="column" gap={1} padding={1}>
         <Text color="maximo">Clear authentication for {server.name}</Text>
-        {claudeAIClearAuthBrowserOpened ? (
+        {maximoAIClearAuthBrowserOpened ? (
           <>
             <Text>
               Find the MCP server in the browser and click
               &quot;Disconnect&quot;.
             </Text>
-            {claudeAIClearAuthUrl && (
+            {maximoAIClearAuthUrl && (
               <Box flexDirection="column">
                 <Box>
                   <Text dimColor>
@@ -592,7 +592,7 @@ export function MCPRemoteServerMenu({
                     </Text>
                   )}
                 </Box>
-                <Link url={claudeAIClearAuthUrl} />
+                <Link url={maximoAIClearAuthUrl} />
               </Box>
             )}
             <Box marginLeft={3} flexDirection="column">

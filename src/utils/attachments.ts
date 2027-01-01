@@ -68,7 +68,7 @@ import type {
   ContentBlockParam,
   ImageBlockParam,
   Base64ImageSource,
-} from "@anthropic-ai/sdk/resources/messages.mjs";
+} from "../services/api/messagesSdk.js";
 import type { PastedContent } from "./config.js";
 import { getGlobalConfig } from "./config.js";
 import {
@@ -138,8 +138,8 @@ import {
   isMcpInstructionsDeltaEnabled,
   type ClientSideInstruction,
 } from "./mcpInstructionsDelta.js";
-import { CLAUDE_IN_CHROME_MCP_SERVER_NAME } from "./claudeInChrome/common.js";
-import { CHROME_TOOL_SEARCH_INSTRUCTIONS } from "./claudeInChrome/prompt.js";
+import { BROWSER_BRIDGE_MCP_SERVER_NAME } from "./browserBridge/common.js";
+import { CHROME_TOOL_SEARCH_INSTRUCTIONS } from "./browserBridge/prompt.js";
 import type { MCPServerConnection } from "../services/mcp/types.js";
 import type {
   HookEvent,
@@ -1458,7 +1458,7 @@ export function getMcpInstructionsDeltaAttachment(
     isToolSearchToolAvailable(tools)
   ) {
     clientSide.push({
-      serverName: CLAUDE_IN_CHROME_MCP_SERVER_NAME,
+      serverName: BROWSER_BRIDGE_MCP_SERVER_NAME,
       block: CHROME_TOOL_SEARCH_INSTRUCTIONS,
     });
   }
@@ -2534,7 +2534,7 @@ let suppressNext = false;
 const FILTERED_LISTING_MAX = 30;
 
 /**
- * Filter skills to bundled (Anthropic-curated) + MCP (user-connected) only.
+ * Filter skills to bundled (built-in) + MCP (user-connected) only.
  * Used when skill-search is enabled to resolve the turn-0 gap for subagents:
  * these sources are small, intent-signaled, and won't hit the truncation budget.
  * User/project/plugin skills (the long tail — 200+) go through discovery instead.

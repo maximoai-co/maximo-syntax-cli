@@ -132,7 +132,7 @@ Cause:
 Fix:
 
 ```powershell
-cd C:\Users\Lucas Pedry\Documents\openclaude\openclaude
+cd C:\projects\maximo-syntax-cli
 bun run dev:profile
 ```
 
@@ -260,7 +260,7 @@ bun run profile:init -- --provider ollama --goal coding
 
 - Run `doctor:runtime` before debugging provider issues.
 - Prefer `dev:profile` over manual env edits.
-- Keep `.maximo-profile.json` local (already gitignored). The older name `.openclaude-profile.json` is still read if there is no new file.
+- Keep `.maximo-profile.json` local. Git ignores this file and Syntax still reads older profiles.
 - Use `doctor:report` before asking for help so you have a reproducible snapshot.
 
 ## 10. Quick Recovery Checklist

@@ -5,7 +5,7 @@ import memoize from "lodash-es/memoize.js";
 import { join } from "path";
 import { z } from "zod/v4";
 import { OAUTH_BETA_HEADER } from "../../constants/oauth.js";
-import { getAnthropicClient } from "../../services/api/client.js";
+import { getMessagesClient } from "../../services/api/client.js";
 import { isMaximoAISubscriber } from "../auth.js";
 import { logForDebugging } from "../debug.js";
 import { getMaximoConfigHomeDir } from "../envUtils.js";
@@ -83,10 +83,10 @@ export async function refreshModelCapabilities(): Promise<void> {
   if (isEssentialTrafficOnly()) return;
 
   try {
-    const anthropic = await getAnthropicClient({ maxRetries: 1 });
+    const messagesClient = await getMessagesClient({ maxRetries: 1 });
     const betas = isMaximoAISubscriber() ? [OAUTH_BETA_HEADER] : undefined;
     const parsed: ModelCapability[] = [];
-    for await (const entry of anthropic.models.list({ betas })) {
+    for await (const entry of messagesClient.models.list({ betas })) {
       const result = ModelCapabilitySchema().safeParse(entry);
       if (result.success) parsed.push(result.data);
     }

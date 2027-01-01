@@ -2,7 +2,7 @@ import { c as _c } from "react-compiler-runtime";
 import type {
   Base64ImageSource,
   ImageBlockParam,
-} from "@anthropic-ai/sdk/resources/messages.mjs";
+} from "../../../services/api/messagesSdk.js";
 import React, {
   Suspense,
   use,

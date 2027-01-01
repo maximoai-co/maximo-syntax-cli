@@ -32,8 +32,10 @@ type DeprecationEntry = {
  */
 const DEPRECATED_MODELS: Record<string, DeprecationEntry> = {
   "claude-3-opus": {
-    modelName: "Maximo 3 Opus",
+    modelName: "Opus 3",
     retirementDates: {
+      openai: null,
+      gemini: null,
       firstParty: "January 5, 2026",
       bedrock: "January 15, 2026",
       vertex: "January 5, 2026",
@@ -41,8 +43,10 @@ const DEPRECATED_MODELS: Record<string, DeprecationEntry> = {
     },
   },
   "claude-3-7-sonnet": {
-    modelName: "Maximo 3.7 Sonnet",
+    modelName: "Sonnet 3.7",
     retirementDates: {
+      openai: null,
+      gemini: null,
       firstParty: "February 19, 2026",
       bedrock: "April 28, 2026",
       vertex: "May 11, 2026",
@@ -50,8 +54,10 @@ const DEPRECATED_MODELS: Record<string, DeprecationEntry> = {
     },
   },
   "claude-3-5-haiku": {
-    modelName: "Maximo 3.5 Haiku",
+    modelName: "Haiku 3.5",
     retirementDates: {
+      openai: null,
+      gemini: null,
       firstParty: "February 19, 2026",
       bedrock: null,
       vertex: null,

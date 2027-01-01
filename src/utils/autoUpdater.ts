@@ -629,7 +629,7 @@ To fix this issue:
     );
     if (installResult.code !== 0) {
       const error = new AutoUpdaterError(
-        `Failed to install new version of claude: ${installResult.stdout} ${installResult.stderr}`
+        `Failed to install the Maximo Syntax update: ${installResult.stdout} ${installResult.stderr}`
       );
       logError(error);
       return "install_failed";

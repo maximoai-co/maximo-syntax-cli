@@ -1,8 +1,8 @@
-import type Anthropic from "@anthropic-ai/sdk";
+import type MessagesClient from "../services/api/messagesSdk.js";
 import type {
   BetaTool,
   BetaToolUnion,
-} from "@anthropic-ai/sdk/resources/beta/messages/messages.mjs";
+} from "../services/api/messagesSdk.js";
 import { createHash } from "crypto";
 import { SYSTEM_PROMPT_DYNAMIC_BOUNDARY } from "src/constants/prompts.js";
 import { getSystemContext, getUserContext } from "src/context.js";
@@ -46,7 +46,7 @@ import { isEnvTruthy } from "./envUtils.js";
 import { createUserMessage } from "./messages.js";
 import {
   getAPIProvider,
-  isFirstPartyAnthropicBaseUrl,
+  isDefaultMessagesEndpoint,
 } from "./model/providers.js";
 import {
   getFileReadIgnorePatterns,
@@ -95,8 +95,8 @@ const SWARM_FIELDS_BY_TOOL: Record<string, string[]> = {
  */
 function filterSwarmFieldsFromSchema(
   toolName: string,
-  schema: Anthropic.Tool.InputSchema
-): Anthropic.Tool.InputSchema {
+  schema: MessagesClient.Tool.InputSchema
+): MessagesClient.Tool.InputSchema {
   const fieldsToRemove = SWARM_FIELDS_BY_TOOL[toolName];
   if (!fieldsToRemove || fieldsToRemove.length === 0) {
     return schema;
@@ -162,7 +162,7 @@ export async function toolToAPISchema(
       "inputJSONSchema" in tool && tool.inputJSONSchema
         ? tool.inputJSONSchema
         : zodToJsonSchema(tool.inputSchema)
-    ) as Anthropic.Tool.InputSchema;
+    ) as MessagesClient.Tool.InputSchema;
 
     // Filter out swarm-related fields when swarms are not enabled
     // This ensures external non-EAP users don't see swarm features in the schema
@@ -202,7 +202,7 @@ export async function toolToAPISchema(
     // with Maximo 4.5 reject this field with 400. See GH#32742, PR #21729.
     if (
       getAPIProvider() === "firstParty" &&
-      isFirstPartyAnthropicBaseUrl() &&
+      isDefaultMessagesEndpoint() &&
       (getFeatureValue_CACHED_MAY_BE_STALE("maximo_fgts", false) ||
         isEnvTruthy(process.env.MAXIMO_SYNTAX_ENABLE_FINE_GRAINED_TOOL_STREAMING))
     ) {

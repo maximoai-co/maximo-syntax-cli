@@ -157,7 +157,7 @@ function currentAgentNameAttr(): Record<string, string> {
 }
 
 function getTracer() {
-  return trace.getTracer("com.anthropic.maximo_syntax.tracing", "1.0.0");
+  return trace.getTracer("co.maximoai.syntax.tracing", "1.0.0");
 }
 
 function createSpanAttributes(

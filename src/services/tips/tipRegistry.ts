@@ -148,7 +148,7 @@ const externalTips: Tip[] = [
     },
   },
   {
-    id: "color-when-multi-clauding",
+    id: "color-parallel-sessions",
     content: async () =>
       "Running multiple Maximo sessions? Use /color and /rename to tell them apart at a glance.",
     cooldownSessions: 10,
@@ -319,15 +319,9 @@ const externalTips: Tip[] = [
   {
     id: "install-github-app",
     content: async () =>
-      "Run /install-github-app to tag @maximo right from your Github issues and PRs",
+      "Run /install-github-app to tag @maximo right from your GitHub issues and PRs",
     cooldownSessions: 10,
     isRelevant: async () => !getGlobalConfig().githubActionSetupCount,
-  },
-  {
-    id: "install-slack-app",
-    content: async () => "Run /install-slack-app to use Maximo in Slack",
-    cooldownSessions: 10,
-    isRelevant: async () => !getGlobalConfig().slackAppInstallCount,
   },
   {
     id: "permissions",
@@ -433,13 +427,6 @@ const externalTips: Tip[] = [
       const config = getGlobalConfig();
       return config.numStartups > 5;
     },
-  },
-  {
-    id: "web-app",
-    content: async () =>
-      "Run tasks in the cloud while you keep coding locally · clau.de/web",
-    cooldownSessions: 15,
-    isRelevant: async () => true,
   },
   {
     id: "opusplan-mode-reminder",

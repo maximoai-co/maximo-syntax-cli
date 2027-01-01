@@ -15,7 +15,7 @@ type Props = {
   variant?: "compact" | "detailed";
 };
 
-type SegmentColor = "success" | "claudeShimmer" | "clawd_body";
+type SegmentColor = "success" | "syntaxShimmer" | "clawd_body";
 
 type Segment = {
   text: string;
@@ -32,7 +32,7 @@ const top = (text: string): Segment => ({
 });
 const middle = (text: string): Segment => ({
   text,
-  color: "claudeShimmer",
+  color: "syntaxShimmer",
   bold: true,
 });
 const bottom = (text: string): Segment => ({

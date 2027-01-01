@@ -1,4 +1,4 @@
-import { APIUserAbortError } from "@anthropic-ai/sdk";
+import { APIUserAbortError } from "../services/api/messagesSdk.js";
 
 export class MaximoError extends Error {
   constructor(message: string) {

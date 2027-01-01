@@ -1,5 +1,5 @@
-import type { BetaToolUseBlock } from '@anthropic-ai/sdk/resources/beta/messages/messages.mjs'
-import type { ToolResultBlockParam } from '@anthropic-ai/sdk/resources/messages/messages.mjs'
+import type { BetaToolUseBlock } from '../services/api/messagesSdk.js'
+import type { ToolResultBlockParam } from '../services/api/messagesSdk.js'
 import type { Tools } from '../Tool.js'
 import type {
   GroupedToolUseMessage,

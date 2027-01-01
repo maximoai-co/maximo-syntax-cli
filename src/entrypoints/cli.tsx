@@ -127,17 +127,17 @@ async function main(): Promise<void> {
   // Fast-path for --dump-system-prompt: output the rendered system prompt and exit.
   // Used by prompt sensitivity evals to extract the system prompt at a specific commit.
   // Ant-only: eliminated from external builds via feature flag.
-  if (process.argv[2] === "--claude-in-chrome-mcp") {
+  if (process.argv[2] === "--maximo-in-chrome-mcp" || process.argv[2] === "--claude-in-chrome-mcp") {
     profileCheckpoint("cli_claude_in_chrome_mcp_path");
     const { runMaximoInChromeMcpServer } = await import(
-      "../utils/claudeInChrome/mcpServer.js"
+      "../utils/browserBridge/mcpServer.js"
     );
     await runMaximoInChromeMcpServer();
     return;
   } else if (process.argv[2] === "--chrome-native-host") {
     profileCheckpoint("cli_chrome_native_host_path");
     const { runChromeNativeHost } = await import(
-      "../utils/claudeInChrome/chromeNativeHost.js"
+      "../utils/browserBridge/chromeNativeHost.js"
     );
     await runChromeNativeHost();
     return;

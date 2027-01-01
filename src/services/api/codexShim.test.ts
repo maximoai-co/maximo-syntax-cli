@@ -3,9 +3,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import {
-  codexStreamToAnthropic,
-  convertAnthropicMessagesToResponsesInput,
-  convertCodexResponseToAnthropicMessage,
+  codexMessageStream,
+  convertMessagesToResponsesInput,
+  convertCodexResponseToMessage,
   convertToolsToResponsesTools,
 } from './codexShim.js'
 import {
@@ -39,7 +39,7 @@ async function collectStreamEventTypes(responseText: string): Promise<string[]> 
   })
 
   const events: string[] = []
-  for await (const event of codexStreamToAnthropic(new Response(stream), 'gpt-5.4')) {
+  for await (const event of codexMessageStream(new Response(stream), 'gpt-5.4')) {
     events.push(event.type)
   }
   return events
@@ -86,7 +86,7 @@ describe('Codex provider config', () => {
 
 describe('Codex request translation', () => {
   test('sends pasted base64 images as Responses input_image data URLs', () => {
-    const items = convertAnthropicMessagesToResponsesInput([
+    const items = convertMessagesToResponsesInput([
       {
         role: 'user',
         content: [
@@ -190,7 +190,7 @@ describe('Codex request translation', () => {
   })
 
   test('converts assistant tool use and user tool result into Responses items', () => {
-    const items = convertAnthropicMessagesToResponsesInput([
+    const items = convertMessagesToResponsesInput([
       {
         role: 'assistant',
         content: [
@@ -228,7 +228,7 @@ describe('Codex request translation', () => {
   })
 
   test('forwards Read tool-result images as user vision input', () => {
-    const items = convertAnthropicMessagesToResponsesInput([
+    const items = convertMessagesToResponsesInput([
       {
         role: 'assistant',
         content: [
@@ -284,7 +284,7 @@ describe('Codex request translation', () => {
   })
 
   test('reports the cached part of Responses API input as cache reads', () => {
-    const message = convertCodexResponseToAnthropicMessage(
+    const message = convertCodexResponseToMessage(
       {
         id: 'resp_cache',
         model: 'gpt-5.3-codex-spark',
@@ -302,7 +302,7 @@ describe('Codex request translation', () => {
   })
 
   test('converts completed Codex tool response into Anthropic message', () => {
-    const message = convertCodexResponseToAnthropicMessage(
+    const message = convertCodexResponseToMessage(
       {
         id: 'resp_1',
         model: 'gpt-5.3-codex-spark',

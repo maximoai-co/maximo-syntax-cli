@@ -76,7 +76,7 @@ export async function renderDocs(names: Map<string, string[]>): Promise<string> 
     "the better place for anything you set every time.",
     "",
     "Run `maximo config doctor` to see which of these are set, where each setting",
-    "comes from, and notices for older names (`CLAUDE_*`, `OPENCLAUDE_*`). Older",
+    "comes from, and notices for older names. Older",
     "names keep working where they worked before; the notices are only advice.",
     "",
   ];
@@ -95,6 +95,7 @@ export async function renderDocs(names: Map<string, string[]>): Promise<string> 
 
 const catalogPath = path.join(root, "src/utils/settings/envCatalog.generated.ts");
 const docsPath = path.join(root, "docs/environment.md");
+const keybindingsPath = path.join(root, "docs/keybindings.schema.json");
 const schemaPath = path.join(root, "docs/settings.schema.json");
 
 export async function renderSchema(): Promise<string> {
@@ -107,11 +108,15 @@ if (import.meta.main) {
   const catalog = renderCatalog(names);
   const docs = await renderDocs(names);
   const schema = await renderSchema();
+  const { toJSONSchema } = await import("zod/v4");
+  const { KeybindingsSchema } = await import("../src/keybindings/schema.ts");
+  const keybindings = JSON.stringify(toJSONSchema(KeybindingsSchema()), null, 2) + "\n";
   if (process.argv.includes("--check")) {
     const stale = [
       [catalogPath, catalog],
       [docsPath, docs],
       [schemaPath, schema],
+      [keybindingsPath, keybindings],
     ].filter(([p, want]) => !fs.existsSync(p) || fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n") !== want);
     if (stale.length) {
       console.error(`env-catalog: out of date: ${stale.map(([p]) => path.relative(root, p)).join(", ")}. Run \`bun run env:catalog\`.`);
@@ -122,6 +127,7 @@ if (import.meta.main) {
     fs.writeFileSync(catalogPath, catalog);
     fs.writeFileSync(docsPath, docs);
     fs.writeFileSync(schemaPath, schema);
+    fs.writeFileSync(keybindingsPath, keybindings);
     console.log(`env-catalog: wrote ${names.size} variables`);
   }
 }

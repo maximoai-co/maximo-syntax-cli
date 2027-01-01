@@ -8,7 +8,7 @@ import {
   PERMISSION_MODES,
 } from "../permissions/PermissionMode.js";
 import { MarketplaceSourceSchema } from "../plugins/schemas.js";
-import { MAXIMO_SYNTAX_SETTINGS_SCHEMA_URL } from "./constants.js";
+import { LEGACY_SETTINGS_SCHEMA_URL, MAXIMO_SYNTAX_SETTINGS_SCHEMA_URL } from "./constants.js";
 import { PermissionRuleSchema } from "./permissionValidation.js";
 
 // Re-export hook schemas and types from centralized location for backward compatibility
@@ -256,7 +256,7 @@ export const SettingsSchema = lazySchema(() =>
   z
     .object({
       $schema: z
-        .literal(MAXIMO_SYNTAX_SETTINGS_SCHEMA_URL)
+        .literal([MAXIMO_SYNTAX_SETTINGS_SCHEMA_URL, LEGACY_SETTINGS_SCHEMA_URL])
         .optional()
         .describe("JSON Schema reference for Maximo Syntax settings"),
       apiKeyHelper: z
@@ -340,7 +340,7 @@ export const SettingsSchema = lazySchema(() =>
         .boolean()
         .optional()
         .describe(
-          "Also load agents from .agents/agents and .claude/agents (project and home folders). Maximo's own agents win; a clashing name stays available as provider:name (default: true)."
+          "Also load agents from other supported agent directories (project and home folders). Maximo's own agents win; a clashing name stays available as provider:name (default: true)."
         ),
       agentStreamText: z
         .boolean()
@@ -505,7 +505,7 @@ export const SettingsSchema = lazySchema(() =>
         .record(z.string(), z.string())
         .optional()
         .describe(
-          'Override mapping from Anthropic model ID (e.g. "claude-opus-4-6") to provider-specific ' +
+          'Override mapping from a catalog model ID to provider-specific ' +
             "model ID (e.g. a Bedrock inference profile ARN). Typically set in managed settings by " +
             "enterprise administrators."
         ),
@@ -676,7 +676,7 @@ export const SettingsSchema = lazySchema(() =>
         )
         .optional()
         .describe(
-          'Enabled plugins using plugin-id@marketplace-id format. Example: { "formatter@anthropic-tools": true }. Also supports extended format with version constraints.'
+          'Enabled plugins using plugin-id@marketplace-id format. Example: { "formatter@team-tools": true }. Also supports extended format with version constraints.'
         ),
       // Extra marketplaces for this repository (usually for project settings)
       extraKnownMarketplaces: z
@@ -969,7 +969,7 @@ export const SettingsSchema = lazySchema(() =>
         .optional()
         .describe(
           "Teams/Enterprise allowlist of channel plugins. When set, " +
-            "replaces the default Anthropic allowlist — admins decide which " +
+            "replaces the default publisher allowlist — admins decide which " +
             "plugins may push inbound messages. Undefined falls back to the default. " +
             "Requires channelsEnabled: true."
         ),
@@ -1088,7 +1088,9 @@ export const SettingsSchema = lazySchema(() =>
             "Typically set in managed settings by enterprise administrators " +
             "to pre-configure SSH connections for team members."
         ),
-      claudeMdExcludes: z
+      claudeMdExcludes: z.array(z.string()).optional()
+        .describe("Legacy setting. Use maximoMdExcludes for new configurations."),
+      maximoMdExcludes: z
         .array(z.string())
         .optional()
         .describe(

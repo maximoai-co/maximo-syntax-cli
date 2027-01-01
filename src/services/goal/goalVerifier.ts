@@ -3,7 +3,7 @@
  * Conservative: default to refuted when uncertain.
  */
 
-import { APIUserAbortError } from '@anthropic-ai/sdk'
+import { APIUserAbortError } from '../api/messagesSdk.js'
 import { createHash } from 'crypto'
 import { getEmptyToolPermissionContext } from '../../Tool.js'
 import type { Message } from '../../types/message.js'
@@ -152,7 +152,7 @@ export async function verifyGoalCandidate(params: {
         isNonInteractiveSession: true,
         hasAppendSystemPrompt: false,
         agents: [],
-        querySource: 'goal_verifier' as never,
+        querySource: 'goal_verifier',
         mcpTools: [],
         skipCacheWrite: true,
       },

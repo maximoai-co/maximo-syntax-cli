@@ -6,7 +6,6 @@ import {
   builtInCommandNames,
   type Command,
   type CommandResultDisplay,
-  INTERNAL_ONLY_COMMANDS,
 } from "../../commands.js";
 import { useIsInsideModal } from "../../context/modalContext.js";
 import { useTerminalSize } from "../../hooks/useTerminalSize.js";
@@ -221,7 +220,7 @@ export function HelpV2(t0) {
     t7 = (
       <Box marginTop={1}>
         <Text>
-          For more help: <Link url="https://code.maximo.com/docs/en/overview" />
+          For more help: <Link url="https://github.com/maximoai-co/maximo-syntax-cli#readme" />
         </Text>
       </Box>
     );

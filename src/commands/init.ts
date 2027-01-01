@@ -20,7 +20,7 @@ Usage notes:
 \`\`\`
 # MAXIMO.md
 
-This file provides guidance to Maximo Syntax (maximo.ai/code) when working with code in this repository.
+This file provides guidance to Maximo Syntax (maximoai.co/syntax) when working with code in this repository.
 \`\`\``;
 
 const NEW_INIT_PROMPT = `Set up a minimal MAXIMO.md (and optionally skills and hooks) for this repo. MAXIMO.md is loaded into every Maximo Syntax session, so it must be concise — only include what Maximo would get wrong without it.
@@ -49,7 +49,7 @@ Detect:
 - Project structure (monorepo with workspaces, multi-module, or single project)
 - Code style rules that differ from language defaults
 - Non-obvious gotchas, required env vars, or workflow quirks
-- Existing supported skill roots (.agents/skills/, .maximo/skills/, .claude/skills/, .gemini/skills/, .grok/skills/, .opencode/skills/) and .maximo/rules/
+- Existing supported skill roots (.agents/skills/, .maximo/skills/, .gemini/skills/, .grok/skills/, .opencode/skills/) and .maximo/rules/
 - Formatter configuration (prettier, biome, ruff, black, gofmt, rustfmt, or a unified format script like \`npm run format\` / \`make fmt\`)
 - Git worktree usage: run \`git worktree list\` to check if this repo has multiple worktrees (only relevant if the user wants a personal MAXIMO.local.md)
 
@@ -123,7 +123,7 @@ Prefix the file with:
 \`\`\`
 # MAXIMO.md
 
-This file provides guidance to Maximo Syntax (maximo.ai/code) when working with code in this repository.
+This file provides guidance to Maximo Syntax (maximoai.co/syntax) when working with code in this repository.
 \`\`\`
 
 If MAXIMO.md already exists: read it, propose specific changes as diffs, and explain why each change improves it. Do not silently overwrite.
@@ -177,7 +177,7 @@ description: <what the skill does and when to use it>
 <Instructions for Maximo>
 \`\`\`
 
-Both the user (\`/<skill-name>\`) and Maximo can invoke skills by default. For workflows with side effects (e.g., \`/deploy\`, \`/fix-issue 123\`), add \`disable-model-invocation: true\` so only the user can trigger it, and use \`$ARGUMENTS\` to accept input. A portable skill in \`.agents/skills/\` is also discoverable by Codex, Claude Code, Gemini CLI/Antigravity, Grok CLI, and OpenCode.
+Both the user (\`/<skill-name>\`) and Maximo can invoke skills by default. For workflows with side effects (e.g., \`/deploy\`, \`/fix-issue 123\`), add \`disable-model-invocation: true\` so only the user can trigger it, and use \`$ARGUMENTS\` to accept input. A portable skill in \`.agents/skills/\` is also discoverable by Codex, Gemini CLI/Antigravity, Grok CLI, and OpenCode.
 
 ## Phase 7: Suggest additional optimizations
 
@@ -215,7 +215,7 @@ Recap what was set up — which files were written and the key points included i
 Then tell the user that you'll be introducing a few more suggestions for optimizing their codebase and Maximo Syntax setup based on what you found. Present these as a single, well-formatted to-do list where every item is relevant to this repo. Put the most impactful items first.
 
 When building the list, work through these checks and include only what applies:
-- If frontend code was detected (React, Vue, Svelte, etc.): \`/plugin install frontend-design@claude-plugins-official\` gives Maximo design principles and component patterns so it produces polished UI; \`/plugin install playwright@claude-plugins-official\` lets Maximo launch a real browser, screenshot what it built, and fix visual bugs itself.
+- For a frontend project, check for an existing browser test suite. Suggest a smoke test for the most important user flow.
 - If you found gaps in Phase 7 (missing GitHub CLI, missing linting) and the user said no: list them here with a one-line reason why each helps.
 - If tests are missing or sparse: suggest setting up a test framework so Maximo can verify its own changes.
 - To help you create skills, run the built-in \`/skill-creator [process description]\` command (also available as \`/create-skill\` or \`/skillify\`). It interviews you, writes a complete \`SKILL.md\`, and explains how to invoke it. (Always include this one.)

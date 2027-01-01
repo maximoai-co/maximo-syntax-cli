@@ -3,7 +3,7 @@
     <img src="https://maximoai.co/maximo-syntax-cli-transparent.png" alt="Maximo Syntax CLI logo">
   </a>
 </p>
-<p align="center">Build, ship, and iterate from your terminal. Maximo Syntax CLI is a powerful AI-powered command-line interface that brings together advanced LLM integration with a lightning-fast developer experience.</p>
+<p align="center">The terminal coding agent from Maximo AI Ltd</p>
 <p align="center">
   <a href="https://maximoai.co/syntax"><img alt="Website" src="https://img.shields.io/badge/Website-maximoai.co%2Fsyntax-021027?style=flat-square&logo=google-chrome&logoColor=white" /></a>
   <a href="https://github.com/maximoai-co/maximo-syntax-cli"><img alt="GitHub" src="https://img.shields.io/badge/GitHub-maximoai--co%2Fmaximo--syntax--cli-021027?style=flat-square&logo=github&logoColor=white" /></a>
@@ -11,9 +11,9 @@
 
 # Maximo Syntax CLI
 
-**Maximo Syntax CLI** — The official command-line interface natively built for Maximo AI models. Optimized for high-fidelity code generation and agentic task orchestration.
+**Maximo Syntax CLI** helps you explore a repository, edit files and run tests from your terminal. Start an interactive session with `maximo` or pass a prompt with `maximo -p` for a single response.
 
-Also compatible with any LLM via OpenAI, Gemini, or Ollama endpoints.
+Sign in with Maximo AI or connect an OpenAI-compatible endpoint, Gemini or Ollama.
 
 ---
 
@@ -216,12 +216,11 @@ tool result. A run stopped by a budget (below) is `partial_budget` and its
 
 ### Agents from other tools
 
-Agent files in `.agents/agents` and `.claude/agents` (in the project, up to
-the repository root, and in your home folder) are loaded alongside
-`.maximo/agents` and read the same way. Maximo's own agents always win a name:
-if another folder has an agent with the same name, it is still available as
-`claude:<name>` or `agents:<name>`. Between the other folders, `.agents` comes
-before `.claude`. Turn this off with `"loadOtherToolAgents": false` or
+Syntax looks for agents in `.maximo/agents`, `.agents/agents` and compatible
+agent folders in your home directory and up to the project root. Maximo agents
+keep their short names. Use a qualified name such as `agents:review` for a
+second agent with the same name. To load only Maximo agents, set
+`"loadOtherToolAgents": false` or
 `MAXIMO_SYNTAX_OTHER_TOOL_AGENTS=0`.
 
 ### Checking agent files
@@ -437,23 +436,21 @@ agent. Tools left out with `--tools` stay out for sub-agents too.
 ## Skills and cross-CLI compatibility
 
 Maximo Syntax reads the shared `SKILL.md` format and normalizes skills from
-Maximo, Agent Skills, Codex, Claude Code, Gemini CLI/Antigravity, Grok CLI, and
-OpenCode layouts. Existing native Maximo roots keep their normal precedence;
-provider-qualified aliases (for example `claude:review`) keep same-named skills
-addressable.
+Maximo, Agent Skills, Codex, Gemini CLI/Antigravity, Grok CLI, OpenCode and other
+compatible layouts. Native Maximo skills take precedence. Use a qualified name
+such as `agents:review` to select an imported skill with the same name.
 
-Supported project roots are:
+Common project roots include
 
 - `.maximo/skills/`
 - `.agents/skills/`
-- `.claude/skills/`
 - `.gemini/skills/`
 - `.grok/skills/`
 - `.opencode/skills/`
 
 The same provider roots are checked in their documented user locations, such
 as `~/.agents/skills/`, Codex's `~/.codex/skills/` (or `$CODEX_HOME/skills/`),
-`~/.claude/skills/`, `~/.gemini/skills/`, `~/.grok/skills/`,
+`~/.gemini/skills/`, `~/.grok/skills/`,
 `~/.config/opencode/skills/`, and the Antigravity Gemini skill roots.
 
 In the TUI:
@@ -656,15 +653,15 @@ Uses your normal AWS credentials (profile, environment or SSO).
 export MAXIMO_SYNTAX_USE_BEDROCK=1
 export AWS_REGION=us-east-1          # or AWS_DEFAULT_REGION
 export MAXIMO_SYNTAX_MODEL=your-bedrock-model-id
-# Optional: AWS_BEARER_TOKEN_BEDROCK for an API key, ANTHROPIC_BEDROCK_BASE_URL for a gateway
+# Optional: AWS_BEARER_TOKEN_BEDROCK for an API key, MAXIMO_SYNTAX_BEDROCK_BASE_URL for a gateway
 ```
 
 ### Microsoft Foundry
 
 ```bash
 export MAXIMO_SYNTAX_USE_FOUNDRY=1
-export ANTHROPIC_FOUNDRY_RESOURCE=my-resource   # or ANTHROPIC_FOUNDRY_BASE_URL
-export ANTHROPIC_FOUNDRY_API_KEY=your-key       # leave unset to use Azure sign-in
+export MAXIMO_SYNTAX_FOUNDRY_RESOURCE=my-resource   # or MAXIMO_SYNTAX_FOUNDRY_BASE_URL
+export MAXIMO_SYNTAX_FOUNDRY_API_KEY=your-key       # leave unset to use Azure sign-in
 export MAXIMO_SYNTAX_MODEL=your-deployment
 ```
 
@@ -674,7 +671,7 @@ Uses your normal Google Cloud credentials (`gcloud auth application-default logi
 
 ```bash
 export MAXIMO_SYNTAX_USE_VERTEX=1
-export ANTHROPIC_VERTEX_PROJECT_ID=your-gcp-project
+export MAXIMO_SYNTAX_VERTEX_PROJECT_ID=your-gcp-project
 export CLOUD_ML_REGION=us-east5
 export MAXIMO_SYNTAX_MODEL=your-vertex-model-id
 ```
@@ -682,21 +679,26 @@ export MAXIMO_SYNTAX_MODEL=your-vertex-model-id
 All the variables for each provider are in
 [docs/environment.md](docs/environment.md#cloud-providers).
 
-### Older variable names
+### Existing profiles and provider settings
 
-Some settings used the names of the projects Maximo Syntax came from. They now
-have `MAXIMO_SYNTAX_` names, for example `ANTHROPIC_MODEL` is
-`MAXIMO_SYNTAX_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL` is
-`MAXIMO_SYNTAX_DEFAULT_SONNET_MODEL` and `CLAUDE_REPL_MODE` is
-`MAXIMO_SYNTAX_REPL`. The old names still work, and Maximo Syntax prints one
-line on stderr naming the new ones when it sees them; set
-`MAXIMO_SYNTAX_LEGACY_ENV_NOTICE_SHOWN=1` to hide it. `maximo config doctor`
-lists every old name you have set. `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`,
-`ANTHROPIC_BASE_URL` and the `ANTHROPIC_BEDROCK_`, `ANTHROPIC_VERTEX_` and
-`ANTHROPIC_FOUNDRY_` names are the standard ones for those SDKs and keep their
-names. `bun run profile:init` now saves `.maximo-profile.json`; an older
-`.openclaude-profile.json` is still read.
+Syntax reads older profiles and provider SDK settings. Use `maximo config doctor`
+to see which settings apply to your session. The `MAXIMO_SYNTAX_` names take
+precedence when both are present. Set `MAXIMO_SYNTAX_LEGACY_ENV_NOTICE_SHOWN=1`
+to silence migration notices. New local profiles use `.maximo-profile.json`.
 
+## GitHub Actions
+
+Run `/install-github-app` in an interactive session to open a setup pull request.
+Review the generated files before merging. Choose responses to `@maximo`
+mentions, automatic pull request reviews, or both. The workflow checks that
+the person triggering it has write access. Automatic reviews skip drafts and forks.
+
+The runner sends the issue or comment text and any applicable pull request
+diff to Maximo AI. It posts the answer as a comment. It uses the published
+CLI with tools disabled and skips checking out the repository. Store the API
+key in a repository secret (default `MAXIMO_API_KEY`) or follow the sign-in
+option in the wizard. Sign-in tokens expire after seven days. Run setup again
+to renew one. Set the repository variable `MAXIMO_MODEL` to select a model.
 
 ---
 
@@ -735,7 +737,7 @@ A model stream that stops sending is dropped after 90 seconds of silence (5 minu
 | `MAXIMO_SYNTAX_MAX_RETRY_AFTER_MS` | `300000` | Longest `Retry-After` wait honoured |
 | `MCP_TOOL_TIMEOUT` | `600000` | MCP tool call timeout |
 
-The old names `CLAUDE_ENABLE_STREAM_WATCHDOG` and `CLAUDE_STREAM_IDLE_TIMEOUT_MS` still work.
+Existing watchdog variable names still work.
 
 ## Memory
 
@@ -748,7 +750,7 @@ Long sessions can use a lot of memory. When Node's default heap ceiling is small
 
 `maximo config doctor` shows which settings files are in use, each effective
 setting and the file it comes from, the environment variables you've set that
-Maximo Syntax reads, and notices for older names (`CLAUDE_*`, `OPENCLAUDE_*`)
+Maximo Syntax reads, and notices for older names
 or names this version doesn't read, which are often typos. It only reads;
 nothing is changed. Add `--json` for a machine-readable report. Secrets such as
 API keys are never printed.
@@ -785,12 +787,6 @@ bun run build
 bun run smoke
 # focused bun test ... runs for touched areas
 ```
-
-## Disclaimer
-
-Maximo Syntax CLI is an independent community project and is not affiliated with, endorsed by, or sponsored by Anthropic.
-
-"Claude" and "Claude Code" are trademarks of Anthropic.
 
 ## License
 

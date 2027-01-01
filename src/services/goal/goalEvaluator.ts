@@ -4,7 +4,7 @@
  * implementer should continue, is candidate-complete, or is blocked.
  */
 
-import { APIUserAbortError } from '@anthropic-ai/sdk'
+import { APIUserAbortError } from '../api/messagesSdk.js'
 import { getEmptyToolPermissionContext } from '../../Tool.js'
 import type { Message } from '../../types/message.js'
 import { logForDebugging } from '../../utils/debug.js'
@@ -263,7 +263,7 @@ async function runEvaluatorOnce(params: {
       isNonInteractiveSession: true,
       hasAppendSystemPrompt: false,
       agents: [],
-      querySource: 'goal_evaluator' as never,
+      querySource: 'goal_evaluator',
       mcpTools: [],
       skipCacheWrite: true,
     },

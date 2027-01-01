@@ -5,7 +5,7 @@ import { dirname, join, parse } from "path";
 import { getPlatform } from "src/utils/platform.js";
 import type { PluginError } from "../../types/plugin.js";
 import { getPluginErrorMessage } from "../../types/plugin.js";
-import { isMaximoInChromeMCPServer } from "../../utils/claudeInChrome/common.js";
+import { isMaximoInChromeMCPServer } from "../../utils/browserBridge/common.js";
 import {
   getCurrentProjectConfig,
   getGlobalConfig,
@@ -278,7 +278,7 @@ export function dedupPluginMcpServers(
  * mustn't suppress its connector twin, or neither runs.
  */
 export function dedupMaximoAiMcpServers(
-  claudeAiServers: Record<string, ScopedMcpServerConfig>,
+  accountServers: Record<string, ScopedMcpServerConfig>,
   manualServers: Record<string, ScopedMcpServerConfig>
 ): {
   servers: Record<string, ScopedMcpServerConfig>;
@@ -293,7 +293,7 @@ export function dedupMaximoAiMcpServers(
 
   const servers: Record<string, ScopedMcpServerConfig> = {};
   const suppressed: Array<{ name: string; duplicateOf: string }> = [];
-  for (const [name, config] of Object.entries(claudeAiServers)) {
+  for (const [name, config] of Object.entries(accountServers)) {
     const sig = getMcpServerSignature(config);
     const manualDup = sig !== null ? manualSigs.get(sig) : undefined;
     if (manualDup !== undefined) {
@@ -1365,7 +1365,7 @@ export function parseMcpConfig(params: {
         ...(filePath && { file: filePath }),
         path: `mcpServers.${name}`,
         message: `Windows requires 'cmd /c' wrapper to execute npx`,
-        suggestion: `Change command to "cmd" with args ["/c", "npx", ...]. See: https://code.maximo.com/docs/en/mcp#configure-mcp-servers`,
+        suggestion: `Change command to "cmd" with args ["/c", "npx", ...]. See: https://github.com/maximoai-co/maximo-syntax-cli#readme`,
         mcpErrorMetadata: {
           scope,
           serverName: name,
@@ -1505,7 +1505,6 @@ export function areMcpConfigsAllowedWithEnterpriseMcpConfig(
   // NOTE: While all SDK MCP servers should be safe from a security perspective, we are still discussing
   // what the best way to do this is. In the meantime, we are limiting this to maximo-vscode for now to
   // unbreak the VSCode extension for certain enterprise customers who have enterprise MCP config enabled.
-  // https://anthropic.slack.com/archives/C093UA0KLD7/p1764975463670109
   return Object.values(configs).every(
     (c) => c.type === "sdk" && c.name === "maximo-vscode"
   );

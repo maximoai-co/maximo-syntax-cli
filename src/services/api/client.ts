@@ -1,6 +1,7 @@
+import { cloudSettings } from "../../utils/cloudSettings.js";
 import { getEnv } from "../../utils/envAliases.js";
 import { isProviderQualifiedModel } from "../../utils/model/modelProviders.js";
-import Anthropic, { type ClientOptions } from "@anthropic-ai/sdk";
+import MessagesClient, { type ClientOptions } from "./messagesSdk.js";
 import { randomUUID } from "crypto";
 import {
   checkAndRefreshOAuthTokenIfNeeded,
@@ -15,7 +16,7 @@ import { getUserAgent } from "src/utils/http.js";
 import { getSmallFastModel } from "src/utils/model/model.js";
 import {
   getAPIProvider,
-  isFirstPartyAnthropicBaseUrl,
+  isDefaultMessagesEndpoint,
 } from "src/utils/model/providers.js";
 import { getProxyFetchOptions } from "src/utils/proxy.js";
 import {
@@ -34,63 +35,22 @@ const importRuntimeModule = new Function(
   "return import(specifier)"
 ) as (specifier: string) => Promise<any>;
 
-/**
- * Environment variables for different client types:
- *
- * Direct API:
- * - ANTHROPIC_API_KEY: Required for direct API access
- *
- * AWS Bedrock:
- * - AWS credentials configured via aws-sdk defaults
- * - AWS_REGION or AWS_DEFAULT_REGION: Sets the AWS region for all models (default: us-east-1)
- * - MAXIMO_SYNTAX_SMALL_FAST_MODEL_AWS_REGION (older name ANTHROPIC_SMALL_FAST_MODEL_AWS_REGION): Optional. Override AWS region specifically for the small fast model (Haiku)
- *
- * Foundry (Azure):
- * - ANTHROPIC_FOUNDRY_RESOURCE: Your Azure resource name (e.g., 'my-resource')
- *   For the full endpoint: https://{resource}.services.ai.azure.com/anthropic/v1/messages
- * - ANTHROPIC_FOUNDRY_BASE_URL: Optional. Alternative to resource - provide full base URL directly
- *   (e.g., 'https://my-resource.services.ai.azure.com')
- *
- * Authentication (one of the following):
- * - ANTHROPIC_FOUNDRY_API_KEY: Your Microsoft Foundry API key (if using API key auth)
- * - Azure AD authentication: If no API key is provided, uses DefaultAzureCredential
- *   which supports multiple auth methods (environment variables, managed identity,
- *   Azure CLI, etc.). See: https://docs.microsoft.com/en-us/javascript/api/@azure/identity
- *
- * Vertex AI:
- * - Model-specific region variables (highest priority):
- *   - VERTEX_REGION_CLAUDE_3_5_HAIKU: Region for Maximo 3.5 Haiku model
- *   - VERTEX_REGION_CLAUDE_HAIKU_4_5: Region for Maximo Haiku 4.5 model
- *   - VERTEX_REGION_CLAUDE_3_5_SONNET: Region for Maximo 3.5 Sonnet model
- *   - VERTEX_REGION_CLAUDE_3_7_SONNET: Region for Maximo 3.7 Sonnet model
- * - CLOUD_ML_REGION: Optional. The default GCP region to use for all models
- *   If specific model region not specified above
- * - ANTHROPIC_VERTEX_PROJECT_ID: Required. Your GCP project ID
- * - Standard GCP credentials configured via google-auth-library
- *
- * Priority for determining region:
- * 1. Hardcoded model-specific environment variables
- * 2. Global CLOUD_ML_REGION variable
- * 3. Default region from config
- * 4. Fallback region (us-east5)
- */
-
 function createStderrLogger(): ClientOptions["logger"] {
   return {
     error: (msg, ...args) =>
       // biome-ignore lint/suspicious/noConsole:: intentional console output -- SDK logger must use console
-      console.error("[Anthropic SDK ERROR]", msg, ...args),
+      console.error("[Messages API ERROR]", msg, ...args),
     // biome-ignore lint/suspicious/noConsole:: intentional console output -- SDK logger must use console
-    warn: (msg, ...args) => console.error("[Anthropic SDK WARN]", msg, ...args),
+    warn: (msg, ...args) => console.error("[Messages API WARN]", msg, ...args),
     // biome-ignore lint/suspicious/noConsole:: intentional console output -- SDK logger must use console
-    info: (msg, ...args) => console.error("[Anthropic SDK INFO]", msg, ...args),
+    info: (msg, ...args) => console.error("[Messages API INFO]", msg, ...args),
     debug: (msg, ...args) =>
       // biome-ignore lint/suspicious/noConsole:: intentional console output -- SDK logger must use console
-      console.error("[Anthropic SDK DEBUG]", msg, ...args),
+      console.error("[Messages API DEBUG]", msg, ...args),
   };
 }
 
-export async function getAnthropicClient({
+export async function getMessagesClient({
   apiKey,
   maxRetries,
   model,
@@ -102,7 +62,7 @@ export async function getAnthropicClient({
   model?: string;
   fetchOverride?: ClientOptions["fetch"];
   source?: string;
-}): Promise<Anthropic> {
+}): Promise<MessagesClient> {
   const containerId = process.env.MAXIMO_SYNTAX_CONTAINER_ID;
   const remoteSessionId = process.env.MAXIMO_SYNTAX_REMOTE_SESSION_ID;
   const clientApp = getEnv("MAXIMO_SYNTAX_AGENT_SDK_CLIENT_APP");
@@ -153,7 +113,7 @@ export async function getAnthropicClient({
     timeout: parseInt(process.env.API_TIMEOUT_MS || String(600 * 1000), 10),
     dangerouslyAllowBrowser: true,
     fetchOptions: getProxyFetchOptions({
-      forAnthropicAPI: true,
+      forMessagesAPI: true,
     }) as ClientOptions["fetchOptions"],
     ...(resolvedFetch && {
       fetch: resolvedFetch,
@@ -170,7 +130,7 @@ export async function getAnthropicClient({
       defaultHeaders,
       maxRetries,
       timeout: parseInt(process.env.API_TIMEOUT_MS || String(600 * 1000), 10),
-    }) as unknown as Anthropic;
+    }) as unknown as MessagesClient;
   }
   if (isEnvTruthy(process.env.MAXIMO_SYNTAX_USE_BEDROCK)) {
     const { AnthropicBedrock } = await import("@anthropic-ai/bedrock-sdk");
@@ -181,7 +141,8 @@ export async function getAnthropicClient({
         ? smallFastRegion
         : getAWSRegion();
 
-    const bedrockArgs: ConstructorParameters<typeof AnthropicBedrock>[0] = {
+    const bedrockArgs = {
+      baseURL: cloudSettings().bedrockUrl,
       ...ARGS,
       awsRegion,
       ...(isEnvTruthy(process.env.MAXIMO_SYNTAX_SKIP_BEDROCK_AUTH) && {
@@ -202,22 +163,24 @@ export async function getAnthropicClient({
       // Refresh auth and get credentials with cache clearing
       const cachedCredentials = await refreshAndGetAwsCredentials();
       if (cachedCredentials) {
-        bedrockArgs.awsAccessKey = cachedCredentials.accessKeyId;
-        bedrockArgs.awsSecretKey = cachedCredentials.secretAccessKey;
-        bedrockArgs.awsSessionToken = cachedCredentials.sessionToken;
+        return new AnthropicBedrock({
+          ...bedrockArgs,
+          awsAccessKey: cachedCredentials.accessKeyId,
+          awsSecretKey: cachedCredentials.secretAccessKey,
+          awsSessionToken: cachedCredentials.sessionToken,
+        }) as unknown as MessagesClient;
       }
     }
-    // we have always been lying about the return type - this doesn't support batching or models
-    return new AnthropicBedrock(bedrockArgs) as unknown as Anthropic;
+    return new AnthropicBedrock(bedrockArgs) as unknown as MessagesClient;
   }
   if (isEnvTruthy(process.env.MAXIMO_SYNTAX_USE_FOUNDRY)) {
     const { AnthropicFoundry } = await importRuntimeModule(
       "@anthropic-ai/foundry-sdk"
     );
     // Determine Azure AD token provider based on configuration
-    // SDK reads ANTHROPIC_FOUNDRY_API_KEY by default
+    const { foundryUrl, foundryResource, foundryKey } = cloudSettings();
     let azureADTokenProvider: (() => Promise<string>) | undefined;
-    if (!process.env.ANTHROPIC_FOUNDRY_API_KEY) {
+    if (!foundryKey) {
       if (isEnvTruthy(process.env.MAXIMO_SYNTAX_SKIP_FOUNDRY_AUTH)) {
         // Mock token provider for testing/proxy scenarios (similar to Vertex mock GoogleAuth)
         azureADTokenProvider = () => Promise.resolve("");
@@ -235,12 +198,14 @@ export async function getAnthropicClient({
     }
 
     const foundryArgs = {
+      apiKey: foundryKey,
+      baseURL: foundryUrl,
+      resource: foundryResource,
       ...ARGS,
       ...(azureADTokenProvider && { azureADTokenProvider }),
       ...(isDebugToStdErr() && { logger: createStderrLogger() }),
     };
-    // we have always been lying about the return type - this doesn't support batching or models
-    return new AnthropicFoundry(foundryArgs) as unknown as Anthropic;
+    return new AnthropicFoundry(foundryArgs) as unknown as MessagesClient;
   }
   if (isEnvTruthy(process.env.MAXIMO_SYNTAX_USE_VERTEX)) {
     // Refresh GCP credentials if gcpAuthRefresh is configured and credentials are expired
@@ -254,7 +219,7 @@ export async function getAnthropicClient({
       importRuntimeModule("google-auth-library"),
     ]);
     // TODO: Cache either GoogleAuth instance or AuthClient to improve performance
-    // Currently we create a new GoogleAuth instance for every getAnthropicClient() call
+    // Currently we create a new GoogleAuth instance for every getMessages() call
     // This could cause repeated authentication flows and metadata server checks
     // However, caching needs careful handling of:
     // - Credential refresh/expiration
@@ -287,6 +252,7 @@ export async function getAnthropicClient({
       process.env["GOOGLE_APPLICATION_CREDENTIALS"] ||
       process.env["google_application_credentials"];
 
+    const { vertexProject } = cloudSettings();
     const googleAuth = isEnvTruthy(process.env.MAXIMO_SYNTAX_SKIP_VERTEX_AUTH)
       ? ({
           // Mock GoogleAuth for testing/proxy scenarios
@@ -300,7 +266,7 @@ export async function getAnthropicClient({
         })
       : new GoogleAuth({
           scopes: ["https://www.googleapis.com/auth/cloud-platform"],
-          // Only use ANTHROPIC_VERTEX_PROJECT_ID as last resort fallback
+          // Only use the configured Vertex project as last resort fallback
           // This prevents the 12-second metadata server timeout when:
           // - No project env vars are set AND
           // - No credential keyfile is specified AND
@@ -311,32 +277,31 @@ export async function getAnthropicClient({
           ...(hasProjectEnvVar || hasKeyFile
             ? {}
             : {
-                projectId: process.env.ANTHROPIC_VERTEX_PROJECT_ID,
+                projectId: vertexProject,
               }),
         });
 
     const vertexArgs = {
+      projectId: vertexProject,
       ...ARGS,
       region: getVertexRegionForModel(model),
       googleAuth,
       ...(isDebugToStdErr() && { logger: createStderrLogger() }),
     };
-    // we have always been lying about the return type - this doesn't support batching or models
-    return new AnthropicVertex(vertexArgs) as unknown as Anthropic;
+    return new AnthropicVertex(vertexArgs) as unknown as MessagesClient;
   }
 
   // Determine authentication method based on available tokens
-  const clientConfig: ConstructorParameters<typeof Anthropic>[0] = {
+  const clientConfig: ConstructorParameters<typeof MessagesClient>[0] = {
     apiKey: isMaximoAISubscriber() ? null : apiKey || getApiKey(),
     authToken: isMaximoAISubscriber()
       ? getMaximoAIOAuthTokens()?.accessToken
       : undefined,
-    // Set baseURL from OAuth config when using staging OAuth
     ...ARGS,
     ...(isDebugToStdErr() && { logger: createStderrLogger() }),
   };
 
-  return new Anthropic(clientConfig);
+  return new MessagesClient(clientConfig);
 }
 
 async function configureApiKeyHeaders(
@@ -388,7 +353,7 @@ function buildFetch(
   // Only send to the first-party API — Bedrock/Vertex/Foundry don't log it
   // and unknown headers risk rejection by strict proxies (inc-4029 class).
   const injectClientRequestId =
-    getAPIProvider() === "firstParty" && isFirstPartyAnthropicBaseUrl();
+    getAPIProvider() === "firstParty" && isDefaultMessagesEndpoint();
   return (input, init) => {
     // eslint-disable-next-line eslint-plugin-n/no-unsupported-features/node-builtins
     const headers = new Headers(init?.headers);

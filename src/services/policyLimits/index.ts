@@ -18,7 +18,7 @@ import { readFileSync as fsReadFileSync } from "fs";
 import { unlink, writeFile } from "fs/promises";
 import { join } from "path";
 import {
-  CLAUDE_AI_INFERENCE_SCOPE,
+  MAXIMO_AI_INFERENCE_SCOPE,
   getOauthConfig,
   OAUTH_BETA_HEADER,
 } from "../../constants/oauth.js";
@@ -34,7 +34,7 @@ import { classifyAxiosError } from "../../utils/errors.js";
 import { safeParseJSON } from "../../utils/json.js";
 import {
   getAPIProvider,
-  isFirstPartyAnthropicBaseUrl,
+  isDefaultMessagesEndpoint,
 } from "../../utils/model/providers.js";
 import { isEssentialTrafficOnly } from "../../utils/privacyLevel.js";
 import { sleep } from "../../utils/sleep.js";
@@ -171,7 +171,7 @@ export function isPolicyLimitsEligible(): boolean {
   }
 
   // Custom base URL users should not hit the policy limits endpoint
-  if (!isFirstPartyAnthropicBaseUrl()) {
+  if (!isDefaultMessagesEndpoint()) {
     return false;
   }
 
@@ -194,7 +194,7 @@ export function isPolicyLimitsEligible(): boolean {
   }
 
   // Must have Maximo.ai inference scope
-  if (!tokens.scopes?.includes(CLAUDE_AI_INFERENCE_SCOPE)) {
+  if (!tokens.scopes?.includes(MAXIMO_AI_INFERENCE_SCOPE)) {
     return false;
   }
 

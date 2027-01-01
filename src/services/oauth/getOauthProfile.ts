@@ -1,62 +1,19 @@
-import axios from 'axios'
-import { getOauthConfig, OAUTH_BETA_HEADER } from 'src/constants/oauth.js'
-import type { OAuthProfileResponse } from 'src/services/oauth/types.js'
-import { getApiKey } from 'src/utils/auth.js'
-import { getGlobalConfig } from 'src/utils/config.js'
-import { logError } from 'src/utils/log.js'
-
-// Maximo backend OAuth configuration
-const MAXIMO_OAUTH_CONFIG = {
-  BASE_API_URL: "https://api.maximoai.co",
-  PROFILE_URL: "https://api.maximoai.co/syntax/auth/oauth/profile",
-};
-export async function getOauthProfileFromApiKey(): Promise<
-  OAuthProfileResponse | undefined
-> {
-  // Assumes interactive session
-  const config = getGlobalConfig()
-  const accountUuid = config.oauthAccount?.accountUuid
-  const apiKey = getApiKey()
-
-  // Need both account UUID and API key to check
-  if (!accountUuid || !apiKey) {
-    return
-  }
-  const endpoint = `${getOauthConfig().BASE_API_URL}/api/claude_cli_profile`
-  try {
-    const response = await axios.get<OAuthProfileResponse>(endpoint, {
-      headers: {
-        'x-api-key': apiKey,
-        'anthropic-beta': OAUTH_BETA_HEADER,
-      },
-      params: {
-        account_uuid: accountUuid,
-      },
-      timeout: 10000,
-    })
-    return response.data
-  } catch (error) {
-    logError(error as Error)
-  }
-}
+import axios from "axios";
+import { getOauthConfig } from "../../constants/oauth.js";
+import { logError } from "../../utils/log.js";
+import type { OAuthProfileResponse } from "./types.js";
 
 export async function getOauthProfileFromOauthToken(
-  accessToken: string,
-  loginWithMaximoAi?: boolean
+  accessToken: string
 ): Promise<OAuthProfileResponse | undefined> {
-  const endpoint = loginWithMaximoAi
-    ? MAXIMO_OAUTH_CONFIG.PROFILE_URL
-    : `${getOauthConfig().BASE_API_URL}/api/oauth/profile`
+  const endpoint = getOauthConfig().PROFILE_URL;
   try {
     const response = await axios.get<OAuthProfileResponse>(endpoint, {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
-      },
-      timeout: 10000,
-    })
-    return response.data
+      headers: { Authorization: `Bearer ${accessToken}` },
+      timeout: 10_000,
+    });
+    return response.data;
   } catch (error) {
-    logError(error as Error)
+    logError(error as Error);
   }
 }

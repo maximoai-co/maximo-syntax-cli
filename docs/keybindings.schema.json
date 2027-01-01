@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Maximo Syntax keybindings configuration. Customize keyboard shortcuts by context.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "JSON Schema URL for editor validation",
+      "type": "string"
+    },
+    "$docs": {
+      "description": "Documentation URL",
+      "type": "string"
+    },
+    "bindings": {
+      "description": "Array of keybinding blocks by context",
+      "type": "array",
+      "items": {
+        "description": "A block of keybindings for a specific context",
+        "type": "object",
+        "properties": {
+          "context": {
+            "description": "UI context where these bindings apply. Global bindings work everywhere.",
+            "type": "string",
+            "enum": [
+              "Global",
+              "Chat",
+              "Autocomplete",
+              "Confirmation",
+              "Help",
+              "Transcript",
+              "HistorySearch",
+              "Task",
+              "ThemePicker",
+              "Settings",
+              "Tabs",
+              "Attachments",
+              "Footer",
+              "MessageSelector",
+              "DiffDialog",
+              "ModelPicker",
+              "Select",
+              "Plugin",
+              "CommandPalette",
+              "Queue",
+              "Scroll",
+              "MessageActions"
+            ]
+          },
+          "bindings": {
+            "description": "Map of keystroke patterns to actions",
+            "type": "object",
+            "propertyNames": {
+              "description": "Keystroke pattern (e.g., \"ctrl+k\", \"shift+tab\")",
+              "type": "string"
+            },
+            "additionalProperties": {
+              "description": "Action to trigger, command to invoke, or null to unbind",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "app:interrupt",
+                    "app:exit",
+                    "app:toggleTodos",
+                    "app:toggleTranscript",
+                    "app:toggleBrief",
+                    "app:toggleTeammatePreview",
+                    "app:toggleTerminal",
+                    "app:redraw",
+                    "app:globalSearch",
+                    "app:quickOpen",
+                    "app:commandPalette",
+                    "app:queue",
+                    "history:search",
+                    "history:previous",
+                    "history:next",
+                    "chat:cancel",
+                    "chat:killAgents",
+                    "chat:cycleMode",
+                    "chat:modelPicker",
+                    "chat:fastMode",
+                    "chat:thinkingToggle",
+                    "chat:submit",
+                    "chat:newline",
+                    "chat:undo",
+                    "chat:redo",
+                    "chat:externalEditor",
+                    "chat:stash",
+                    "chat:imagePaste",
+                    "chat:messageActions",
+                    "autocomplete:accept",
+                    "autocomplete:dismiss",
+                    "autocomplete:previous",
+                    "autocomplete:next",
+                    "confirm:yes",
+                    "confirm:no",
+                    "confirm:previous",
+                    "confirm:next",
+                    "confirm:nextField",
+                    "confirm:previousField",
+                    "confirm:cycleMode",
+                    "confirm:toggle",
+                    "confirm:toggleExplanation",
+                    "tabs:next",
+                    "tabs:previous",
+                    "transcript:toggleShowAll",
+                    "transcript:exit",
+                    "scroll:pageUp",
+                    "scroll:pageDown",
+                    "scroll:lineUp",
+                    "scroll:lineDown",
+                    "scroll:top",
+                    "scroll:bottom",
+                    "selection:copy",
+                    "messageActions:prev",
+                    "messageActions:next",
+                    "messageActions:prevUser",
+                    "messageActions:nextUser",
+                    "messageActions:top",
+                    "messageActions:bottom",
+                    "messageActions:escape",
+                    "messageActions:ctrlc",
+                    "messageActions:enter",
+                    "messageActions:c",
+                    "messageActions:p",
+                    "messageActions:r",
+                    "historySearch:next",
+                    "historySearch:accept",
+                    "historySearch:cancel",
+                    "historySearch:execute",
+                    "task:background",
+                    "theme:toggleSyntaxHighlighting",
+                    "help:dismiss",
+                    "attachments:next",
+                    "attachments:previous",
+                    "attachments:remove",
+                    "attachments:exit",
+                    "footer:up",
+                    "footer:down",
+                    "footer:next",
+                    "footer:previous",
+                    "footer:openSelected",
+                    "footer:clearSelection",
+                    "footer:close",
+                    "messageSelector:up",
+                    "messageSelector:down",
+                    "messageSelector:top",
+                    "messageSelector:bottom",
+                    "messageSelector:select",
+                    "diff:dismiss",
+                    "diff:previousSource",
+                    "diff:nextSource",
+                    "diff:back",
+                    "diff:viewDetails",
+                    "diff:previousFile",
+                    "diff:nextFile",
+                    "modelPicker:decreaseEffort",
+                    "modelPicker:increaseEffort",
+                    "select:next",
+                    "select:previous",
+                    "select:accept",
+                    "select:cancel",
+                    "plugin:toggle",
+                    "plugin:install",
+                    "permission:toggleDebug",
+                    "settings:search",
+                    "settings:retry",
+                    "settings:close",
+                    "voice:pushToTalk"
+                  ]
+                },
+                {
+                  "description": "Command binding (e.g., \"command:help\", \"command:compact\"). Executes the slash command as if typed.",
+                  "type": "string",
+                  "pattern": "^command:[a-zA-Z0-9:\\-_]+$"
+                },
+                {
+                  "description": "Set to null to unbind a default shortcut",
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "context",
+          "bindings"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "bindings"
+  ],
+  "additionalProperties": false
+}

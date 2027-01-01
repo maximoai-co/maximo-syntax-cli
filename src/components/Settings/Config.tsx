@@ -58,7 +58,7 @@ import {
   isOpus1mMergeEnabled,
 } from "../../utils/model/model.js";
 import { isBilledAsExtraUsage } from "../../utils/extraUsage.js";
-import { MaximoMdExternalIncludesDialog } from "../ClaudeMdExternalIncludesDialog.js";
+import { MaximoMdExternalIncludesDialog } from "../MaximoMdExternalIncludesDialog.js";
 import {
   ChannelDowngradeDialog,
   type ChannelDowngradeChoice,

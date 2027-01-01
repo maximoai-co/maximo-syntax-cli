@@ -7,6 +7,9 @@
  * @see scripts/generate-sdk-types.ts for type generation
  */
 
+import type { UUID } from "node:crypto";
+import type { BetaMessage, MessageParam, BetaRawMessageStreamEvent } from "../../services/api/messagesSdk.js";
+import type { NonNullableUsage } from "./sdkUtilityTypes.js";
 import { z } from "zod/v4";
 import { lazySchema } from "../../utils/lazySchema.js";
 
@@ -1111,10 +1114,10 @@ export const AccountInfoSchema = lazySchema(() =>
       tokenSource: z.string().optional(),
       apiKeySource: z.string().optional(),
       apiProvider: z
-        .enum(["firstParty", "bedrock", "vertex", "foundry"])
+        .enum(["firstParty", "bedrock", "vertex", "foundry", "openai", "gemini"])
         .optional()
         .describe(
-          'Active API backend. Anthropic OAuth login only applies when "firstParty"; for 3P providers the other fields are absent and auth is external (AWS creds, gcloud ADC, etc.).'
+          'Active API backend. Maximo OAuth login only applies when "firstParty"; for 3P providers the other fields are absent and auth is external (AWS creds, gcloud ADC, etc.).'
         ),
     })
     .describe("Information about the logged in user's account.")
@@ -1269,20 +1272,20 @@ export const RewindFilesResultSchema = lazySchema(() =>
 // The generation script uses TypeOverrideMap to output the correct TS type references.
 // This allows us to define SDK message types in Zod while maintaining proper typing.
 
-/** Placeholder for APIUserMessage from @anthropic-ai/sdk */
-export const APIUserMessagePlaceholder = lazySchema(() => z.unknown());
+/** Placeholder for APIUserMessage */
+export const APIUserMessagePlaceholder = lazySchema(() => z.custom<MessageParam>());
 
-/** Placeholder for APIAssistantMessage from @anthropic-ai/sdk */
-export const APIAssistantMessagePlaceholder = lazySchema(() => z.unknown());
+/** Placeholder for APIAssistantMessage */
+export const APIAssistantMessagePlaceholder = lazySchema(() => z.custom<BetaMessage>());
 
-/** Placeholder for RawMessageStreamEvent from @anthropic-ai/sdk */
-export const RawMessageStreamEventPlaceholder = lazySchema(() => z.unknown());
+/** Placeholder for RawMessageStreamEvent */
+export const RawMessageStreamEventPlaceholder = lazySchema(() => z.custom<BetaRawMessageStreamEvent>());
 
 /** Placeholder for UUID from crypto */
-export const UUIDPlaceholder = lazySchema(() => z.string());
+export const UUIDPlaceholder = lazySchema(() => z.custom<UUID>(value => typeof value === "string"));
 
 /** Placeholder for NonNullableUsage (mapped type over Usage) */
-export const NonNullableUsagePlaceholder = lazySchema(() => z.unknown());
+export const NonNullableUsagePlaceholder = lazySchema(() => z.custom<NonNullableUsage>());
 
 // ============================================================================
 // SDK Message Types

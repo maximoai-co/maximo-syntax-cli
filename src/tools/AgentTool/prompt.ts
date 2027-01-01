@@ -145,7 +145,7 @@ A call that omits \`description\` or \`prompt\` is rejected. Do not start the su
 
 Optional but supported on every spawn:
 - \`subagent_type\`: one of the types listed above. If omitted, ${forkEnabled ? 'a fork of yourself is created' : 'the general-purpose agent is used'}.
-- \`model\`: an exact slug from the live logged-in account catalog below, or \`inherit\`. Do not invent slugs and do not use Claude family aliases (\`sonnet\`, \`opus\`, \`haiku\`) unless that exact id is in this catalog. Omit to inherit the parent model. Compact list: ${availableModels}.
+- \`model\`: an exact slug from the live logged-in account catalog below, or \`inherit\`. Only use IDs from the catalog. Omit to inherit the parent model. Compact list: ${availableModels}.
 - \`effort\`: a level listed for that model in the catalog below. Omit to inherit the parent effort. Never pass an effort the chosen model does not list.
 - \`isolation\`: \`"none"\` (default, shared workspace) or \`"worktree"\` (isolated git worktree). Never pass any other value. \`"none"\` is valid and means "do not isolate".
 - \`run_in_background\`: \`true\` to return immediately and get a completion notification later.

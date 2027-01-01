@@ -4,7 +4,7 @@ const mobile = {
   type: "local-jsx",
   name: "mobile",
   aliases: ["ios", "android"],
-  description: "Show QR code to download the Maximo mobile app",
+  description: "Open Maximo AI on your phone with a QR code",
   load: () => import("./mobile.js"),
 } satisfies Command;
 

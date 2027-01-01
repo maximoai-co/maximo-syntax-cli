@@ -8,6 +8,7 @@ import {
 import type { KeybindingsSchemaType } from '../../keybindings/schema.js'
 import {
   KEYBINDING_ACTIONS,
+  KEYBINDINGS_SCHEMA_URL,
   KEYBINDING_CONTEXT_DESCRIPTIONS,
   KEYBINDING_CONTEXTS,
 } from '../../keybindings/schema.js'
@@ -112,8 +113,8 @@ function generateReservedShortcuts(): string {
 }
 
 const FILE_FORMAT_EXAMPLE: KeybindingsSchemaType = {
-  $schema: 'https://www.schemastore.org/claude-code-keybindings.json',
-  $docs: 'https://code.maximo.com/docs/en/keybindings',
+  $schema: KEYBINDINGS_SCHEMA_URL,
+  $docs: 'https://github.com/maximoai-co/maximo-syntax-cli#readme',
   bindings: [
     {
       context: 'Chat',

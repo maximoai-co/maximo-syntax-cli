@@ -232,7 +232,7 @@ import { LOCAL_COMMAND_STDOUT_TAG } from "src/constants/xml.js";
 import {
   statusListeners,
   type MaximoAILimits,
-} from "src/services/claudeAiLimits.js";
+} from "src/services/accountLimits.js";
 import {
   getDefaultMainLoopModel,
   getMainLoopModel,
@@ -242,6 +242,7 @@ import {
 import { getModelOptions } from "src/utils/model/modelOptions.js";
 import {
   getSupportedEffortLevelsForModel,
+  isEffortLevel,
   modelSupportsEffort,
   parseEffortValue,
   resolveAppliedEffort,
@@ -253,7 +254,7 @@ import { getSessionId, setMainLoopModelOverride, setMainThreadAgentType, switchS
 import { runWithWorkload } from "src/utils/workloadContext.js";
 import type { UUID } from "crypto";
 import { randomUUID } from "crypto";
-import type { ContentBlockParam } from "@anthropic-ai/sdk/resources/messages.mjs";
+import type { ContentBlockParam } from "../services/api/messagesSdk.js";
 import type { AppState } from "src/state/AppStateStore.js";
 import {
   fileHistoryRewind,
@@ -1114,7 +1115,7 @@ function runHeadlessStreaming(
         ? getDefaultMainLoopModel()
         : parseUserSpecifiedModel(modelId);
     const supportedEffortLevels =
-      getSupportedEffortLevelsForModel(resolvedModel);
+      getSupportedEffortLevelsForModel(resolvedModel)?.filter(isEffortLevel);
     const hasEffort = Boolean(supportedEffortLevels?.length);
     const hasAdaptiveThinking = modelSupportsAdaptiveThinking(resolvedModel);
     const hasFastMode = isFastModeSupportedByModel(option.value);
@@ -2663,12 +2664,12 @@ function runHeadlessStreaming(
   // extension via handleAuthDone → mcp_reconnect.
   const oauthAuthPromises = new Map<string, Promise<void>>();
 
-  // In-flight Anthropic OAuth flow (claude_authenticate). Single-slot: a
+  // In-flight Maximo OAuth flow (claude_authenticate). Single-slot: a
   // second authenticate request cleans up the first. The service holds the
   // PKCE verifier + localhost listener; the promise settles after
   // installOAuthTokens — after it resolves, the in-process memoized token
   // cache is already cleared and the next API call picks up the new creds.
-  let claudeOAuth: {
+  let accountOAuth: {
     service: OAuthService;
     flow: Promise<void>;
   } | null = null;
@@ -3402,8 +3403,8 @@ function runHeadlessStreaming(
               `No active OAuth flow for server: ${serverName}`
             );
           }
-        } else if (message.request.subtype === "claude_authenticate") {
-          // Anthropic OAuth over the control channel. The SDK client owns
+        } else if (message.request.subtype === "maximo_authenticate" || message.request.subtype === "claude_authenticate") {
+          // Maximo OAuth over the control channel. The SDK client owns
           // the user's browser (we're headless in -p mode); we hand back
           // both URLs and wait. Automatic URL → localhost listener catches
           // the redirect if the browser is on this host; manual URL → the
@@ -3415,7 +3416,7 @@ function runHeadlessStreaming(
           // pending (AuthCodeListener.close() does not reject) but its object
           // graph becomes unreachable once the server handle is released and
           // is GC'd — no fd or port is held.
-          claudeOAuth?.service.cleanup();
+          accountOAuth?.service.cleanup();
 
           logEvent("maximo_oauth_flow_start", {
             loginWithMaximoAi: loginWithMaximoAi ?? true,
@@ -3458,19 +3459,19 @@ function runHeadlessStreaming(
             })
             .finally(() => {
               service.cleanup();
-              if (claudeOAuth?.service === service) {
-                claudeOAuth = null;
+              if (accountOAuth?.service === service) {
+                accountOAuth = null;
               }
             });
 
-          claudeOAuth = { service, flow };
+          accountOAuth = { service, flow };
 
           // Attach the rejection handler before awaiting so a synchronous
           // startOAuthFlow failure doesn't surface as an unhandled rejection.
           // The claude_oauth_callback handler re-awaits flow for the manual
           // path and surfaces the real error to the client.
           void flow.catch((err) =>
-            logForDebugging(`claude_authenticate flow ended: ${err}`, {
+            logForDebugging(`Sign-in request ended: ${err}`, {
               level: "info",
             })
           );
@@ -3497,20 +3498,20 @@ function runHeadlessStreaming(
             sendControlResponseError(message, errorMessage(error));
           }
         } else if (
-          message.request.subtype === "claude_oauth_callback" ||
-          message.request.subtype === "claude_oauth_wait_for_completion"
+          message.request.subtype === "maximo_oauth_callback" || message.request.subtype === "claude_oauth_callback" ||
+          message.request.subtype === "maximo_oauth_wait_for_completion" || message.request.subtype === "claude_oauth_wait_for_completion"
         ) {
-          if (!claudeOAuth) {
+          if (!accountOAuth) {
             sendControlResponseError(
               message,
-              "No active claude_authenticate flow"
+              "No active sign-in request"
             );
           } else {
             // Inject the manual code synchronously — must happen in stdin
             // message order so a subsequent claude_authenticate doesn't
             // replace the service before this code lands.
-            if (message.request.subtype === "claude_oauth_callback") {
-              claudeOAuth.service.handleManualAuthCodeInput({
+            if (message.request.subtype === "maximo_oauth_callback" || message.request.subtype === "claude_oauth_callback") {
+              accountOAuth.service.handleManualAuthCodeInput({
                 authorizationCode: message.request.authorizationCode,
                 state: message.request.state,
               });
@@ -3519,8 +3520,8 @@ function runHeadlessStreaming(
             // here deadlocks claude_oauth_wait_for_completion: flow may
             // only resolve via a future claude_oauth_callback on stdin,
             // which can't be read while we're parked. Capture the binding;
-            // claudeOAuth is nulled in flow's own .finally.
-            const { flow } = claudeOAuth;
+            // accountOAuth is nulled in flow's own .finally.
+            const { flow } = accountOAuth;
             void flow.then(
               () => {
                 const accountInfo = getAccountInformation();

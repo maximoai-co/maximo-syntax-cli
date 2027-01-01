@@ -11,68 +11,10 @@ import { logForDebugging } from "./debug.js";
 import { execFileNoThrowWithCwd } from "./execFileNoThrow.js";
 import { getFsImplementation } from "./fsOperations.js";
 import { isGeneratedFile } from "./generatedFiles.js";
-import { getRemoteUrlForDir, resolveGitDir } from "./git/gitFilesystem.js";
+import { resolveGitDir } from "./git/gitFilesystem.js";
 import { findGitRoot, gitExe } from "./git.js";
 import { logError } from "./log.js";
 import { getCanonicalName, type ModelName } from "./model/model.js";
-import { sequential } from "./sequential.js";
-
-/**
- * List of repos where internal model names are allowed in trailers.
- * Includes both SSH and HTTPS URL formats.
- *
- * NOTE: This is intentionally a repo allowlist, not an org-wide check.
- * The anthropics and anthropic-experimental orgs contain PUBLIC repos
- * (e.g. anthropics/claude-code, anthropic-experimental/sandbox-runtime).
- * Undercover mode must stay ON in those to prevent codename leaks.
- * Only add repos here that are confirmed PRIVATE.
- */
-const INTERNAL_MODEL_REPOS = [
-  "github.com:anthropics/claude-cli-internal",
-  "github.com/anthropics/claude-cli-internal",
-  "github.com:anthropics/anthropic",
-  "github.com/anthropics/anthropic",
-  "github.com:anthropics/apps",
-  "github.com/anthropics/apps",
-  "github.com:anthropics/casino",
-  "github.com/anthropics/casino",
-  "github.com:anthropics/dbt",
-  "github.com/anthropics/dbt",
-  "github.com:anthropics/dotfiles",
-  "github.com/anthropics/dotfiles",
-  "github.com:anthropics/terraform-config",
-  "github.com/anthropics/terraform-config",
-  "github.com:anthropics/hex-export",
-  "github.com/anthropics/hex-export",
-  "github.com:anthropics/feedback-v2",
-  "github.com/anthropics/feedback-v2",
-  "github.com:anthropics/labs",
-  "github.com/anthropics/labs",
-  "github.com:anthropics/argo-rollouts",
-  "github.com/anthropics/argo-rollouts",
-  "github.com:anthropics/starling-configs",
-  "github.com/anthropics/starling-configs",
-  "github.com:anthropics/ts-tools",
-  "github.com/anthropics/ts-tools",
-  "github.com:anthropics/ts-capsules",
-  "github.com/anthropics/ts-capsules",
-  "github.com:anthropics/feldspar-testing",
-  "github.com/anthropics/feldspar-testing",
-  "github.com:anthropics/trellis",
-  "github.com/anthropics/trellis",
-  "github.com:anthropics/claude-for-hiring",
-  "github.com/anthropics/claude-for-hiring",
-  "github.com:anthropics/forge-web",
-  "github.com/anthropics/forge-web",
-  "github.com:anthropics/infra-manifests",
-  "github.com/anthropics/infra-manifests",
-  "github.com:anthropics/mycro_manifests",
-  "github.com/anthropics/mycro_manifests",
-  "github.com:anthropics/mycro_configs",
-  "github.com/anthropics/mycro_configs",
-  "github.com:anthropics/mobile-apps",
-  "github.com/anthropics/mobile-apps",
-];
 
 /**
  * Get the repo root for attribution operations.
@@ -85,57 +27,12 @@ export function getAttributionRepoRoot(): string {
   return findGitRoot(cwd) ?? getOriginalCwd();
 }
 
-// Cache for repo classification result. Primed once per process.
-// 'internal' = remote matches INTERNAL_MODEL_REPOS allowlist
-// 'external' = has a remote, not on allowlist (public/open-source repo)
-// 'none'     = no remote URL (not a git repo, or no remote configured)
-let repoClassCache: "internal" | "external" | "none" | null = null;
-
-/**
- * Synchronously return the cached repo classification.
- * Returns null if the async check hasn't run yet.
- */
-export function getRepoClassCached(): "internal" | "external" | "none" | null {
-  return repoClassCache;
-}
-
-/**
- * Synchronously return the cached result of isInternalModelRepo().
- * Returns false if the check hasn't run yet (safe default: don't leak).
- */
-export function isInternalModelRepoCached(): boolean {
-  return repoClassCache === "internal";
-}
-
-/**
- * Check if the current repo is in the allowlist for internal model names.
- * Memoized - only checks once per process.
- */
-export const isInternalModelRepo = sequential(async (): Promise<boolean> => {
-  if (repoClassCache !== null) {
-    return repoClassCache === "internal";
-  }
-
-  const cwd = getAttributionRepoRoot();
-  const remoteUrl = await getRemoteUrlForDir(cwd);
-
-  if (!remoteUrl) {
-    repoClassCache = "none";
-    return false;
-  }
-  const isInternal = INTERNAL_MODEL_REPOS.some((repo) =>
-    remoteUrl.includes(repo)
-  );
-  repoClassCache = isInternal ? "internal" : "external";
-  return isInternal;
-});
-
 /**
  * Sanitize a surface key to use public model names.
  * Converts internal model variants to their public equivalents.
  */
 export function sanitizeSurfaceKey(surfaceKey: string): string {
-  // Split surface key into surface and model parts (e.g., "cli/opus-4-5-fast" -> ["cli", "opus-4-5-fast"])
+  // Split surface key into surface and model parts (e.g., "cli/maximo-atlas")
   const slashIndex = surfaceKey.lastIndexOf("/");
   if (slashIndex === -1) {
     return surfaceKey;
@@ -148,25 +45,10 @@ export function sanitizeSurfaceKey(surfaceKey: string): string {
   return `${surface}/${sanitizedModel}`;
 }
 
-// @[MODEL LAUNCH]: Add a mapping for the new model ID so git commit trailers show the public name.
-/**
- * Sanitize a model name to its public equivalent.
- * Maps internal variants to their public names based on model family.
- */
-export function sanitizeModelName(shortName: string): string {
-  // Map internal variants to public equivalents based on model family
-  if (shortName.includes("opus-4-6")) return "claude-opus-4-6";
-  if (shortName.includes("opus-4-5")) return "claude-opus-4-5";
-  if (shortName.includes("opus-4-1")) return "claude-opus-4-1";
-  if (shortName.includes("opus-4")) return "claude-opus-4";
-  if (shortName.includes("sonnet-4-6")) return "claude-sonnet-4-6";
-  if (shortName.includes("sonnet-4-5")) return "claude-sonnet-4-5";
-  if (shortName.includes("sonnet-4")) return "claude-sonnet-4";
-  if (shortName.includes("sonnet-3-7")) return "claude-sonnet-3-7";
-  if (shortName.includes("haiku-4-5")) return "claude-haiku-4-5";
-  if (shortName.includes("haiku-3-5")) return "claude-haiku-3-5";
-  // Unknown models get a generic name
-  return "maximo";
+/** Omit private model IDs from published summaries and git notes. */
+export function sanitizeModelName(name: string): string {
+  const publicModel = /^maximo-(?:atlas|pandora|helios)(?:-\d+(?:\.\d+)*)?(?:-pro|-nano|-preview)?$/i;
+  return publicModel.test(name) ? name : "Maximo Syntax";
 }
 
 /**
@@ -197,8 +79,8 @@ export type AttributionState = {
  * Summary of Maximo's contribution for a commit.
  */
 export type AttributionSummary = {
-  claudePercent: number;
-  claudeChars: number;
+  assistantPercent: number;
+  assistantChars: number;
   humanChars: number;
   surfaces: string[];
 };
@@ -207,7 +89,7 @@ export type AttributionSummary = {
  * Per-file attribution details for git notes.
  */
 export type FileAttribution = {
-  claudeChars: number;
+  assistantChars: number;
   humanChars: number;
   percent: number;
   surface: string;
@@ -220,7 +102,7 @@ export type AttributionData = {
   version: 1;
   summary: AttributionSummary;
   files: Record<string, FileAttribution>;
-  surfaceBreakdown: Record<string, { claudeChars: number; percent: number }>;
+  surfaceBreakdown: Record<string, { assistantChars: number; percent: number }>;
   excludedGenerated: string[];
   sessions: string[];
 };
@@ -234,7 +116,7 @@ export function getClientSurface(): string {
 
 /**
  * Build a surface key that includes the model name.
- * Format: "surface/model" (e.g., "cli/claude-sonnet")
+ * Format: "surface/model" (e.g., "cli/maximo-atlas")
  */
 export function buildSurfaceKey(surface: string, model: ModelName): string {
   return `${surface}/${getCanonicalName(model)}`;
@@ -335,11 +217,11 @@ function computeFileModificationState(
 
   try {
     // Calculate Maximo's character contribution
-    let claudeContribution: number;
+    let assistantContribution: number;
 
     if (oldContent === "" || newContent === "") {
       // New file or full deletion - contribution is the content length
-      claudeContribution =
+      assistantContribution =
         oldContent === "" ? newContent.length : oldContent.length;
     } else {
       // Find actual changed region via common prefix/suffix matching.
@@ -363,7 +245,7 @@ function computeFileModificationState(
       }
       const oldChangedLen = oldContent.length - prefixEnd - suffixLen;
       const newChangedLen = newContent.length - prefixEnd - suffixLen;
-      claudeContribution = Math.max(oldChangedLen, newChangedLen);
+      assistantContribution = Math.max(oldChangedLen, newChangedLen);
     }
 
     // Get current file state if it exists
@@ -372,7 +254,7 @@ function computeFileModificationState(
 
     return {
       contentHash: computeContentHash(newContent),
-      claudeContribution: existingContribution + claudeContribution,
+      claudeContribution: existingContribution + assistantContribution,
       mtime,
     };
   } catch (error) {
@@ -632,7 +514,7 @@ export async function calculateCommitAttribution(
       // Get the surface for this file
       const fileSurface = states[0]!.surface;
 
-      let claudeChars = 0;
+      let assistantChars = 0;
       let humanChars = 0;
 
       // Check if file was deleted
@@ -642,7 +524,7 @@ export async function calculateCommitAttribution(
         // File was deleted
         if (fileState) {
           // Maximo deleted this file (tracked deletion)
-          claudeChars = fileState.claudeContribution;
+          assistantChars = fileState.claudeContribution;
           humanChars = 0;
         } else {
           // Human deleted this file (untracked deletion)
@@ -659,7 +541,7 @@ export async function calculateCommitAttribution(
 
           if (fileState) {
             // We have tracked modifications for this file
-            claudeChars = fileState.claudeContribution;
+            assistantChars = fileState.claudeContribution;
             humanChars = 0;
           } else if (baseline) {
             // File was modified but not tracked - human modification
@@ -676,16 +558,16 @@ export async function calculateCommitAttribution(
       }
 
       // Ensure non-negative values
-      claudeChars = Math.max(0, claudeChars);
+      assistantChars = Math.max(0, assistantChars);
       humanChars = Math.max(0, humanChars);
 
-      const total = claudeChars + humanChars;
-      const percent = total > 0 ? Math.round((claudeChars / total) * 100) : 0;
+      const total = assistantChars + humanChars;
+      const percent = total > 0 ? Math.round((assistantChars / total) * 100) : 0;
 
       return {
         type: "file" as const,
         file,
-        claudeChars,
+        assistantChars,
         humanChars,
         percent,
         surface: fileSurface,
@@ -703,39 +585,39 @@ export async function calculateCommitAttribution(
     }
 
     files[result.file] = {
-      claudeChars: result.claudeChars,
+      assistantChars: result.assistantChars,
       humanChars: result.humanChars,
       percent: result.percent,
       surface: result.surface,
     };
 
-    totalMaximoChars += result.claudeChars;
+    totalMaximoChars += result.assistantChars;
     totalHumanChars += result.humanChars;
 
     surfaceCounts[result.surface] =
-      (surfaceCounts[result.surface] ?? 0) + result.claudeChars;
+      (surfaceCounts[result.surface] ?? 0) + result.assistantChars;
   }
 
   const totalChars = totalMaximoChars + totalHumanChars;
-  const claudePercent =
+  const assistantPercent =
     totalChars > 0 ? Math.round((totalMaximoChars / totalChars) * 100) : 0;
 
   // Calculate surface breakdown (percentage of total content per surface)
   const surfaceBreakdown: Record<
     string,
-    { claudeChars: number; percent: number }
+    { assistantChars: number; percent: number }
   > = {};
   for (const [surface, chars] of Object.entries(surfaceCounts)) {
     // Calculate what percentage of TOTAL content this surface contributed
     const percent = totalChars > 0 ? Math.round((chars / totalChars) * 100) : 0;
-    surfaceBreakdown[surface] = { claudeChars: chars, percent };
+    surfaceBreakdown[surface] = { assistantChars: chars, percent };
   }
 
   return {
     version: 1,
     summary: {
-      claudePercent,
-      claudeChars: totalMaximoChars,
+      assistantPercent,
+      assistantChars: totalMaximoChars,
       humanChars: totalHumanChars,
       surfaces: Array.from(surfaces),
     },

@@ -251,7 +251,7 @@ function OverridesSelect(t0) {
         {t12}
         <Text dimColor={true}>
           Learn more:{" "}
-          <Link url="https://code.maximo.com/docs/en/sandboxing#configure-sandboxing">
+          <Link url="https://github.com/maximoai-co/maximo-syntax-cli#readme">
             code.maximo.com/docs/en/sandboxing#configure-sandboxing
           </Link>
         </Text>

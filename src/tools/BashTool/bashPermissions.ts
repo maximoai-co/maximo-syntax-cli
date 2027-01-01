@@ -1,5 +1,5 @@
 import { feature } from "bun:bundle";
-import { APIUserAbortError } from "@anthropic-ai/sdk";
+import { APIUserAbortError } from "../../services/api/messagesSdk.js";
 import type { z } from "zod/v4";
 import { logEvent } from "../../services/analytics/index.js";
 import type { ToolPermissionContext, ToolUseContext } from "../../Tool.js";
@@ -429,7 +429,7 @@ const ANT_ONLY_SAFE_ENV_VARS = new Set([
   "CLOUDSDK_CORE_PROJECT", // GCP project ID
   "CLUSTER", // generic cluster name
 
-  // Anthropic internal cluster selection (just names/identifiers)
+  // Provider cluster selection (just names/identifiers)
   "COO_CLUSTER", // coo cluster name
   "COO_CLUSTER_NAME", // coo cluster name (alternate)
   "COO_NAMESPACE", // coo namespace
@@ -458,8 +458,8 @@ const ANT_ONLY_SAFE_ENV_VARS = new Set([
   "STATSIG_FORD_DB_CHECKS", // statsig DB check flag
 
   // Build configuration
-  "ANT_ENVIRONMENT", // Anthropic environment name
-  "ANT_SERVICE", // Anthropic service name
+  "ANT_ENVIRONMENT", // MessagesClient environment name
+  "ANT_SERVICE", // MessagesClient service name
   "MONOREPO_ROOT_DIR", // monorepo root path
 
   // Version selectors

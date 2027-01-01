@@ -1,4 +1,4 @@
-import type { TextBlockParam } from '@anthropic-ai/sdk/resources/index.mjs';
+import type { TextBlockParam } from '../../services/api/messagesSdk.js';
 import React, { useContext, useMemo } from 'react';
 import { Box } from '../../ink.js';
 import { logError } from '../../utils/log.js';

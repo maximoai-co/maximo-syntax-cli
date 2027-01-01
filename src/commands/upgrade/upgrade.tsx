@@ -37,7 +37,7 @@ export async function call(
         return null;
       }
     }
-    const url = "https://maximo.ai/upgrade/max";
+    const url = "https://maximoai.co/pricing";
     await openBrowser(url);
     return (
       <Login
@@ -55,7 +55,7 @@ export async function call(
     setTimeout(
       onDone,
       0,
-      "Failed to open browser. Please visit https://maximo.ai/upgrade/max to upgrade."
+      "Failed to open browser. Please visit https://maximoai.co/pricing to upgrade."
     );
   }
   return null;

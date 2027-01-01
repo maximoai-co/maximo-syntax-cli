@@ -15,7 +15,7 @@ import type { IDESelection } from "../../hooks/useIdeSelection.js";
 import { useMainLoopModel } from "../../hooks/useMainLoopModel.js";
 import { useVoiceEnabled } from "../../hooks/useVoiceEnabled.js";
 import { Box, Text } from "../../ink.js";
-import { useMaximoAiLimits } from "../../services/claudeAiLimitsHook.js";
+import { useMaximoAiLimits } from "../../services/accountLimitsHook.js";
 import { calculateTokenWarningState } from "../../services/compact/autoCompact.js";
 import type { MCPServerConnection } from "../../services/mcp/types.js";
 import type { Message } from "../../types/message.js";
@@ -104,7 +104,7 @@ export function Notifications(t0) {
   const { status: ideStatus } = useIdeConnectionStatus(mcpClients);
   const notifications = useAppState(_temp);
   const { addNotification, removeNotification } = useNotifications();
-  const claudeAiLimits = useMaximoAiLimits();
+  const accountLimits = useMaximoAiLimits();
   let t5;
   let t6;
   if ($[5] !== addNotification) {
@@ -137,7 +137,7 @@ export function Notifications(t0) {
     !shouldShowIdeSelection ||
     isAutoUpdating ||
     autoUpdaterResult?.status !== "success";
-  const isInOverageMode = claudeAiLimits.isUsingOverage;
+  const isInOverageMode = accountLimits.isUsingOverage;
   let t7;
   if ($[8] === Symbol.for("react.memo_cache_sentinel")) {
     t7 = getSubscriptionType();

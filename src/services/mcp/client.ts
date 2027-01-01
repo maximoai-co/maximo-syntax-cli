@@ -4,7 +4,7 @@ import type {
   Base64ImageSource,
   ContentBlockParam,
   MessageParam,
-} from "@anthropic-ai/sdk/resources/index.mjs";
+} from "../api/messagesSdk.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import {
   SSEClientTransport,
@@ -223,13 +223,13 @@ function getMcpToolTimeoutMs(): number {
   );
 }
 
-import { isMaximoInChromeMCPServer } from "../../utils/claudeInChrome/common.js";
+import { isMaximoInChromeMCPServer } from "../../utils/browserBridge/common.js";
 
 // Lazy: toolRendering.tsx pulls React/ink; only needed when Maximo-in-Chrome MCP server is connected
 /* eslint-disable @typescript-eslint/no-require-imports */
-const claudeInChromeToolRendering =
-  (): typeof import("../../utils/claudeInChrome/toolRendering.js") =>
-    require("../../utils/claudeInChrome/toolRendering.js");
+const browserToolRendering =
+  (): typeof import("../../utils/browserBridge/toolRendering.js") =>
+    require("../../utils/browserBridge/toolRendering.js");
 // Lazy: wrapper.tsx → hostAdapter.ts → executor.ts pulls both native modules
 // (@ant/computer-use-input + @ant/computer-use-swift). Runtime-gated by
 // GrowthBook maximo_malort_pedway (see gates.ts).
@@ -352,7 +352,7 @@ function handleRemoteAuthFailure(
  * Fetch wrapper for maximo.ai proxy connections. Attaches the OAuth bearer
  * token and retries once on 401 via handleOAuth401Error (force-refresh).
  *
- * The Anthropic API path has this retry (withRetry.ts, grove.ts) to handle
+ * The Messages API path has this retry (withRetry.ts, grove.ts) to handle
  * memoize-cache staleness and clock drift. Without the same here, a single
  * stale token mass-401s every maximo.ai connector and sticks them all in the
  * 15-min needs-auth cache.
@@ -902,7 +902,7 @@ export const connectToServer = memoize(
       ) {
         // Run the Chrome MCP server in-process to avoid spawning a ~325 MB subprocess
         const { createChromeContext } = await import(
-          "../../utils/claudeInChrome/mcpServer.js"
+          "../../utils/browserBridge/mcpServer.js"
         );
         const { createMaximoForChromeMcpServer } = await import(
           "@ant/claude-for-chrome-mcp"
@@ -958,13 +958,7 @@ export const connectToServer = memoize(
       }
 
       const client = new Client(
-        {
-          name: "maximo-syntax",
-          title: "Maximo Syntax",
-          version: MACRO.VERSION ?? "unknown",
-          description: "Anthropic's agentic coding tool",
-          websiteUrl: PRODUCT_URL,
-        },
+        syntaxClientInfo(),
         {
           capabilities: {
             roots: {},
@@ -1762,12 +1756,14 @@ export const fetchToolsForClient = memoizeWithLRU(
             // a newline here would inject orphan lines into the deferred-tool
             // list (formatDeferredToolLine joins on '\n').
             searchHint:
-              typeof tool._meta?.["anthropic/searchHint"] === "string"
+              typeof tool._meta?.["maximo/searchHint"] === "string"
+                ? tool._meta["maximo/searchHint"]
+                : typeof tool._meta?.["anthropic/searchHint"] === "string"
                 ? tool._meta["anthropic/searchHint"]
                     .replace(/\s+/g, " ")
                     .trim() || undefined
                 : undefined,
-            alwaysLoad: tool._meta?.["anthropic/alwaysLoad"] === true,
+            alwaysLoad: (tool._meta?.["maximo/alwaysLoad"] ?? tool._meta?.["anthropic/alwaysLoad"]) === true,
             async description() {
               return tool.description ?? "";
             },
@@ -1961,7 +1957,7 @@ export const fetchToolsForClient = memoizeWithLRU(
             },
             ...(isMaximoInChromeMCPServer(client.name) &&
             (client.config.type === "stdio" || !client.config.type)
-              ? claudeInChromeToolRendering().getMaximoInChromeMCPToolOverrides(
+              ? browserToolRendering().getMaximoInChromeMCPToolOverrides(
                   tool.name
                 )
               : {}),
@@ -3293,13 +3289,7 @@ export async function setupSdkMcpClients(
       const transport = new SdkControlClientTransport(name, sendMcpMessage);
 
       const client = new Client(
-        {
-          name: "maximo-syntax",
-          title: "Maximo Syntax",
-          version: MACRO.VERSION ?? "unknown",
-          description: "Anthropic's agentic coding tool",
-          websiteUrl: PRODUCT_URL,
-        },
+        syntaxClientInfo(),
         {
           capabilities: {},
         }
@@ -3360,4 +3350,15 @@ export async function setupSdkMcpClients(
   }
 
   return { clients, tools };
+}
+
+
+function syntaxClientInfo() {
+  return {
+    name: "maximo-syntax",
+    title: "Maximo Syntax",
+    version: MACRO.DISPLAY_VERSION,
+    description: "Coding assistant by Maximo AI Ltd",
+    websiteUrl: PRODUCT_URL,
+  };
 }

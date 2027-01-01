@@ -97,8 +97,8 @@ export async function runExtraUsage(): Promise<ExtraUsageResult> {
   }
 
   const url = isTeamOrEnterprise
-    ? "https://maximo.ai/admin-settings/usage"
-    : "https://maximo.ai/settings/usage";
+    ? "https://maximoai.co/business/dashboard/usage"
+    : "https://maximoai.co/platform/usage";
 
   try {
     const opened = await openBrowser(url);

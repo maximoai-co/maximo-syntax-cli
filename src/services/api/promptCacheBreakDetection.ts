@@ -1,5 +1,5 @@
-import type { BetaToolUnion } from "@anthropic-ai/sdk/resources/beta/messages/messages.mjs";
-import type { TextBlockParam } from "@anthropic-ai/sdk/resources/index.mjs";
+import type { BetaToolUnion } from "./messagesSdk.js";
+import type { TextBlockParam } from "./messagesSdk.js";
 import { createPatch } from "diff";
 import { mkdir, writeFile } from "fs/promises";
 import { join } from "path";
@@ -119,7 +119,7 @@ const TRACKED_SOURCE_PREFIXES = [
 // and aren't worth alerting on.
 const MIN_CACHE_MISS_TOKENS = 2_000;
 
-// Anthropic's server-side prompt cache TTL thresholds to test.
+// Messages's server-side prompt cache TTL thresholds to test.
 // Cache breaks after these durations are likely due to TTL expiration
 // rather than client-side changes.
 const CACHE_TTL_5MIN_MS = 5 * 60 * 1000;

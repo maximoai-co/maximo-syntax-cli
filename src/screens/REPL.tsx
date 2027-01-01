@@ -280,7 +280,7 @@ import {
 import type {
   ContentBlockParam,
   ImageBlockParam,
-} from "@anthropic-ai/sdk/resources/messages.mjs";
+} from "../services/api/messagesSdk.js";
 import type { ProcessUserInputContext } from "../utils/processUserInput/processUserInput.js";
 import type { PastedContent } from "../utils/config.js";
 import {
@@ -391,7 +391,7 @@ import { createAbortController } from "../utils/abortController.js";
 import { MCPConnectionManager } from "src/services/mcp/MCPConnectionManager.js";
 import { useInstallMessages } from "src/hooks/notifs/useInstallMessages.js";
 import { useChromeExtensionNotification } from "src/hooks/useChromeExtensionNotification.js";
-import { usePromptsFromMaximoInChrome } from "src/hooks/usePromptsFromClaudeInChrome.js";
+import { usePromptsFromMaximoInChrome } from "src/hooks/usePromptsFromMaximoInChrome.js";
 import {
   getTipToShowOnSpinner,
   recordShownTip,
@@ -423,7 +423,6 @@ import { useNpmDeprecationNotification } from "src/hooks/notifs/useNpmDeprecatio
 import { useIDEStatusIndicator } from "src/hooks/notifs/useIDEStatusIndicator.js";
 import { useModelMigrationNotifications } from "src/hooks/notifs/useModelMigrationNotifications.js";
 import { useAgentFileWarningsNotification } from "src/hooks/notifs/useAgentFileWarningsNotification.js";
-import { useCanSwitchToExistingSubscription } from "src/hooks/notifs/useCanSwitchToExistingSubscription.js";
 import { useTeammateLifecycleNotification } from "src/hooks/notifs/useTeammateShutdownNotification.js";
 import { useFastModeNotification } from "src/hooks/notifs/useFastModeNotification.js";
 import type { HookProgress } from "../types/hooks.js";
@@ -473,7 +472,6 @@ const HISTORY_STUB = {
 // Window after a user-initiated scroll during which type-into-empty does NOT
 // repin to bottom. Josh Rosen's workflow: Maximo emits long output → scroll
 // up to read the start → start typing → before this fix, snapped to bottom.
-// https://anthropic.slack.com/archives/C07VBSHV7EV/p1773545449871739
 const RECENT_SCROLL_REPIN_WINDOW_MS = 3000;
 
 // Use LRU cache to prevent unbounded memory growth
@@ -1029,7 +1027,6 @@ export function REPL({
   // notifications
   useModelMigrationNotifications();
   useAgentFileWarningsNotification();
-  useCanSwitchToExistingSubscription();
   useIDEStatusIndicator({
     ideSelection,
     mcpClients,
@@ -2974,8 +2971,8 @@ export function REPL({
         onCompactProgress: (event) => {
           switch (event.type) {
             case "hooks_start":
-              setSpinnerColor("claudeBlue_FOR_SYSTEM_SPINNER");
-              setSpinnerShimmerColor("claudeBlueShimmer_FOR_SYSTEM_SPINNER");
+              setSpinnerColor("syntaxBlue_FOR_SYSTEM_SPINNER");
+              setSpinnerShimmerColor("syntaxBlueShimmer_FOR_SYSTEM_SPINNER");
               setSpinnerMessage(
                 event.hookType === "pre_compact"
                   ? "Running PreCompact hooks\u2026"

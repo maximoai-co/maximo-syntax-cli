@@ -1,10 +1,10 @@
-import type { ContentBlockParam } from "@anthropic-ai/sdk/resources/messages.js";
+import type { ContentBlockParam } from "../services/api/messagesSdk.js";
 import type { Command } from "../commands.js";
 import { isUltrareviewEnabled } from "./review/ultrareviewEnabled.js";
 
 // Legal wants the explicit surface name plus a docs link visible before the
 // user triggers, so the description carries "Maximo Syntax on the web" + URL.
-const CCR_TERMS_URL = "https://code.maximo.com/docs/en/claude-code-on-the-web";
+const CCR_TERMS_URL = "https://maximoai.co/syntax";
 
 const LOCAL_REVIEW_PROMPT = (args: string) => `
       You are an expert code reviewer. Follow these steps:

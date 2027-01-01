@@ -4,10 +4,10 @@ import { env } from "./env.js";
 export type Theme = {
   autoAccept: string;
   bashBorder: string;
-  claude: string;
-  claudeShimmer: string; // Lighter version of maximo color for shimmer effect
-  claudeBlue_FOR_SYSTEM_SPINNER: string;
-  claudeBlueShimmer_FOR_SYSTEM_SPINNER: string;
+  maximo: string;
+  syntaxShimmer: string; // Lighter version of maximo color for shimmer effect
+  syntaxBlue_FOR_SYSTEM_SPINNER: string;
+  syntaxBlueShimmer_FOR_SYSTEM_SPINNER: string;
   permission: string;
   permissionShimmer: string; // Lighter version of permission color for shimmer effect
   planMode: string;
@@ -115,10 +115,10 @@ export type ThemeSetting = (typeof THEME_SETTINGS)[number];
 const lightTheme: Theme = {
   autoAccept: "rgb(135,0,255)", // Electric violet
   bashBorder: "rgb(255,0,135)", // Vibrant pink
-  claude: "rgb(34, 211, 238)", // Maximo AI cyan
-  claudeShimmer: "rgb(94, 234, 212)", // Lighter cyan for shimmer effect
-  claudeBlue_FOR_SYSTEM_SPINNER: "rgb(87,105,247)", // Medium blue for system spinner
-  claudeBlueShimmer_FOR_SYSTEM_SPINNER: "rgb(117,135,255)", // Lighter blue for system spinner shimmer
+  maximo: "rgb(34, 211, 238)", // Maximo AI cyan
+  syntaxShimmer: "rgb(94, 234, 212)", // Lighter cyan for shimmer effect
+  syntaxBlue_FOR_SYSTEM_SPINNER: "rgb(87,105,247)", // Medium blue for system spinner
+  syntaxBlueShimmer_FOR_SYSTEM_SPINNER: "rgb(117,135,255)", // Lighter blue for system spinner shimmer
   permission: "rgb(87,105,247)", // Medium blue
   permissionShimmer: "rgb(137,155,255)", // Lighter blue for shimmer effect
   planMode: "rgb(0,102,102)", // Muted teal
@@ -197,10 +197,10 @@ const lightTheme: Theme = {
 const lightAnsiTheme: Theme = {
   autoAccept: "ansi:magenta",
   bashBorder: "ansi:magenta",
-  claude: "ansi:redBright",
-  claudeShimmer: "ansi:yellowBright",
-  claudeBlue_FOR_SYSTEM_SPINNER: "ansi:blue",
-  claudeBlueShimmer_FOR_SYSTEM_SPINNER: "ansi:blueBright",
+  maximo: "ansi:redBright",
+  syntaxShimmer: "ansi:yellowBright",
+  syntaxBlue_FOR_SYSTEM_SPINNER: "ansi:blue",
+  syntaxBlueShimmer_FOR_SYSTEM_SPINNER: "ansi:blueBright",
   permission: "ansi:blue",
   permissionShimmer: "ansi:blueBright",
   planMode: "ansi:cyan",
@@ -278,10 +278,10 @@ const lightAnsiTheme: Theme = {
 const darkAnsiTheme: Theme = {
   autoAccept: "ansi:magentaBright",
   bashBorder: "ansi:magentaBright",
-  claude: "ansi:redBright",
-  claudeShimmer: "ansi:yellowBright",
-  claudeBlue_FOR_SYSTEM_SPINNER: "ansi:blueBright",
-  claudeBlueShimmer_FOR_SYSTEM_SPINNER: "ansi:blueBright",
+  maximo: "ansi:redBright",
+  syntaxShimmer: "ansi:yellowBright",
+  syntaxBlue_FOR_SYSTEM_SPINNER: "ansi:blueBright",
+  syntaxBlueShimmer_FOR_SYSTEM_SPINNER: "ansi:blueBright",
   permission: "ansi:blueBright",
   permissionShimmer: "ansi:blueBright",
   planMode: "ansi:cyanBright",
@@ -359,10 +359,10 @@ const darkAnsiTheme: Theme = {
 const lightDaltonizedTheme: Theme = {
   autoAccept: "rgb(135,0,255)", // Electric violet
   bashBorder: "rgb(0,102,204)", // Blue instead of pink
-  claude: "rgb(34, 211, 238)", // Maximo AI cyan
-  claudeShimmer: "rgb(94, 234, 212)", // Lighter cyan for shimmer effect
-  claudeBlue_FOR_SYSTEM_SPINNER: "rgb(51,102,255)", // Bright blue for system spinner
-  claudeBlueShimmer_FOR_SYSTEM_SPINNER: "rgb(101,152,255)", // Lighter bright blue for system spinner shimmer
+  maximo: "rgb(34, 211, 238)", // Maximo AI cyan
+  syntaxShimmer: "rgb(94, 234, 212)", // Lighter cyan for shimmer effect
+  syntaxBlue_FOR_SYSTEM_SPINNER: "rgb(51,102,255)", // Bright blue for system spinner
+  syntaxBlueShimmer_FOR_SYSTEM_SPINNER: "rgb(101,152,255)", // Lighter bright blue for system spinner shimmer
   permission: "rgb(51,102,255)", // Bright blue
   permissionShimmer: "rgb(101,152,255)", // Lighter bright blue for shimmer
   planMode: "rgb(51,102,102)", // Muted blue-gray (works for color-blind)
@@ -440,10 +440,10 @@ const lightDaltonizedTheme: Theme = {
 const darkTheme: Theme = {
   autoAccept: "rgb(175,135,255)", // Electric violet
   bashBorder: "rgb(253,93,177)", // Bright pink
-  claude: "rgb(34, 211, 238)", // Maximo AI cyan
-  claudeShimmer: "rgb(94, 234, 212)", // Lighter cyan for shimmer effect
-  claudeBlue_FOR_SYSTEM_SPINNER: "rgb(147,165,255)", // Blue for system spinner
-  claudeBlueShimmer_FOR_SYSTEM_SPINNER: "rgb(177,195,255)", // Lighter blue for system spinner shimmer
+  maximo: "rgb(34, 211, 238)", // Maximo AI cyan
+  syntaxShimmer: "rgb(94, 234, 212)", // Lighter cyan for shimmer effect
+  syntaxBlue_FOR_SYSTEM_SPINNER: "rgb(147,165,255)", // Blue for system spinner
+  syntaxBlueShimmer_FOR_SYSTEM_SPINNER: "rgb(177,195,255)", // Lighter blue for system spinner shimmer
   permission: "rgb(177,185,249)", // Light blue-purple
   permissionShimmer: "rgb(207,215,255)", // Lighter blue-purple for shimmer
   planMode: "rgb(72,150,140)", // Muted sage green
@@ -521,10 +521,10 @@ const darkTheme: Theme = {
 const darkDaltonizedTheme: Theme = {
   autoAccept: "rgb(175,135,255)", // Electric violet
   bashBorder: "rgb(51,153,255)", // Bright blue
-  claude: "rgb(34, 211, 238)", // Maximo AI cyan
-  claudeShimmer: "rgb(94, 234, 212)", // Lighter cyan for shimmer effect
-  claudeBlue_FOR_SYSTEM_SPINNER: "rgb(153,204,255)", // Light blue for system spinner
-  claudeBlueShimmer_FOR_SYSTEM_SPINNER: "rgb(183,224,255)", // Lighter blue for system spinner shimmer
+  maximo: "rgb(34, 211, 238)", // Maximo AI cyan
+  syntaxShimmer: "rgb(94, 234, 212)", // Lighter cyan for shimmer effect
+  syntaxBlue_FOR_SYSTEM_SPINNER: "rgb(153,204,255)", // Light blue for system spinner
+  syntaxBlueShimmer_FOR_SYSTEM_SPINNER: "rgb(183,224,255)", // Lighter blue for system spinner shimmer
   permission: "rgb(153,204,255)", // Light blue
   permissionShimmer: "rgb(183,224,255)", // Lighter blue for shimmer
   planMode: "rgb(102,153,153)", // Muted gray-teal (works for color-blind)

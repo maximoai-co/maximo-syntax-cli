@@ -4,6 +4,16 @@ All notable changes to Maximo Syntax CLI will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 0.3.2
+
+- Maximo Syntax now uses Maximo AI sign-in routes for account roles and API key creation. Existing sessions and older CLI releases remain compatible.
+- The GitHub setup wizard generates workflows that run Maximo Syntax. Review and mention workflows limit who can trigger a request and keep model tools disabled.
+- Cloud configuration accepts `MAXIMO_SYNTAX_` names for Bedrock, Vertex and Foundry alongside existing SDK settings.
+- Usage requests no longer print key prefixes or account responses. The CLI checks the selected provider before using saved credentials.
+- Help, prompts, setup instructions and project links use Maximo Syntax terminology. Existing agent folders, skill aliases and saved settings continue to work.
+- `/mobile` opens Maximo AI on the web. The old Slack and sticker shortcuts no longer send users to unrelated products.
+- New keybinding templates use the Syntax schema. Use `maximoMdExcludes` to skip specific project instructions. Older exclusions still work.
+
 ## 0.3.1
 
 ### Changed
@@ -21,7 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **A crew of sub-agents (opt-in, for apps that run the CLI).** With `MAXIMO_SYNTAX_CREW=1`, agents the main session starts work in the background under short names, at the same time, while the main session stays free. The new `Crew` tool lets the main session and its agents see who is working (with model and effort), read each other's work, message each other by name, wait for a reply and share notes. A message that arrives while an agent writes its last words is still read. A group's results reach the main session together, so it wakes once, and a finished agent can be given more work with its own model and effort kept. Apps get live `crew` events on stream-json (`start`, `step`, `step_done`, `text`, `message`, `note`, `end`), and the control requests `crew_message` and `set_crew`; with `MAXIMO_SYNTAX_CREW_APPROVAL=ask` they are asked once per group with `crew_start` and can refuse it or pick a lighter model or effort. An agent over the limit of agents working at once says it is waiting its turn, and the turn's result counts everything it used, with the agents' tokens by model in `crewUsage`. Off by default: without it nothing changes.
 - **CI on Linux, macOS and Windows** with a unified test runner, contract and snapshot tests for the CLI's public behaviour, a headless smoke test, and a startup benchmark with a budget (`bench/startup.mjs`).
 - **Native single-file builds (optional).** `bun run build:native` makes one executable per platform that starts in about 25 ms instead of about 250 ms. A release workflow builds them for Linux, macOS and Windows, runs the contract tests on each and attaches them to GitHub releases. npm stays the recommended install.
-- **`maximo config doctor`** shows the settings files in use, each effective setting and where it comes from, the environment variables you've set that the CLI reads (secrets hidden), and notices for older (`CLAUDE_*`, `OPENCLAUDE_*`) or unknown names. `maximo config schema` prints the settings JSON schema. All variables are listed in `docs/environment.md`.
+- **`maximo config doctor`** shows the settings files in use, each effective setting and where it comes from, the environment variables you've set that the CLI reads (secrets hidden), and notices for older or unknown names. `maximo config schema` prints the settings JSON schema. All variables are listed in `docs/environment.md`.
 - **Release channels and update modes.** `autoUpdatesChannel` can be `next`; `autoUpdateMode` (or `MAXIMO_SYNTAX_AUTO_UPDATE_MODE`) is `notify` (default), `on-start` or `background`; `maximo update` installs by hand. Staged rollouts and version holds come from the published release itself.
 - **Large images are resized again** when the optional `sharp` package is available, so a big screenshot no longer fails or wastes tokens. Pasted images stay unchanged unless `MAXIMO_SYNTAX_RESIZE_PASTED_IMAGES=1`.
 - **Background settings saves (opt-in)** with `MAXIMO_SYNTAX_ASYNC_CONFIG_WRITES=1`: saves are combined and written atomically, and flushed on exit.
@@ -29,7 +39,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Built-in Explore and Plan agents (opt-in)** with `explorePlanAgents` or `MAXIMO_SYNTAX_EXPLORE_PLAN_AGENTS=1`: read-only helpers for code search and planning.
 - **Each agent can use its own provider and model** by naming it as `provider:model`, for example `ollama:qwen2.5-coder` for search and `maximo:maximo-atlas` for planning. Built-in providers are `maximo`, `ollama`, `openrouter` and `gemini`; add your own with `modelProviders` in settings (an endpoint and the name of the variable that holds its key). The default is still `inherit`.
 - **Long sub-agent reports come back as a file.** A report over 20,000 characters is saved in the session's temp folder, and the parent gets its start, its end and the file's path, so its context stays small and nothing is cut off. Change the size with `agentResultFileThreshold` or `MAXIMO_SYNTAX_AGENT_RESULT_FILE_THRESHOLD` (0 turns it off).
-- **Agents from other tools' folders.** `.agents/agents` and `.claude/agents` (project and home) load alongside `.maximo/agents`. Maximo's own agents keep their names; a clashing agent stays available as `claude:<name>` or `agents:<name>`. Turn it off with `loadOtherToolAgents: false`.
+- **Agents from other tools.** Load compatible project and home agents alongside `.maximo/agents`. Use qualified aliases such as `agents:<name>` for duplicates. Disable imports with `loadOtherToolAgents: false` or `MAXIMO_SYNTAX_OTHER_TOOL_AGENTS=0`.
 - **Broken agent files are reported.** Invalid frontmatter values, unknown tool names, empty prompts and files that can't be loaded now show a notice (stderr in print mode) once per file per session, instead of going only to the debug log. New `maximo agents doctor [--json]` lists every problem and exits with 1 when there are any.
 - **Optional thinking for sub-agents.** An agent file can set `thinking: true` or a token budget, and the Agent tool takes `thinking: true|false` for one call. Off by default, as before; with `true` the budget follows the agent's effort.
 - **Nested sub-agents with a depth limit.** `maxAgentDepth` (or `MAXIMO_SYNTAX_MAX_AGENT_DEPTH`) lets sub-agents start agents of their own, up to 5 levels; the default stays 1. `Agent(type-a, type-b)` in an agent's tools limits which types it may start, and its Agent tool description lists only those.
@@ -40,24 +50,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
-- **No calls to Anthropic servers** for telemetry, feature flags or sign-in. Flags have local defaults.
+- Removed external provider calls for telemetry, feature flags and sign-in. Flags have local defaults.
 - **Faster startup:** compile cache, parallel start-up work, and typing before the UI is ready is kept.
 - **Updates are announced, not installed in the background,** by default. Critical security releases still install. `/update` follows your release channel.
 - **ripgrep ships with the CLI** and the search fallback works without it.
 - **The CLI gets a bigger heap** when the default is small, without passing it on to the commands it runs.
-- **Maximo names for settings that had Claude Code's or OpenClaude's names.** `ANTHROPIC_MODEL` is now `MAXIMO_SYNTAX_MODEL`, and the same goes for the small-fast and tier model settings (`ANTHROPIC_DEFAULT_SONNET_MODEL` and the like), `ANTHROPIC_CUSTOM_HEADERS`, `ANTHROPIC_BETAS`, `ANTHROPIC_CUSTOM_MODEL_OPTION`, the `CLAUDE_*` settings (`CLAUDE_REPL_MODE` is `MAXIMO_SYNTAX_REPL`) and the `OPENCLAUDE_*` ones. The old names still work; when one is set, the CLI prints one line on stderr naming the new name (`MAXIMO_SYNTAX_LEGACY_ENV_NOTICE_SHOWN=1` hides it), and `maximo config doctor` lists them. Names an Agent SDK sets (`CLAUDE_AGENT_SDK_*`) work without a notice. `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL` and the Bedrock, Vertex and Foundry names keep their names, since those SDKs read them. `bun run profile:init` saves `.maximo-profile.json`; an older `.openclaude-profile.json` is still read. Internal helpers such as `getAnthropicApiKey` are renamed (`getApiKey`), and the package manager update hints name Maximo Syntax's packages.
+- **Maximo settings.** Model, header, beta and session settings now accept Maximo names such as `MAXIMO_SYNTAX_MODEL` and `MAXIMO_SYNTAX_REPL`. Older names still work. Run `maximo config doctor` to see replacements, or set `MAXIMO_SYNTAX_LEGACY_ENV_NOTICE_SHOWN=1` to hide the notice. SDK settings remain supported. New local profiles use `.maximo-profile.json`. Internal helpers and package update hints use Maximo names.
 
 ### Removed
 
-- **Packages the CLI didn't use.** `@growthbook/growthbook`, plus `@anthropic-ai/sandbox-runtime`, `code-excerpt` and `stack-utils`, which the build already replaced with empty stubs (so sandboxing has never worked in the built CLI; that's unchanged). The unused Datadog sink, which pointed at Anthropic's account, is gone, and `MAXIMO_SYNTAX_DATADOG_FLUSH_INTERVAL_MS` no longer does anything. `@types/lodash-es`, which the sandbox package used to bring in, is now a direct dev dependency at the same version.
-- **Anthropic screens, upsells and prompts.** The consumer-terms dialog that linked to Anthropic's terms (and blocked print mode for some accounts), `/privacy-settings`, referral guest passes (`/passes`) and their start-up feed and tip, the free extra-usage credit offer, the desktop-app offer and `/desktop` handoff, the plugin install prompt that `<claude-code-hint />` tags triggered (the tags are still removed from tool output), the LSP plugin suggestion, and the session, memory and post-compact surveys with their transcript-sharing prompt. Their API calls and saved state go with them. `MAXIMO_SYNTAX_DISABLE_FEEDBACK_SURVEY` and `CLAUDE_FORCE_DISPLAY_SURVEY` no longer do anything, and the `feedbackSurveyRate` and `lspRecommendation*` settings are still accepted but unused.
-- **The last calls to Anthropic's servers.** `/bug` now drafts a GitHub issue on the Maximo Syntax repo in your browser instead of uploading the session to Anthropic, and it no longer sends the transcript anywhere. WebFetch no longer sends each hostname to Anthropic for a blocklist check (`skipWebFetchPreflight` is no longer needed). Survey transcript sharing, the MCP registry lookup, the hosted Chrome bridge, the remote-session proxy and the org metrics check are gone. "What's new" reads Maximo Syntax's own changelog instead of Claude Code's.
-- The `--file` flag, which downloaded files only inside Anthropic's hosted sessions.
+- **Packages the CLI didn't use.** `@growthbook/growthbook`, plus the unused sandbox runtime, `code-excerpt` and `stack-utils`, which the build already replaced with empty stubs (so sandboxing has never worked in the built CLI; that's unchanged). The unused Datadog sink, which used a third-party account, is gone, and `MAXIMO_SYNTAX_DATADOG_FLUSH_INTERVAL_MS` no longer does anything. `@types/lodash-es`, which the sandbox package used to bring in, is now a direct dev dependency at the same version.
+- **Legacy screens, upsells and prompts.** The consumer-terms dialog that linked to another service (and blocked print mode for some accounts), `/privacy-settings`, referral guest passes (`/passes`) and their start-up feed and tip, the free extra-usage credit offer, the desktop-app offer and `/desktop` handoff, the plugin install prompt triggered by legacy hint tags (the tags are still removed from tool output), the LSP plugin suggestion, and the session, memory and post-compact surveys with their transcript-sharing prompt. Their API calls and saved state go with them. The survey overrides no longer do anything, and the `feedbackSurveyRate` and `lspRecommendation*` settings are still accepted but unused.
+- **Obsolete external requests.** `/bug` now drafts a GitHub issue on the Maximo Syntax repo in your browser, and it no longer sends the transcript anywhere. WebFetch no longer sends each hostname to another service for a blocklist check (`skipWebFetchPreflight` is no longer needed). Survey transcript sharing, the MCP registry lookup, the hosted Chrome bridge, the remote-session proxy and the org metrics check are gone. "What's new" reads Maximo Syntax's own changelog.
+- The `--file` flag, which downloaded files only inside legacy hosted sessions.
 - **Features that were switched off at build time.** 127 of the 131 upstream build flags were always off, so their code never shipped. It is now gone from the source too: remote control (bridge), assistant and proactive modes, the companion, team memory sync, settings sync, scheduled and remote triggers, computer use, workflows, context collapse, away summaries and the rest, about 31,000 lines across 270 files, including files that only the staff branches used. The built CLI is the same apart from a few KB of start-up imports those branches pulled in. The four flags still in use (voice, orchestrator mode, auto mode and message actions) are unchanged.
-- **Code that only ran for Anthropic staff** (`USER_TYPE=ant`): 183 files lose about 4,700 lines of internal-only branches, commands, logs and hints, and 31 internal environment variables are no longer read. Setting `USER_TYPE=ant` no longer changes anything.
+- **Code that only ran for internal accounts** (`USER_TYPE=ant`): 183 files lose about 4,700 lines of internal-only branches, commands, logs and hints, and 31 internal environment variables are no longer read. Setting `USER_TYPE=ant` no longer changes anything.
 - **The GrowthBook flag client and the optional flag server.** Feature flags now come only from the values built into the CLI, and `MAXIMO_SYNTAX_FLAG_OVERRIDES` can still change one for a run. `MAXIMO_SYNTAX_FLAGS_URL`, `MAXIMO_SYNTAX_GB_BASE_URL` and `MAXIMO_SYNTAX_FLAGS_CLIENT_KEY` no longer do anything. Internal event and flag names now start with `maximo_` instead of `tengu_`; overrides written with the old prefix still work.
 - Repo cleanup: the 544 source files no longer carry embedded source maps left over from the upstream code (about 12 MB), and the unused Python router files and `bin/import-specifier.mjs` are gone. The built CLI is unchanged.
-- **Claude Code's staging and local-dev sign-in settings** (Anthropic's staging servers, `CLAUDE_LOCAL_OAUTH_*`) and an unused npm cache cleanup for Anthropic's packages.
+- Removed unused staging and local sign-in settings and an obsolete npm cache cleanup.
 
 ### Fixed
 
@@ -118,7 +128,7 @@ A faster, leaner harness that learns from use. Measured against 0.1.52 on the sa
 ### Changed
 
 - **Fixed prompt cut by 47%** (14.2K → 7.5K tokens per request, with the new tools and the Browser schema included). Every request re-sends it, so this saving repeats on every round trip. The system prompt, every tool description and their parameter descriptions say the same rules once, in fewer words; nothing the agent must follow was dropped. `MAXIMO_SYNTAX_LEAN_PROMPT=0` restores the long text.
-- **Prompt cache works across sessions**: the attribution header at the top of the system prompt carried a fingerprint of each session's first message, so no two sessions shared a cached prefix and every session's first request paid full price. It is now sent only to Anthropic's own API. Git status moved from the system prompt to the first user message, so the system prompt and tools stay byte-identical while files change.
+- **Prompt cache works across sessions**: the attribution header at the top of the system prompt carried a fingerprint of each session's first message, so no two sessions shared a cached prefix and every session's first request paid full price. It is now sent only to the original API that requires it. Git status moved from the system prompt to the first user message, so the system prompt and tools stay byte-identical while files change.
 - **`prompt_cache_key` per session** on Maximo Atlas and OpenAI models, as Codex CLI sends, so the provider can route a session's requests to the replica that holds its prefix. Maximo does not pass it on for every Atlas route yet, so on Atlas it does little today. `MAXIMO_SYNTAX_PROMPT_CACHE_KEY=0` turns it off.
 - **Maximo Atlas reasons at `low` effort by default.** Atlas takes `low`, `medium`, `high`, `xhigh` and `max`. Sent nothing it reasons at `high`, and Maximo serves `medium` as `high` too, so only `low` thinks less. Most of Atlas's output is hidden reasoning: in the live suite `low` wrote 53% fewer output tokens and cost 29% less than the old `medium` default, and passed every task. For harder work pick more with `/effort high`, `xhigh` or `max` (or `--effort`); `MAXIMO_SYNTAX_ATLAS_EFFORT=low|medium|high|xhigh|max` changes the default.
 - **Fewer round trips**: the system prompt asks the agent to plan a few steps ahead, send independent calls together, and use one `Code` script for three or more steps whose output it doesn't need to read.
@@ -199,7 +209,7 @@ A faster, leaner harness that learns from use. Measured against 0.1.52 on the sa
 
 ### Fixed
 
-- **Agent models come from the logged-in account catalog**: the `Agent` tool now lists the same models `/model` shows for the current login (Maximo AI, MyTabulon, Cencori, OpenRouter, OpenCode). Claude leftovers (`sonnet` / `opus` / `haiku`) are no longer advertised or accepted unless that exact slug is in the account catalog. Explore and statusline built-in agents inherit the parent model instead of pinning Haiku/Sonnet.
+- **Agent models come from the logged-in account catalog**: the `Agent` tool now lists the same models `/model` shows for the current login (Maximo AI, MyTabulon, Cencori, OpenRouter, OpenCode). Legacy aliases (`sonnet` / `opus` / `haiku`) are no longer advertised or accepted unless that exact slug is in the account catalog. Explore and statusline built-in agents inherit the parent model instead of pinning Haiku/Sonnet.
 
 ## [0.1.36] - 2026-08-15
 
@@ -294,7 +304,7 @@ A faster, leaner harness that learns from use. Measured against 0.1.52 on the sa
 
 ### Changed
 
-- **Vision turns are buffered for OpenAI-compatible providers**: some OpenAI-compatible vision gateways open an image stream and never close it, which previously hung the turn. When a streamed request contains image content, the shim now sends it as a single buffered request and re-emits the response as the Anthropic-style stream events the agent loop already consumes. Text-only turns still stream.
+- **Vision turns are buffered for OpenAI-compatible providers**: some OpenAI-compatible vision gateways open an image stream and never close it, which previously hung the turn. When a streamed request contains image content, the shim now sends it as a single buffered request and re-emits the response as the stream events the agent loop already consumes. Text-only turns still stream.
 - **PDF document blocks now reach Chat Completions**: `Read`-produced PDFs previously vanished for OpenAI-compatible providers; they're now forwarded as standard `file` parts with a data URL (or URL) payload.
 - **Provider identity is tracked in global config**: new `openAIProvider` and `openCodePlan` keys record the active OpenAI-compatible provider and OpenCode plan, are cleared on logout, and `openAIBaseUrl` no longer implies a Maximo default model. The cached model catalog is discarded on provider switch so you never see another provider's model list.
 
@@ -330,7 +340,7 @@ A faster, leaner harness that learns from use. Measured against 0.1.52 on the sa
 
 ### Fixed
 
-- **npm deprecation notice points at Maximo's own docs**: the startup notification shown to npm-installed users ("Maximo Syntax has switched from npm to native installer") now links to `https://maximoai.co/syntax` instead of Anthropic's Claude Code getting-started docs.
+- **npm deprecation notice points at Maximo's own docs**: the startup notification shown to npm-installed users ("Maximo Syntax has switched from npm to native installer") now links to `https://maximoai.co/syntax`.
 
 ## [0.1.20] - 2026-08-02
 
@@ -343,7 +353,7 @@ A faster, leaner harness that learns from use. Measured against 0.1.52 on the sa
 - **Focusable fullscreen scrollback**: enabled click-to-focus transcript messages in the public build, keyboard turn navigation, per-message folding, copy/edit actions, incremental `/` search with `n`/`N`, raw-message view, full transcript view, terminal-scrollback dump, and sticky follow mode that pauses on manual scrolling and resumes at the bottom.
 - **Terminal-native UX profiles and notifications**: added automatic and user-selectable shortcut profiles for portable terminals, modern Kitty-protocol terminals, VS Code, and Apple Terminal. Response completion can now issue native terminal notifications with foreground-focus suppression.
 - **Display and theme controls**: added auto, fullscreen, inline, and compact display modes; comfortable/compact density; round, single, double, and classic prompt borders; reduced motion; and a switch for contextual shortcut hints. The idle footer now advertises the active terminal-specific command-palette shortcut.
-- **Portable cross-provider skills**: Maximo Syntax now discovers shared `SKILL.md` skills from native Maximo, `.agents`, Codex (`$CODEX_HOME/skills` or `~/.codex/skills`), Claude Code, Gemini CLI/Antigravity, Grok CLI, and OpenCode project and user roots. Native Maximo precedence is preserved, while provider-qualified aliases such as `claude:review` keep same-named skills addressable.
+- **Portable cross-provider skills**: Maximo Syntax now discovers shared `SKILL.md` skills from native Maximo, `.agents`, Codex (`$CODEX_HOME/skills` or `~/.codex/skills`), Gemini CLI/Antigravity, Grok CLI, and OpenCode project and user roots. Native Maximo precedence is preserved, while provider-qualified aliases such as `agents:review` keep same-named skills addressable.
 - **Skill invocation and creation UX**: Added the `/skills` TUI picker and management commands for `reload`, `create`, `info`, `use`, `link`, `enable`, `disable`, and `disabled`; inline `$skill-name` mentions now have autocomplete and explicitly load known skills without changing ordinary shell variables. Added the guided `/skill-creator` command with `/create-skill` and `/skillify` aliases.
 - **Skill safety and lifecycle support**: Added live discovery reloads, portable frontmatter compatibility, `--add-dir` provider roots, session-only disabling, and permission/sandbox protections for every supported skill root. Portable skills default to `.agents/skills`, while `.maximo/skills` remains available for Maximo-only workflows.
 - **Eager auto-update check at startup**: the CLI now checks for updates right after first render on both interactive and headless (`-p`) sessions, instead of only after the REPL footer mounts (which never happens headless). The check is non-blocking, skipped for `--bare` and when auto-updates are disabled, and throttled to once per hour via a persisted cooldown so it composes with the existing 30-minute REPL interval without double-installing.
@@ -363,7 +373,7 @@ A faster, leaner harness that learns from use. Measured against 0.1.52 on the sa
 - **Native installer version comparison uses the real package version**: the native installer's "already running this exact version" fast-path and its max-version check compared against the internal `MACRO.VERSION` (`99.0.0`), so the fast-path never matched and the native updater would re-download/reinstall on every check even when already current. Both now use `getCurrentRealVersion()`.
 - **Shutdown crash now diagnosable**: if the graceful-shutdown failsafe force-exits (hung cleanup on a dead TTY/network), it logs a `shutdown_failsafe_fired` diagnostic with uptime, heap, and reason before killing, so a hard exit is no longer a mystery.
 - **Auto-update async paths can no longer crash a long session**: the fire-and-forget startup update check and scheduler reconciliation now swallow rejections, and the update engine itself catches its own errors (network blips, failed lazy imports, spawn errors) and degrades to a logged failure instead of rejecting.
-- **Saved `/model` choice no longer resets on restart**: `OPENAI_MODEL` is set internally by the CLI's provider setup (Maximo AI OAuth login, `managedEnv` key injection) to a hardcoded default like `maximo-pandora-3.8-nano`. That internal value was being read *before* the user's saved `settings.model`, silently clobbering an explicit `/model` selection every session. Model resolution now prefers `settings.model` over the internal `OPENAI_MODEL` env var (genuine user `ANTHROPIC_MODEL`/`GEMINI_MODEL` overrides and `--model` still take precedence).
+- **Saved `/model` choice no longer resets on restart**: `OPENAI_MODEL` is set internally by the CLI's provider setup (Maximo AI OAuth login, `managedEnv` key injection) to a hardcoded default like `maximo-pandora-3.8-nano`. That internal value was being read *before* the user's saved `settings.model`, silently clobbering an explicit `/model` selection every session. Model resolution now prefers `settings.model` over the internal `OPENAI_MODEL` env var (genuine user `MAXIMO_SYNTAX_MODEL`/`GEMINI_MODEL` overrides and `--model` still take precedence).
 - **`/auto` permission mode now survives restart**: `/auto` (classifier), `/auto always-approve`, and `/auto off` previously set the mode only for the current session (`destination: 'session'`) without persisting, so the mode reset to default prompts on every launch. The mode is now written to `settings.permissions.defaultMode` (restored by `initialPermissionModeFromCLI` at startup). The always-approve confirm dialog's "for this session" option and the auto opt-in dialog's plain "enable" option remain session-only; "remember my choice" / "make it my default" persist.
 - **Image reads no longer stall across providers**: images returned by `Read` are now forwarded as vision inputs for OpenAI-compatible Chat Completions providers (Maximo AI, MyTabulon, Cencori) and Codex Responses, with `API_TIMEOUT_MS` (10-minute default) covering both request headers and streaming bodies. Packaged builds also use image-header dimensions when optional image processors are unavailable, avoiding unnecessary compression retries.
 
@@ -404,7 +414,7 @@ A faster, leaner harness that learns from use. Measured against 0.1.52 on the sa
 ### Fixed
 
 - **Grep / ripgrep**: when the bundled `dist/vendor/ripgrep/…` binary is missing, the CLI falls back to system `rg` on `PATH`, then to a pure-JavaScript content search so Grep works on open builds without a vendored binary.
-- Classifier auto mode model support is no longer limited to Claude model ID allowlists for Maximo/MyTabulon sessions; any selected model on an eligible login can drive the classifier.
+- Classifier auto mode model support is no longer limited to provider-specific model allowlists for Maximo/MyTabulon sessions; any selected model on an eligible login can drive the classifier.
 
 ## [0.1.17] - 2026-07-31
 
@@ -447,14 +457,14 @@ A faster, leaner harness that learns from use. Measured against 0.1.52 on the sa
 - Added Coding Plan account, workspace, active-plan, model-catalog, and usage-pool integration through MyTabulon's `/v1/me`, `/v1/models`, and `/v1/coding-plan/usage` endpoints.
 - Added per-model reasoning-effort discovery and selection. Maximo Syntax now displays and sends only the exact effort levels advertised for the selected model, including `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, and `ultra` where supported.
 - Added native image attachments from clipboard paste and terminal drag-and-drop. Up to 10 images can be attached per prompt, with format, dimensions, original file size, and path shown before sending.
-- Added `MAXIMO.md` as the primary project-instructions file while retaining compatibility with `CLAUDE.md` and `AGENTS.md` for users migrating from other coding agents.
+- Added `MAXIMO.md` as the primary project-instructions file while retaining compatibility with `AGENTS.md` and older instruction files for users migrating from other coding agents.
 
 ### Changed
 
 - MyTabulon Coding Plan sessions now default to Maximo Atlas Preview. Maximo AI subscription and API-usage sessions default to Pandora 3.8 Nano.
 - Image attachments preserve the original file bytes without compression or resizing and support payloads up to the 10 MB encoded API limit.
 - Replaced the inherited mascot with the Maximo AI outline mark and updated the startup account, plan, and model presentation.
-- Maximo Syntax now keeps its runtime files and user configuration under Maximo-owned paths so it can coexist with Claude Code without modifying that installation.
+- Maximo Syntax keeps its runtime files and user configuration under Maximo-owned paths so it can coexist with other coding tools.
 - The MyTabulon authorization completion page now clearly confirms successful authorization and tells the user when it is safe to return to the CLI.
 
 ### Fixed
@@ -468,8 +478,8 @@ A faster, leaner harness that learns from use. Measured against 0.1.52 on the sa
 - Fixed the model picker reporting that effort was unsupported when the selected MyTabulon model advertises supported effort levels.
 - Fixed Up/Down navigation in slash-command and attachment suggestion menus.
 - Fixed suggestion focus styling so the accent color and cursor marker move with the active row while inactive rows remain neutral.
-- Disabled the inherited Anthropic marketplace auto-install startup hook and its failure notification.
-- Removed inherited hardcoded Claude model assumptions and Anthropic account labels from active Maximo Syntax prompts and login UI.
+- Disabled the inherited marketplace auto-install startup hook and its failure notification.
+- Removed inherited hardcoded model assumptions and account labels from active Maximo Syntax prompts and login UI.
 - Fixed OAuth login choices appearing selected at the same time.
 
 ## [0.1.13] - 2026-06-05

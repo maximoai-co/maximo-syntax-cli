@@ -1,4 +1,4 @@
-import { APIConnectionError, APIError, APIUserAbortError } from '@anthropic-ai/sdk'
+import { APIConnectionError, APIError, APIUserAbortError } from './messagesSdk.js'
 import { expect, test } from 'bun:test'
 import { isRetryableApiFailure, isTransientProviderRateLimit } from './withRetry.js'
 

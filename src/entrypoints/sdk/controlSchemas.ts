@@ -7,6 +7,7 @@
  * SDK consumers should use coreSchemas.ts instead.
  */
 
+import type { JSONRPCMessage } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod/v4'
 import { lazySchema } from '../../utils/lazySchema.js'
 import {
@@ -33,8 +34,8 @@ import {
 // External Type Placeholders
 // ============================================================================
 
-// JSONRPCMessage from @modelcontextprotocol/sdk - treat as unknown
-export const JSONRPCMessagePlaceholder = lazySchema(() => z.unknown())
+// Message validation is handled by the MCP transport.
+export const JSONRPCMessagePlaceholder = lazySchema(() => z.custom<JSONRPCMessage>())
 
 // ============================================================================
 // Hook Callback Types
@@ -616,6 +617,16 @@ export const SDKControlElicitationResponseSchema = lazySchema(() =>
 
 export const SDKControlRequestInnerSchema = lazySchema(() =>
   z.union([
+    // Session and sign-in requests accepted by the streaming CLI.
+    z.object({ subtype: z.literal('end_session'), reason: z.string().optional() }),
+    z.object({ subtype: z.enum(['channel_enable', 'mcp_authenticate', 'mcp_clear_auth']), serverName: z.string() }),
+    z.object({ subtype: z.literal('mcp_oauth_callback_url'), serverName: z.string(), callbackUrl: z.string() }),
+    z.object({ subtype: z.enum(['maximo_authenticate', 'claude_authenticate']), loginWithMaximoAi: z.boolean().optional() }),
+    z.object({ subtype: z.enum(['maximo_oauth_callback', 'claude_oauth_callback']), authorizationCode: z.string(), state: z.string() }),
+    z.object({ subtype: z.enum(['maximo_oauth_wait_for_completion', 'claude_oauth_wait_for_completion']) }),
+    z.object({ subtype: z.literal('generate_session_title'), description: z.string(), persist: z.boolean().optional() }),
+    z.object({ subtype: z.literal('side_question'), question: z.string() }),
+    z.object({ subtype: z.literal('remote_control'), enabled: z.boolean() }),
     SDKControlInterruptRequestSchema(),
     SDKControlPermissionRequestSchema(),
     SDKControlInitializeRequestSchema(),

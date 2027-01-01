@@ -60,7 +60,7 @@ export function isMarketplaceAutoUpdate(
 }
 
 /**
- * Pattern to detect names that impersonate official Anthropic/Maximo marketplaces.
+ * Pattern to detect names that impersonate official publisher marketplaces.
  *
  * Matches names containing variations like:
  * - "official" combined with "anthropic" or "maximo" (e.g., "official-claude-plugins")
@@ -81,7 +81,7 @@ export const BLOCKED_OFFICIAL_NAME_PATTERN =
 const NON_ASCII_PATTERN = /[^\u0020-\u007E]/;
 
 /**
- * Check if a marketplace name impersonates an official Anthropic/Maximo marketplace.
+ * Check if a marketplace name impersonates an official publisher marketplace.
  *
  * @param name - The marketplace name to check
  * @returns true if the name is blocked (impersonates official), false if allowed
@@ -129,33 +129,19 @@ export function validateOfficialNameSource(
     return null; // Not a reserved name, no source validation needed
   }
 
-  // Check for GitHub source type
-  if (source.source === "github") {
-    // Verify the repo is from the official org
-    const repo = source.repo || "";
-    if (!repo.toLowerCase().startsWith(`${OFFICIAL_GITHUB_ORG}/`)) {
-      return `The name '${name}' is reserved for official Anthropic marketplaces. Only repositories from 'github.com/${OFFICIAL_GITHUB_ORG}/' can use this name.`;
-    }
-    return null; // Valid: reserved name from official GitHub source
+  const repo = source.repo?.toLowerCase();
+  const url = source.url?.toLowerCase();
+  if (source.source === "github" && repo?.startsWith(`${OFFICIAL_GITHUB_ORG}/`)) {
+    return null;
   }
-
-  // Check for git URL source type
-  if (source.source === "git" && source.url) {
-    const url = source.url.toLowerCase();
-    // Check for HTTPS URL format: https://github.com/anthropics/...
-    // or SSH format: git@github.com:anthropics/...
-    const isHttpsAnthropics = url.includes("github.com/anthropics/");
-    const isSshAnthropics = url.includes("git@github.com:anthropics/");
-
-    if (isHttpsAnthropics || isSshAnthropics) {
-      return null; // Valid: reserved name from official git URL
-    }
-
-    return `The name '${name}' is reserved for official Anthropic marketplaces. Only repositories from 'github.com/${OFFICIAL_GITHUB_ORG}/' can use this name.`;
+  if (source.source === "git" && (
+    url?.startsWith(`https://github.com/${OFFICIAL_GITHUB_ORG}/`) ||
+    url?.startsWith(`git@github.com:${OFFICIAL_GITHUB_ORG}/`) ||
+    url?.startsWith(`ssh://git@github.com/${OFFICIAL_GITHUB_ORG}/`)
+  )) {
+    return null;
   }
-
-  // Reserved names must come from GitHub (either 'github' or 'git' source)
-  return `The name '${name}' is reserved for official Anthropic marketplaces and can only be used with GitHub sources from the '${OFFICIAL_GITHUB_ORG}' organization.`;
+  return `The marketplace name '${name}' is reserved for its publisher. Check the repository owner or choose a different name.`;
 }
 
 /**
@@ -236,7 +222,7 @@ const MarketplaceNameSchema = lazySchema(() =>
     )
     .refine((name) => !isBlockedOfficialName(name), {
       message:
-        "Marketplace name impersonates an official Anthropic/Maximo marketplace",
+        "Marketplace name impersonates an official publisher marketplace",
     })
     .refine((name) => name.toLowerCase() !== "inline", {
       message:
@@ -1145,7 +1131,7 @@ export const PluginSourceSchema = lazySchema(() =>
           .string()
           .min(1)
           .describe(
-            'Subdirectory within the repo containing the plugin (e.g., "tools/claude-plugin"). ' +
+            'Subdirectory within the repo containing the plugin (e.g., "tools/formatter"). ' +
               "Cloned sparsely using partial clone (--filter=tree:0) to minimize bandwidth for monorepos."
           ),
         ref: z
@@ -1337,7 +1323,7 @@ export const PluginMarketplaceSchema = lazySchema(() =>
  * Both parts allow alphanumeric characters, hyphens, dots, and underscores.
  *
  * Examples:
- * - "code-formatter@anthropic-tools"
+ * - "code-formatter@team-tools"
  * - "db_assistant@company-internal"
  * - "my.plugin@personal-marketplace"
  */
@@ -1408,7 +1394,7 @@ export const DependencyRefSchema = lazySchema(() =>
  * not in the plugin reference.
  *
  * Examples:
- * - "code-formatter@anthropic-tools"
+ * - "code-formatter@team-tools"
  * - "db-assistant@company-internal"
  * - { id: "formatter@tools", version: "^2.0.0", required: true }
  */
@@ -1442,7 +1428,7 @@ export const SettingsPluginEntrySchema = lazySchema(() =>
  * (npm, git, local, etc.). The plugin ID is the key in the plugins record,
  * so it's not duplicated here.
  *
- * Example entry for key "code-formatter@anthropic-tools":
+ * Example entry for key "code-formatter@team-tools":
  * {
  *   "version": "1.2.0",
  *   "installedAt": "2024-01-15T10:30:00Z",
@@ -1481,7 +1467,7 @@ export const InstalledPluginSchema = lazySchema(() =>
  * {
  *   "version": 1,
  *   "plugins": {
- *     "code-formatter@anthropic-tools": { ... },
+ *     "code-formatter@team-tools": { ... },
  *     "db-assistant@company-internal": { ... }
  *   }
  * }
@@ -1559,7 +1545,7 @@ export const PluginInstallationEntrySchema = lazySchema(() =>
  * {
  *   "version": 2,
  *   "plugins": {
- *     "code-formatter@anthropic-tools": [
+ *     "code-formatter@team-tools": [
  *       { "scope": "user", "installPath": "...", "version": "1.0.0" },
  *       { "scope": "project", "projectPath": "/path/to/project", "installPath": "...", "version": "1.1.0" }
  *     ]

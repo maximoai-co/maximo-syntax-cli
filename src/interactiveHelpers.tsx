@@ -224,7 +224,7 @@ export async function showSetupScreens(
           await getMemoryFiles(true)
         );
         const { MaximoMdExternalIncludesDialog } = await import(
-          "./components/ClaudeMdExternalIncludesDialog.js"
+          "./components/MaximoMdExternalIncludesDialog.js"
         );
         await showSetupDialog(root, (done) => (
           <MaximoMdExternalIncludesDialog
@@ -318,7 +318,7 @@ export async function showSetupScreens(
     !getGlobalConfig().hasCompletedMaximoInChromeOnboarding
   ) {
     const { MaximoInChromeOnboarding } = await import(
-      "./components/ClaudeInChromeOnboarding.js"
+      "./components/MaximoInChromeOnboarding.js"
     );
     await showSetupDialog(root, (done) => (
       <MaximoInChromeOnboarding onDone={done} />
