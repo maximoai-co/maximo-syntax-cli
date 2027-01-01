@@ -472,6 +472,60 @@ export const SDKControlStopTaskRequestSchema = lazySchema(() =>
     .describe('Stops a running task.'),
 )
 
+/** CLI → host: may this group of sub-agents start? (crew on, approval asked) */
+export const SDKControlCrewStartRequestSchema = lazySchema(() =>
+  z
+    .object({
+      subtype: z.literal('crew_start'),
+      group: z.string(),
+      running: z.number(),
+      agents: z.array(
+        z.object({
+          tool_use_id: z.string().optional(),
+          name: z.string(),
+          title: z.string(),
+          agent_type: z.string(),
+          model: z.string(),
+          effort: z.string().optional(),
+          prompt: z.string(),
+        }),
+      ),
+    })
+    .describe('Asks the host whether a group of sub-agents may start.'),
+)
+
+export const SDKControlCrewStartResponseSchema = lazySchema(() =>
+  z.union([
+    z.object({
+      behavior: z.literal('allow'),
+      model: z.string().optional(),
+      effort: z.string().optional(),
+    }),
+    z.object({ behavior: z.literal('deny'), message: z.string().optional() }),
+  ]),
+)
+
+/** Host → CLI: whether to ask before sub-agents start, from now on. */
+export const SDKControlSetCrewRequestSchema = lazySchema(() =>
+  z
+    .object({
+      subtype: z.literal('set_crew'),
+      approval: z.enum(['ask', 'off']),
+    })
+    .describe('Sets whether the host is asked before sub-agents start.'),
+)
+
+/** Host → CLI: a message from the user to one sub-agent, or to all. */
+export const SDKControlCrewMessageRequestSchema = lazySchema(() =>
+  z
+    .object({
+      subtype: z.literal('crew_message'),
+      to: z.string(),
+      text: z.string(),
+    })
+    .describe("Gives a working sub-agent the user's message."),
+)
+
 export const SDKControlApplyFlagSettingsRequestSchema = lazySchema(() =>
   z
     .object({
@@ -581,6 +635,9 @@ export const SDKControlRequestInnerSchema = lazySchema(() =>
     SDKControlMcpReconnectRequestSchema(),
     SDKControlMcpToggleRequestSchema(),
     SDKControlStopTaskRequestSchema(),
+    SDKControlCrewStartRequestSchema(),
+    SDKControlSetCrewRequestSchema(),
+    SDKControlCrewMessageRequestSchema(),
     SDKControlApplyFlagSettingsRequestSchema(),
     SDKControlGetSettingsRequestSchema(),
     SDKControlElicitationRequestSchema(),

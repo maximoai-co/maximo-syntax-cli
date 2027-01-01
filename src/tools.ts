@@ -14,6 +14,8 @@ import { BriefTool } from "./tools/BriefTool/BriefTool.js";
 import { AutomationTool } from "./tools/AutomationTool/AutomationTool.js";
 import { CodeTool, isCodeModeEnabled } from "./tools/CodeTool/CodeTool.js";
 import { LearnTool } from "./tools/LearnTool/LearnTool.js";
+import { CrewTool } from "./tools/CrewTool/CrewTool.js";
+import { isCrewEnabled } from "./services/crew/crew.js";
 import { BrowserTool } from "./tools/BrowserTool/BrowserTool.js";
 import { isLessonsEnabled } from "./services/lessons/lessons.js";
 import { TaskOutputTool } from "./tools/TaskOutputTool/TaskOutputTool.js";
@@ -154,6 +156,7 @@ export function getAllBaseTools(): Tools {
     AutomationTool,
     // Maximo Syntax 0.2.0: lessons the agent records for future sessions.
     ...(isLessonsEnabled() ? [LearnTool] : []),
+    ...(isCrewEnabled() ? [CrewTool] : []),
     SkillTool,
     EnterPlanModeTool,
     ...(isTodoV2Enabled()

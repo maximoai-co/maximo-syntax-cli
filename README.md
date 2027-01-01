@@ -328,6 +328,38 @@ agentId from its result; the agent picks up with its full context. This works
 without agent teams. Turn it off with `"agentContinuation": false` or
 `MAXIMO_SYNTAX_AGENT_CONTINUATION=0`; results then say to start a new agent.
 
+### A crew (for apps that run the CLI)
+
+With `MAXIMO_SYNTAX_CREW=1` the agents the main session starts run in the
+background, at the same time, each under a short name. The main session stays
+free to talk, and everyone can work together through the `Crew` tool:
+
+| Action | What it does |
+| --- | --- |
+| `list` | Who is working, on what, with which model and effort |
+| `read` | What an agent, or `main`, has done so far, or its result |
+| `message` | Sends words to one agent, `main` or `all`; read at the next step |
+| `note`, `notes` | Short facts everyone can read |
+| `wait` | An agent pauses for a reply, or for another to finish |
+
+Results of one group reach the main session together, so it wakes once.
+`Crew` with `message` gives a finished agent more work; it keeps its context,
+model and effort.
+
+On `--output-format stream-json` every step is a `{"type":"system","subtype":"crew"}`
+line with an `event`: `start`, `step`, `step_done`, `text`, `message`, `note` or
+`end`. With `--input-format stream-json` an app can send these control requests:
+
+- `{"subtype":"crew_message","to":"pricing","text":"..."}`: the user's words to one agent, or `all`
+- `{"subtype":"stop_task","task_id":"<id from start>"}`: stop one agent
+- `{"subtype":"set_crew","approval":"ask"|"off"}`: whether to ask before agents start
+
+With `MAXIMO_SYNTAX_CREW_APPROVAL=ask` (or `set_crew`) the CLI sends one
+`crew_start` control request per group, listing each agent's name, title, model
+and effort. Answer `{"behavior":"allow"}`, add `model` or `effort` to change
+them all, or `{"behavior":"deny","message":"..."}` to have the main session do
+the work itself.
+
 ### What each agent did
 
 - **Cost per agent:** `/cost` adds a "Usage by agent" block (main and each

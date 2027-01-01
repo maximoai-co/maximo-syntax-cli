@@ -36,6 +36,8 @@ import {
   isPromptTooLongMessage,
 } from './services/api/errors.js'
 import { logAntError, logForDebugging } from './utils/debug.js'
+import { crew } from './services/crew/crew.js'
+import { drainPendingMessages } from './tasks/LocalAgentTask/LocalAgentTask.js'
 import { createUserMessage, createUserInterruptionMessage, normalizeMessagesForAPI, createSystemMessage, createAssistantAPIErrorMessage, getMessagesAfterCompactBoundary, createToolUseSummaryMessage, wrapInSystemReminder } from './utils/messages.js'
 import { TurnSpinGuard } from './services/compact/spinGuard.js'
 import { generateToolUseSummary } from './services/toolUseSummary/toolUseSummaryGenerator.js'
@@ -592,6 +594,7 @@ async function* queryLoop(
         attemptWithFallback = false
         try {
           let streamingFallbackOccured = false
+          if (!toolUseContext.agentId) crew.noteMainStreaming(true)
           queryCheckpoint('query_api_streaming_start')
           for await (const message of deps.callModel({
             messages: prependUserContext(messagesForQuery, userContext),
@@ -899,6 +902,9 @@ async function* queryLoop(
       )
     }
 
+    // The main message is complete: every agent it starts is known now.
+    if (!toolUseContext.agentId) crew.noteMainStreaming(false)
+
     // We need to handle a streaming abort before anything else.
     // When using streamingToolExecutor, we must consume getRemainingResults() so the
     // executor can generate synthetic tool_result blocks for queued/in-progress tools.
@@ -1137,6 +1143,38 @@ async function* queryLoop(
           continue
         }
         // complete | pause | end_turn → fall through to completed
+      }
+
+      // Crew: a message that came in while the agent wrote its last words is
+      // read before it ends. Checking and closing happen in one step, so a
+      // later message is refused instead of lost.
+      const crewMember = crew.get(toolUseContext.agentId)
+      if (crewMember) {
+        const waiting = drainPendingMessages(
+          crewMember.id,
+          toolUseContext.getAppState,
+          toolUseContext.setAppStateForTasks ?? toolUseContext.setAppState,
+        )
+        if (waiting.length > 0) {
+          state = {
+            messages: [
+              ...messagesForQuery,
+              ...assistantMessages,
+              createUserMessage({ content: waiting.join('\n\n'), isMeta: true }),
+            ],
+            toolUseContext,
+            autoCompactTracking: tracking,
+            maxOutputTokensRecoveryCount: 0,
+            hasAttemptedReactiveCompact: false,
+            maxOutputTokensOverride: undefined,
+            pendingToolUseSummary: undefined,
+            stopHookActive: undefined,
+            turnCount: turnCount + 1,
+            transition: { reason: 'crew_message' },
+          }
+          continue
+        }
+        crew.close(crewMember.id)
       }
 
       return { reason: 'completed' }

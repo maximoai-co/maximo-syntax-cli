@@ -42,6 +42,7 @@ import {
   updateTaskState,
 } from "../../utils/task/framework.js";
 import { emitTaskProgress } from "../../utils/task/sdkProgress.js";
+import { crew } from "../../services/crew/crew.js";
 import type { TaskState } from "../types.js";
 import { describeBudgetStop, type BudgetStop } from "../../tools/AgentTool/agentLimits.js";
 export type ToolActivity = {
@@ -361,6 +362,9 @@ export function enqueueAgentNotification({
   enqueuePendingNotification({
     value: message,
     mode: "task-notification",
+    // Crew: the main session reads a finished agent's result at its next step
+    // instead of only after it has ended its own turn.
+    ...(crew.get(taskId) ? { priority: "next" as const } : {}),
   });
 }
 

@@ -62,7 +62,8 @@ import type {
   UserMessage,
 } from "../../types/message.js";
 import { createAttachmentMessage } from "../../utils/attachments.js";
-import { AbortError } from "../../utils/errors.js";
+import { AbortError, errorMessage } from "../../utils/errors.js";
+import { crew, isCrewEnabled } from "../../services/crew/crew.js";
 import {
   cloneFileStateCache,
   createFileStateCacheWithSizeLimit,
@@ -267,7 +268,44 @@ function isRecordableMessage(
   );
 }
 
-export async function* runAgent({
+/**
+ * Runs an agent, and lets the crew follow it. Every way of starting one
+ * (background, foreground, Code Mode, continued) comes through here.
+ */
+export async function* runAgent(
+  params: Parameters<typeof runAgentInner>[0]
+): AsyncGenerator<Message, void> {
+  const id = params.override?.agentId;
+  if (!id || !isCrewEnabled() || !crew.get(id)) {
+    yield* runAgentInner(params);
+    return;
+  }
+  let partial = false;
+  let ended = false;
+  try {
+    for await (const message of runAgentInner({
+      ...params,
+      onPartialEnd: () => {
+        partial = true;
+      },
+    })) {
+      crew.observe(id, message as Parameters<typeof crew.observe>[1]);
+      yield message;
+    }
+    ended = true;
+    crew.finish(id, partial ? "partial" : "done");
+  } catch (error) {
+    ended = true;
+    if (error instanceof AbortError) crew.finish(id, "stopped");
+    else crew.finish(id, "failed", errorMessage(error));
+    throw error;
+  } finally {
+    // The caller stopped reading (a foreground agent that was interrupted).
+    if (!ended) crew.finish(id, "stopped");
+  }
+}
+
+async function* runAgentInner({
   agentDefinition,
   promptMessages,
   toolUseContext,
@@ -293,6 +331,7 @@ export async function* runAgent({
   onQueryProgress,
   onStreamEvent,
   applyAgentLimits,
+  onPartialEnd,
   capPermissionModeToParent = true,
 }: {
   agentDefinition: AgentDefinition;
@@ -366,6 +405,8 @@ export async function* runAgent({
    * budgets). Set by the Agent tool and resume; other callers (skills,
    * teammates, background helpers) keep their own behaviour. */
   applyAgentLimits?: boolean;
+  /** Told when the run stops at its turn limit or budget. */
+  onPartialEnd?: () => void;
   /** A3: keep the agent's permissionMode at or below its parent's. On by
    * default; in-process teammates turn it off because the user sets their
    * mode directly. */
@@ -899,6 +940,7 @@ export async function* runAgent({
         // Handle max turns reached signal from query.ts
         if (message.attachment.type === "max_turns_reached") {
           markMaxTurnsReached(agentId, message.attachment.maxTurns);
+          onPartialEnd?.();
           logForDebugging(
             `[Agent
 : $
@@ -944,6 +986,7 @@ export async function* runAgent({
         trackOpenToolCalls(message, openToolCalls);
         if (stop && openToolCalls.size === 0) {
           markBudgetStop(agentId, stop);
+          onPartialEnd?.();
           logForDebugging(
             `[Agent: ${agentDefinition.agentType}] stopped at ${describeBudgetStop(stop)}`
           );

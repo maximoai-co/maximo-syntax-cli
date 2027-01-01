@@ -34,6 +34,8 @@ import { GENERAL_PURPOSE_AGENT } from './built-in/generalPurposeAgent.js'
 import { FORK_AGENT, isForkSubagentEnabled } from './forkSubagent.js'
 import type { AgentDefinition } from './loadAgentsDir.js'
 import { isBuiltInAgent } from './loadAgentsDir.js'
+import { crew } from '../../services/crew/crew.js'
+import { parseEffortValue } from '../../utils/effort.js'
 import { runAgent } from './runAgent.js'
 
 export type ResumeAgentResult = {
@@ -153,10 +155,12 @@ export async function resumeAgentBackground({
   }
 
   // Resolve model for analytics metadata (runAgent resolves its own internally)
+  // A crew agent keeps the model and effort it was started with.
+  const member = crew.get(agentId)
   const resolvedAgentModel = getAgentModel(
     selectedAgent.model,
     toolUseContext.options.mainLoopModel,
-    undefined,
+    member?.requestedModel,
     permissionMode,
   )
 
@@ -167,6 +171,8 @@ export async function resumeAgentBackground({
   const workerTools = isResumedFork
     ? toolUseContext.options.tools
     : assembleToolPool(workerPermissionContext, appState.mcp.tools)
+
+  if (member) crew.rejoin(agentId, prompt)
 
   const runAgentParams: Parameters<typeof runAgent>[0] = {
     agentDefinition: selectedAgent,
@@ -183,7 +189,8 @@ export async function resumeAgentBackground({
       selectedAgent.agentType,
       isBuiltInAgent(selectedAgent),
     ),
-    model: undefined,
+    model: member?.requestedModel,
+    effort: member?.requestedEffort ? parseEffortValue(member.requestedEffort) : undefined,
     // Fork resume: pass parent's system prompt (cache-identical prefix).
     // Non-fork: undefined → runAgent recomputes under wrapWithCwd so
     // getCwd() sees resumedWorktreePath.

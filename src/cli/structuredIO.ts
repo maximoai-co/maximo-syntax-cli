@@ -12,7 +12,11 @@ import type {
   SDKMessage,
   SDKUserMessage,
 } from 'src/entrypoints/agentSdkTypes.js'
-import { SDKControlElicitationResponseSchema } from 'src/entrypoints/sdk/controlSchemas.js'
+import {
+  SDKControlCrewStartResponseSchema,
+  SDKControlElicitationResponseSchema,
+} from 'src/entrypoints/sdk/controlSchemas.js'
+import { clip, type CrewCandidate, type CrewDecision, crewNameFrom } from 'src/services/crew/crew.js'
 import type {
   SDKControlRequest,
   SDKControlResponse,
@@ -691,6 +695,31 @@ export class StructuredIO {
   /**
    * Sends an elicitation request to the SDK consumer and returns the response.
    */
+  /** Asks the host whether a group of sub-agents may start. */
+  async requestCrewApproval(
+    request: { group: string; agents: CrewCandidate[]; running: number },
+    signal: AbortSignal,
+  ): Promise<CrewDecision> {
+    return this.sendRequest<CrewDecision>(
+      {
+        subtype: 'crew_start',
+        group: request.group,
+        running: request.running,
+        agents: request.agents.map(a => ({
+          tool_use_id: a.toolUseId,
+          name: crewNameFrom(a.name || a.title),
+          title: a.title,
+          agent_type: a.agentType,
+          model: a.model,
+          effort: a.effort,
+          prompt: clip(a.prompt, 2_000),
+        })),
+      },
+      SDKControlCrewStartResponseSchema(),
+      signal,
+    )
+  }
+
   async handleElicitation(
     serverName: string,
     message: string,

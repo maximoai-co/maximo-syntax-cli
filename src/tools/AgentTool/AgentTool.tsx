@@ -70,7 +70,11 @@ import type { AgentDefinition } from './loadAgentsDir.js';
 import { filterAgentsByMcpRequirements, hasRequiredMcpServers, isBuiltInAgent } from './loadAgentsDir.js';
 import { getPrompt } from './prompt.js';
 import { runAgent } from './runAgent.js';
+import { crew, isCrewEnabled } from '../../services/crew/crew.js';
+import { resolveAppliedEffort } from '../../utils/effort.js';
 import { renderGroupedAgentToolUse, renderToolResultMessage, renderToolUseErrorMessage, renderToolUseMessage, renderToolUseProgressMessage, renderToolUseRejectedMessage, renderToolUseTag, userFacingName, userFacingNameBackgroundColor } from './UI.js';
+
+const CREW_DECLINED = 'The user wants this done without sub-agents. Do the work yourself, one step at a time, and do not start sub-agents again for this request.';
 
 // Progress display constants (for showing background hint)
 const PROGRESS_THRESHOLD_MS = 2000; // Show background hint after 2 seconds
@@ -278,8 +282,8 @@ export const AgentTool = buildTool({
     if (!canStartAgentsAtDepth(callerDepth) && toolUseContext.options.querySource !== `agent:builtin:${FORK_AGENT.agentType}`) {
       throw new Error(`Agents can only be nested ${getMaxAgentDepth()} level(s) deep (maxAgentDepth). Complete this task directly using your tools.`);
     }
-    const model = isCoordinatorMode() ? undefined : modelParam;
-    const requestedEffort = isCoordinatorMode() ? undefined : normalizeEffortInput(effortParam);
+    let model = isCoordinatorMode() ? undefined : modelParam;
+    let requestedEffort = isCoordinatorMode() ? undefined : normalizeEffortInput(effortParam);
     const requestedIsolation = isolation === 'none' ? undefined : isolation;
 
     // Get app state for permission mode and agent filtering
@@ -451,9 +455,64 @@ export const AgentTool = buildTool({
     if (model && !isInheritAgentModel(model) && !isProviderQualifiedModel(model) && listAccountCatalogSlugs().length > 0 && !isAccountCatalogModel(model)) {
       throw new Error(`Model '${model}' is not in the logged-in account catalog. Use inherit or one of: ${formatSubagentModelList(listSubagentModelSlugs())}.`);
     }
-    const resolvedAgentModel = getAgentModel(selectedAgent.model, toolUseContext.options.mainLoopModel, isForkPath ? undefined : model, permissionMode);
+    let resolvedAgentModel = getAgentModel(selectedAgent.model, toolUseContext.options.mainLoopModel, isForkPath ? undefined : model, permissionMode);
     if (model && !isModelAllowed(resolvedAgentModel) && !isAccountCatalogModel(resolvedAgentModel)) {
       throw new Error(`Model '${model}' is not available. Available models: ${formatSubagentModelList(listSubagentModelSlugs())}.`);
+    }
+
+    // Crew: the host is asked once about every agent in this message. It can
+    // say no, or start them on another model or effort.
+    const onCrew = isCrewEnabled() && !isForkPath && callerDepth === 0;
+    // Create a stable agent ID early so it can be used for the worktree slug too
+    const earlyAgentId = createAgentId();
+    let crewMember: ReturnType<typeof crew.join> | undefined;
+    const crewGroup = assistantMessage?.message?.id ?? assistantMessage?.uuid ?? 'group';
+    const appliedEffort = () => {
+      const level = resolveAppliedEffort(resolvedAgentModel, requestedEffort ?? selectedAgent.effort ?? appState.effortValue);
+      return level === undefined ? undefined : String(level);
+    };
+    if (onCrew) {
+      const decision = await crew.admit(crewGroup, {
+        toolUseId: toolUseContext.toolUseId,
+        name,
+        title: description,
+        agentType: selectedAgent.agentType,
+        model: resolvedAgentModel,
+        effort: appliedEffort(),
+        prompt
+      }, toolUseContext.abortController.signal);
+      if (decision.behavior === 'deny') {
+        return {
+          data: {
+            status: 'declined' as const,
+            message: decision.message?.trim() || CREW_DECLINED
+          }
+        } as unknown as {
+          data: Output;
+        };
+      }
+      if (decision.model && (isAccountCatalogModel(decision.model) || isProviderQualifiedModel(decision.model))) {
+        model = decision.model;
+        resolvedAgentModel = getAgentModel(selectedAgent.model, toolUseContext.options.mainLoopModel, model, permissionMode);
+      }
+      if (decision.effort) requestedEffort = normalizeEffortInput(decision.effort);
+      // Joined in the same step as the answer, so every agent of the group is
+      // on the crew before any of them is told who it works with.
+      crewMember = crew.join({
+        id: earlyAgentId,
+        name,
+        title: description,
+        agentType: selectedAgent.agentType,
+        model: resolvedAgentModel,
+        effort: appliedEffort(),
+        requestedModel: model,
+        requestedEffort: requestedEffort === undefined ? undefined : String(requestedEffort),
+        background: run_in_background !== false,
+        toolUseId: toolUseContext.toolUseId,
+        group: crewGroup,
+        prompt
+      });
+      name = crewMember.name;
     }
     logEvent('maximo_agent_tool_selected', {
       agent_type: selectedAgent.agentType as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -525,7 +584,7 @@ export const AgentTool = buildTool({
         logForDebugging(`Failed to get system prompt for agent ${selectedAgent.agentType}: ${errorMessage(error)}`);
       }
       promptMessages = [createUserMessage({
-        content: prompt
+        content: crewMember ? `${crew.briefing(crewMember)}\n\n${prompt}` : prompt
       })];
     }
     const metadata = {
@@ -553,7 +612,10 @@ export const AgentTool = buildTool({
     // <task-notification> re-entry there is handled by the else branch
     // below (registerAsyncAgentTask + notifyOnCompletion).
     const assistantForceAsync = false;
-    const shouldRunAsync = (run_in_background === true || selectedAgent.background === true || isCoordinator || forceAsync || assistantForceAsync || (false)) && !isBackgroundTasksDisabled;
+    // Crew agents run in the background unless the call says to wait, so the
+    // main session stays free to talk, and the agents can talk to it.
+    const crewAsync = onCrew && run_in_background !== false && !isInProcessTeammate();
+    const shouldRunAsync = (run_in_background === true || crewAsync || selectedAgent.background === true || isCoordinator || forceAsync || assistantForceAsync || (false)) && !isBackgroundTasksDisabled;
     // Assemble the worker's tool pool independently of the parent's.
     // Workers always get their tools from assembleToolPool with their own
     // permission mode, so they aren't affected by the parent's tool
@@ -565,9 +627,6 @@ export const AgentTool = buildTool({
     };
     const workerTools = assembleToolPool(workerPermissionContext, appState.mcp.tools);
 
-    // Create a stable agent ID early so it can be used for worktree slug
-    const earlyAgentId = createAgentId();
-
     // Set up worktree isolation if requested
     let worktreeInfo: {
       worktreePath: string;
@@ -578,7 +637,12 @@ export const AgentTool = buildTool({
     } | null = null;
     if (effectiveIsolation === 'worktree') {
       const slug = `agent-${earlyAgentId.slice(0, 8)}`;
-      worktreeInfo = await createAgentWorktree(slug);
+      try {
+        worktreeInfo = await createAgentWorktree(slug);
+      } catch (error) {
+        crew.finish(earlyAgentId, 'failed', errorMessage(error));
+        throw error;
+      }
     }
 
     // Fork + worktree: inject a notice telling the child to translate paths
@@ -755,7 +819,8 @@ export const AgentTool = buildTool({
           description: description,
           prompt: prompt,
           outputFile: getTaskOutputPath(agentBackgroundTask.agentId),
-          canReadOutputFile
+          canReadOutputFile,
+          ...(onCrew && name ? { crewName: name } : {})
         }
       };
     } else {
@@ -1331,6 +1396,27 @@ The agent is now running and will receive instructions via mailbox.`
         content: [{
           type: 'text',
           text: `Remote agent launched in CCR.\ntaskId: ${r.taskId}\nsession_url: ${r.sessionUrl}\noutput_file: ${r.outputFile}\nThe agent is running remotely. You will be notified automatically when it completes.\nBriefly tell the user what you launched and end your response.`
+        }]
+      };
+    }
+    if ('status' in internalData && (internalData as unknown as { status: string }).status === 'declined') {
+      return {
+        tool_use_id: toolUseID,
+        type: 'tool_result',
+        content: [{
+          type: 'text',
+          text: (internalData as unknown as { message: string }).message
+        }]
+      };
+    }
+    const crewName = (data as { crewName?: string }).crewName;
+    if (data.status === 'async_launched' && crewName) {
+      return {
+        tool_use_id: toolUseID,
+        type: 'tool_result',
+        content: [{
+          type: 'text',
+          text: `${crewName} is working. Its result comes to you by itself, together with the others you started in this message. Use the Crew tool to read its work or message it. Don't repeat its work. Do anything else that is yours to do; if nothing is, end your turn with one short line.`
         }]
       };
     }

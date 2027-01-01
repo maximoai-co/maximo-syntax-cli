@@ -68,6 +68,7 @@ import { emitTaskProgress as emitTaskProgressEvent } from '../../utils/task/sdkP
 import { isInProcessTeammate } from '../../utils/teammateContext.js'
 import { getTokenCountFromUsage } from '../../utils/tokens.js'
 import { EXIT_PLAN_MODE_V2_TOOL_NAME } from '../ExitPlanModeTool/constants.js'
+import { CREW_TOOL_NAME } from '../CrewTool/constants.js'
 import { AGENT_TOOL_NAME, LEGACY_AGENT_TOOL_NAME } from './constants.js'
 import type { AgentDefinition } from './loadAgentsDir.js'
 export type ResolvedAgentTools = {
@@ -98,6 +99,10 @@ export function filterToolsForAgent({
       return true
     }
     if (allowAgentTool && toolMatchesName(tool, AGENT_TOOL_NAME)) {
+      return true
+    }
+    // The tool only exists with the crew on, and every agent on it needs it.
+    if (toolMatchesName(tool, CREW_TOOL_NAME)) {
       return true
     }
     // Allow ExitPlanMode for agents in plan mode (e.g., in-process teammates)

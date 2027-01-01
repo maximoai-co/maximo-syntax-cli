@@ -10,6 +10,8 @@ import { FILE_READ_TOOL_NAME } from '../FileReadTool/prompt.js'
 import { FILE_WRITE_TOOL_NAME } from '../FileWriteTool/prompt.js'
 import { GLOB_TOOL_NAME } from '../GlobTool/prompt.js'
 import { SEND_MESSAGE_TOOL_NAME } from '../SendMessageTool/constants.js'
+import { isCrewEnabled } from '../../services/crew/crew.js'
+import { CREW_TOOL_NAME } from '../CrewTool/constants.js'
 import { canContinueAgents } from './agentContinuation.js'
 import { AGENT_TOOL_NAME } from './constants.js'
 import {
@@ -70,6 +72,22 @@ export function shouldInjectAgentListInMessages(): boolean {
   if (isEnvDefinedFalsy(process.env.MAXIMO_SYNTAX_AGENT_LIST_IN_MESSAGES))
     return false
   return getFeatureValue_CACHED_MAY_BE_STALE('maximo_agent_list_attach', false)
+}
+
+/** How to work with a crew. Empty with the crew off, so nothing changes. */
+function crewSection(): string {
+  if (!isCrewEnabled()) return ''
+  return `
+
+## Your crew
+Agents you start work in the background, at the same time, while you stay free. You are the lead.
+- Start agents when a job splits into two or more independent parts that each take several steps (research several things, check several files, build separate pieces, review while building). Each one costs its own usage, so do quick or single-thread work yourself.
+- Start a whole group in ONE message. The user is asked once about the group when needed. If a call comes back saying the user wants it done without sub-agents, do the work yourself and don't ask again for this request.
+- Give each a short \`name\` for what it does ("pricing", "app-reviews"), a clear \`description\` (the user sees both), and a \`prompt\` with the whole task, what the others are doing, and which files are its own. Two agents never edit the same file.
+- Pick \`model\` and \`effort\` per agent: low effort for lookups and simple edits, higher for hard reasoning. Omit both to use yours.
+- Results arrive by themselves in a <task-notification>, a whole group together. Never poll or sleep. Pass run_in_background: false only when you can do nothing at all until that one agent is done.
+- Use ${CREW_TOOL_NAME} to see who is working, read their work, redirect one, or share a fact with all. Agents can message you and each other.
+- When results are in, check them, resolve conflicts, and answer the user yourself in one piece.`
 }
 
 export async function getPrompt(
@@ -348,10 +366,10 @@ Use only these exact \`model\` slugs (or "inherit"), and only the efforts listed
 ${catalogText}
 `
       : ''
-    return `${shared}
+    return `${shared}${crewSection()}
 
 Usage notes:${concurrencyNote}
-- The agent returns one message that the user does not see; summarise what matters for them.${bg}
+- The agent returns one message that the user does not see; summarise what matters for them.${isCrewEnabled() ? '' : bg}
 - ${canContinueAgents() ? `To continue an agent, use ${SEND_MESSAGE_TOOL_NAME} with its ID or name as \`to\`; it keeps its context. ` : ''}${forkEnabled ? 'A fresh agent (with subagent_type) starts without context: give it the whole task.' : 'Each new Agent call starts fresh: give it the whole task.'}
 - Say whether you want code written or research only. Use agents whose description says "proactively" without being asked; "in parallel" means one message with several ${AGENT_TOOL_NAME} calls.
 - isolation: "worktree" gives the agent its own git worktree.${teammateNote}${whenToForkSection}
@@ -361,7 +379,7 @@ Brief it like a colleague who hasn't seen this conversation: the goal and why, w
   }
 
   // Non-coordinator gets the full prompt with all sections
-  return `${shared}
+  return `${shared}${crewSection()}
 ${whenNotToUseSection}
 
 Usage notes:

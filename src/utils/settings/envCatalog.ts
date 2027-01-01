@@ -92,6 +92,8 @@ export const ENV_DESCRIPTIONS: Record<string, string> = {
   MAXIMO_API_KEY: 'Maximo API key for agents that name the maximo provider (maximo:<model>). Defaults to the saved Maximo sign-in.',
   MAXIMO_BASE_URL: 'Endpoint for the maximo provider in maximo:<model> (default https://api.maximoai.co/v1).',
   MAXIMO_SYNTAX_EXPLORE_PLAN_AGENTS: 'Turn the built-in read-only Explore and Plan sub-agents on (1) or off (0). Setting: explorePlanAgents.',
+  MAXIMO_SYNTAX_CREW: 'Let sub-agents work in the background as a crew: they and the main session can see, read and message each other with the Crew tool (off by default).',
+  MAXIMO_SYNTAX_CREW_APPROVAL: 'With the crew on, "ask" sends the host one crew_start request per group of sub-agents before they start.',
   MAXIMO_SYNTAX_MAX_CONCURRENT_AGENTS: 'Most sub-agents running at once (default 20; 0 means no cap). Setting: agentLimits.maxConcurrent.',
   MAXIMO_SYNTAX_AGENT_DEFAULT_MAX_TURNS: 'Turn limit for sub-agents that set none (default 200; 0 means none). Setting: agentLimits.defaultMaxTurns.',
   MAXIMO_SYNTAX_AGENT_TIMEOUT_MINUTES: 'Stop a sub-agent after this many minutes (off by default). Setting: agentLimits.timeoutMinutes.',

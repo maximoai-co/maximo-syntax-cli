@@ -302,6 +302,8 @@ import { unassignTeammateTasks } from "../utils/tasks.js";
 import { getRunningTasks } from "../utils/task/framework.js";
 import { isBackgroundTask } from "../tasks/types.js";
 import { stopTask } from "../tasks/stopTask.js";
+import { crew, isCrewEnabled } from "../services/crew/crew.js";
+import { isLocalAgentTask, killAllRunningAgentTasks, markAgentsNotified, queuePendingMessage } from "../tasks/LocalAgentTask/LocalAgentTask.js";
 import { drainSdkEvents } from "../utils/sdkEventQueue.js";
 import { initializeGrowthBook } from "../services/analytics/featureFlags.js";
 import { errorMessage, toError } from "../utils/errors.js";
@@ -1727,6 +1729,33 @@ function runHeadlessStreaming(
     }
   });
 
+  // Crew: live events go straight to the host, messages to the right inbox.
+  let crewAsks = process.env.MAXIMO_SYNTAX_CREW_APPROVAL === "ask";
+  const connectCrew = () =>
+    crew.connect(
+      {
+        emit: (event) =>
+          output.enqueue({
+            type: "system",
+            subtype: "crew",
+            ...event,
+            session_id: getSessionId(),
+            uuid: randomUUID(),
+          } as unknown as StdoutMessage),
+        ...(crewAsks
+          ? { approve: (request, signal) => structuredIO.requestCrewApproval(request, signal) }
+          : {}),
+      },
+      {
+        toAgent: (agentId, text) => queuePendingMessage(agentId, text, setAppState),
+        toMain: (text) => {
+          enqueue({ value: text, mode: "task-notification", priority: "next" });
+          void run();
+        },
+      }
+    );
+  if (isCrewEnabled()) connectCrew();
+
   const run = async () => {
     if (running) {
       return;
@@ -1786,7 +1815,34 @@ function runHeadlessStreaming(
     // notifications are drained by the subagent's mid-turn gate in query.ts.
     // Defined outside the try block so it's accessible in the post-finally
     // queue re-checks at the bottom of run().
-    const isMainThread = (cmd: QueuedCommand) => cmd.agentId === undefined;
+    // Crew: a finished agent's result waits for the rest of its group, so the
+    // main session wakes once. Only agents still running can hold one back.
+    const isHeldBack = (cmd: QueuedCommand): boolean => {
+      if (cmd.mode !== "task-notification" || typeof cmd.value !== "string" || !isCrewEnabled()) return false;
+      const id = cmd.value.match(/<task-id>([^<]+)<\/task-id>/)?.[1];
+      if (!id) return false;
+      const tasks = getAppState().tasks ?? {};
+      return crew.holdsResult(id, (other) => {
+        const task = tasks[other];
+        return isLocalAgentTask(task) && task.status === "running";
+      });
+    };
+    const isMainThread = (cmd: QueuedCommand) => cmd.agentId === undefined && !isHeldBack(cmd);
+    // Crew: an agent can finish at the very moment the main session ends its
+    // turn. Its result is then on its way (or already queued), so the turn is
+    // not over yet. The time limit only guards against a result that is lost.
+    const crewStillOwesResult = (): boolean => {
+      if (!isCrewEnabled()) return false;
+      const tasks = getAppState().tasks ?? {};
+      return crew.list().some((member) => {
+        const task = tasks[member.id];
+        if (!member.background || !isLocalAgentTask(task)) return false;
+        if (task.status === "running") return true;
+        return !task.notified && Date.now() - (member.endedAt ?? 0) < 30_000;
+      });
+    };
+    const crewHasNews = (): boolean =>
+      isCrewEnabled() && peek((cmd) => cmd.agentId === undefined && cmd.mode === "task-notification") !== undefined;
 
     try {
       let command: QueuedCommand | undefined;
@@ -1823,6 +1879,10 @@ function runHeadlessStreaming(
                 uuid: batch.findLast((c) => c.uuid)?.uuid ?? command.uuid,
               };
             }
+          } else if (command.mode === "task-notification" && isCrewEnabled()) {
+            // Everything the crew has to say at this moment is one turn.
+            const isNotice = (c: QueuedCommand) => isMainThread(c) && c.mode === "task-notification";
+            while (peek(isNotice)) batch.push(dequeue(isNotice)!);
           }
           const batchUuids = batch
             .map((c) => c.uuid)
@@ -1879,9 +1939,9 @@ function runHeadlessStreaming(
           // to ask() so the model sees the agent result and can act on it.
           // This matches TUI behavior where useQueueProcessor always feeds
           // notifications to the model regardless of coordinator mode.
-          if (command.mode === "task-notification") {
+          for (const notice of command.mode === "task-notification" ? batch : []) {
             const notificationText =
-              typeof command.value === "string" ? command.value : "";
+              typeof notice.value === "string" ? notice.value : "";
             // Parse the XML-formatted notification
             const taskIdMatch = notificationText.match(
               /<task-id>([^<]+)<\/task-id>/
@@ -1958,6 +2018,9 @@ function runHeadlessStreaming(
               });
             }
             // No continue -- fall through to ask() so the model processes the result
+          }
+          if (command.mode === "task-notification" && batch.length > 1) {
+            command = { ...command, value: joinPromptValues(batch.map((c) => c.value)) };
           }
 
           const input = command.value;
@@ -2077,6 +2140,7 @@ function runHeadlessStreaming(
               // maximo.ai sees progress and the connection stays alive
               // while blocked on permission requests.
               forwardMessagesToBridge();
+              if (isCrewEnabled()) crew.observeMain(message as Parameters<typeof crew.observeMain>[0]);
 
               if (message.type === "result") {
                 // Flush pending SDK events so they appear before result on the stream.
@@ -2092,7 +2156,9 @@ function runHeadlessStreaming(
                       (t.type === "local_agent" ||
                         t.type === "local_workflow") &&
                       isBackgroundTask(t)
-                  )
+                  ) ||
+                  crewStillOwesResult() ||
+                  crewHasNews()
                 ) {
                   heldBackResult = message;
                 } else {
@@ -2239,7 +2305,7 @@ function runHeadlessStreaming(
           const state = getAppState();
           const hasRunningBg = getRunningTasks(state).some(
             (t) => isBackgroundTask(t) && t.type !== "in_process_teammate"
-          );
+          ) || crewStillOwesResult();
           const hasMainThreadQueued = peek(isMainThread) !== undefined;
           if (hasRunningBg || hasMainThreadQueued) {
             waitingForAgents = true;
@@ -2625,7 +2691,21 @@ function runHeadlessStreaming(
           suggestionState.abortController = null;
           suggestionState.lastEmitted = null;
           suggestionState.pendingSuggestion = null;
+          // Stopping the main session stops its crew. Their results must not
+          // wake it again, so they are marked as already told.
+          if (isCrewEnabled()) {
+            for (const member of crew.working()) markAgentsNotified(member.id, setAppState);
+            killAllRunningAgentTasks(getAppState().tasks ?? {}, setAppState);
+          }
           sendControlResponseSuccess(message);
+        } else if (message.request.subtype === "set_crew") {
+          crewAsks = message.request.approval === "ask";
+          connectCrew();
+          sendControlResponseSuccess(message);
+        } else if (message.request.subtype === "crew_message") {
+          const sent = crew.send({ person: true }, message.request.to, message.request.text);
+          if (sent.delivered.length > 0) sendControlResponseSuccess(message, { delivered: sent.delivered });
+          else sendControlResponseError(message, sent.finished ? "finished" : "not_found");
         } else if (message.request.subtype === "end_session") {
           logForDebugging(
             `[print.ts] end_session received, reason=${
