@@ -4,10 +4,10 @@ import {
 } from "src/services/analytics/index.js";
 import { saveGlobalConfig } from "src/utils/config.js";
 import {
-  CODE_REVIEW_PLUGIN_WORKFLOW_CONTENT,
+  syntaxWorkflow,
+  validateSecretName,
   PR_BODY,
   PR_TITLE,
-  WORKFLOW_CONTENT,
 } from "../../constants/github-app.js";
 import { openBrowser } from "../../utils/browser.js";
 import { execFileNoThrow } from "../../utils/execFileNoThrow.js";
@@ -19,7 +19,6 @@ async function createWorkflowFile(
   branchName: string,
   workflowPath: string,
   workflowContent: string,
-  secretName: string,
   message: string,
   context?: {
     useCurrentRepo?: boolean;
@@ -40,21 +39,7 @@ async function createWorkflowFile(
     fileSha = checkFileResult.stdout.trim();
   }
 
-  let content = workflowContent;
-  if (secretName === "MAXIMO_SYNTAX_OAUTH_TOKEN") {
-    // For OAuth tokens, use the maximo_syntax_oauth_token parameter
-    content = workflowContent.replace(
-      /anthropic_api_key: \$\{\{ secrets\.ANTHROPIC_API_KEY \}\}/g,
-      `maximo_syntax_oauth_token: \${{ secrets.MAXIMO_SYNTAX_OAUTH_TOKEN }}`
-    );
-  } else if (secretName !== "ANTHROPIC_API_KEY") {
-    // For other custom secret names, keep using anthropic_api_key parameter
-    content = workflowContent.replace(
-      /anthropic_api_key: \$\{\{ secrets\.ANTHROPIC_API_KEY \}\}/g,
-      `anthropic_api_key: \${{ secrets.${secretName} }}`
-    );
-  }
-  const base64Content = Buffer.from(content).toString("base64");
+  const base64Content = Buffer.from(workflowContent).toString("base64");
 
   const apiParams = [
     "api",
@@ -62,7 +47,7 @@ async function createWorkflowFile(
     "PUT",
     `repos/${repoName}/contents/${workflowPath}`,
     "-f",
-    `message=${fileSha ? `"Update ${message}"` : `"${message}"`}`,
+    `message=${fileSha ? "Update " : ""}${message}`,
     "-f",
     `content=${base64Content}`,
     "-f",
@@ -101,7 +86,7 @@ async function createWorkflowFile(
       "\n\nNeed help? Common issues:\n" +
       "· Permission denied → Run: gh auth refresh -h github.com -s repo,workflow\n" +
       "· Not authorized → Ensure you have admin access to the repository\n" +
-      "· For manual setup → Visit: https://github.com/anthropics/claude-code-action";
+      "· For manual setup → Visit: https://github.com/maximoai-co/maximo-syntax-cli#github-actions";
 
     throw new Error(
       `Failed to create workflow file ${workflowPath}: ${createFileResult.stderr}${helpText}`
@@ -124,13 +109,14 @@ export async function setupGitHubActions(
   }
 ) {
   try {
+    validateSecretName(secretName);
     logEvent("maximo_setup_github_actions_started", {
       skip_workflow: skipWorkflow,
       has_api_key: !!apiKeyOrOAuthToken,
-      using_default_secret_name: secretName === "ANTHROPIC_API_KEY",
-      selected_claude_workflow: selectedWorkflows.includes("maximo"),
-      selected_claude_review_workflow:
-        selectedWorkflows.includes("claude-review"),
+      using_default_secret_name: secretName === "MAXIMO_API_KEY",
+      selected_maximo_workflow: selectedWorkflows.includes("maximo"),
+      selected_maximo_review_workflow:
+        selectedWorkflows.includes("maximo-review"),
       ...context,
     });
 
@@ -196,7 +182,7 @@ export async function setupGitHubActions(
     if (!skipWorkflow) {
       updateProgress();
       // Create new branch
-      branchName = `add-claude-github-actions-${Date.now()}`;
+      branchName = `add-maximo-github-actions-${Date.now()}`;
       const createBranchResult = await execFileNoThrow("gh", [
         "api",
         "--method",
@@ -226,15 +212,15 @@ export async function setupGitHubActions(
       if (selectedWorkflows.includes("maximo")) {
         workflows.push({
           path: ".github/workflows/maximo.yml",
-          content: WORKFLOW_CONTENT,
-          message: "Maximo PR Assistant workflow",
+          content: syntaxWorkflow(false, secretName),
+          message: "Maximo Syntax mention workflow",
         });
       }
 
-      if (selectedWorkflows.includes("claude-review")) {
+      if (selectedWorkflows.includes("maximo-review")) {
         workflows.push({
-          path: ".github/workflows/claude-code-review.yml",
-          content: CODE_REVIEW_PLUGIN_WORKFLOW_CONTENT,
+          path: ".github/workflows/maximo-review.yml",
+          content: syntaxWorkflow(true, secretName),
           message: "Maximo Syntax Review workflow",
         });
       }
@@ -245,7 +231,6 @@ export async function setupGitHubActions(
           branchName,
           workflow.path,
           workflow.content,
-          secretName,
           workflow.message,
           context
         );
@@ -259,11 +244,9 @@ export async function setupGitHubActions(
         "secret",
         "set",
         secretName,
-        "--body",
-        apiKeyOrOAuthToken,
         "--repo",
         repoName,
-      ]);
+      ], { input: apiKeyOrOAuthToken });
       if (setSecretResult.code !== 0) {
         logEvent("maximo_setup_github_actions_failed", {
           reason:
@@ -276,7 +259,7 @@ export async function setupGitHubActions(
           "\n\nNeed help? Common issues:\n" +
           "· Permission denied → Run: gh auth refresh -h github.com -s repo\n" +
           "· Not authorized → Ensure you have admin access to the repository\n" +
-          "· For manual setup → Visit: https://github.com/anthropics/claude-code-action";
+          "· For manual setup → Visit: https://github.com/maximoai-co/maximo-syntax-cli#github-actions";
 
         throw new Error(
           `Failed to set API key secret: ${
@@ -301,10 +284,10 @@ export async function setupGitHubActions(
       has_api_key: !!apiKeyOrOAuthToken,
       auth_type:
         authType as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      using_default_secret_name: secretName === "ANTHROPIC_API_KEY",
-      selected_claude_workflow: selectedWorkflows.includes("maximo"),
-      selected_claude_review_workflow:
-        selectedWorkflows.includes("claude-review"),
+      using_default_secret_name: secretName === "MAXIMO_API_KEY",
+      selected_maximo_workflow: selectedWorkflows.includes("maximo"),
+      selected_maximo_review_workflow:
+        selectedWorkflows.includes("maximo-review"),
       ...context,
     });
     saveGlobalConfig((current) => ({

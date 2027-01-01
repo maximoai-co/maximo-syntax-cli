@@ -15,7 +15,7 @@ interface ApiKeyStepProps {
   selectedOption?: "existing" | "new" | "oauth";
   onSelectOption?: (option: "existing" | "new" | "oauth") => void;
 }
-export function ApiKeyStep(t0) {
+export function ApiKeyStep(t0: ApiKeyStepProps) {
   const $ = _c(55);
   const {
     existingApiKey,
@@ -173,7 +173,7 @@ export function ApiKeyStep(t0) {
   if ($[26] === Symbol.for("react.memo_cache_sentinel")) {
     t10 = (
       <Box flexDirection="column" marginBottom={1}>
-        <Text bold={true}>Install GitHub App</Text>
+        <Text bold={true}>Set up GitHub Actions</Text>
         <Text dimColor={true}>Choose API key</Text>
       </Box>
     );
@@ -208,7 +208,7 @@ export function ApiKeyStep(t0) {
       <Box marginBottom={1}>
         <Text>
           {selectedOption === "oauth" ? color("success", theme)("> ") : "  "}
-          Create a long-lived token with your Maximo subscription
+          Create a seven-day Maximo sign-in token
         </Text>
       </Box>
     );
@@ -257,7 +257,7 @@ export function ApiKeyStep(t0) {
         onPaste={onApiKeyChange}
         focus={true}
         placeholder={
-          "sk-ant\u2026 (Create a new key at https://maximoai.co/platform/keys)"
+          "Maximo API key"
         }
         mask="*"
         columns={terminalSize.columns}

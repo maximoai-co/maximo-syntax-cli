@@ -11,7 +11,6 @@ import type { KeyboardEvent } from "../../ink/events/keyboard-event.js";
 import { setClipboard } from "../../ink/termio/osc.js";
 import { Box, Link, Text } from "../../ink.js";
 import { OAuthService } from "../../services/oauth/index.js";
-import { saveOAuthTokensIfNeeded } from "../../utils/auth.js";
 import { logError } from "../../utils/log.js";
 interface OAuthFlowStepProps {
   onSuccess: (token: string) => void;
@@ -128,7 +127,6 @@ export function OAuthFlowStep({
           loginWithMaximoAi: true,
           // Always use Maximo AI for subscription tokens
           inferenceOnly: true,
-          expiresIn: 365 * 24 * 60 * 60, // 1 year
         }
       );
 
@@ -137,12 +135,7 @@ export function OAuthFlowStep({
         state: "processing",
       });
 
-      // OAuthFlowStep creates inference-only tokens for GitHub Actions, not a
-      // replacement login. Use saveOAuthTokensIfNeeded directly to avoid
-      // performLogout which would destroy the user's existing auth session.
-      saveOAuthTokensIfNeeded(result);
-
-      // For OAuth flow, the access token can be used as an API key
+      // This token belongs to the workflow. Keep the interactive session intact.
       const timer1 = setTimeout(
         (setOAuthStatus_0, accessToken, onSuccess_0, timersRef_0) => {
           setOAuthStatus_0({
@@ -318,7 +311,7 @@ export function OAuthFlowStep({
       {oauthStatus.state === "starting" && (
         <Box flexDirection="column" gap={1} paddingBottom={1}>
           <Text bold>Create Authentication Token</Text>
-          <Text dimColor>Creating a long-lived token for GitHub Actions</Text>
+          <Text dimColor>Creating a seven-day token for GitHub Actions</Text>
         </Box>
       )}
       {/* Show header for non-starting states (to avoid duplicate with inline header)*/}
@@ -327,7 +320,7 @@ export function OAuthFlowStep({
         oauthStatus.state !== "processing" && (
           <Box key="header" flexDirection="column" gap={1} paddingBottom={1}>
             <Text bold>Create Authentication Token</Text>
-            <Text dimColor>Creating a long-lived token for GitHub Actions</Text>
+            <Text dimColor>Creating a seven-day token for GitHub Actions</Text>
           </Box>
         )}
       {/* Show URL when paste prompt is visible */}

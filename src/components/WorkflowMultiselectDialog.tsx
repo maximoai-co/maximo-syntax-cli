@@ -22,7 +22,7 @@ const WORKFLOWS: WorkflowOption[] = [
     label: "@Maximo Syntax - Tag @maximo in issues and PR comments",
   },
   {
-    value: "claude-review" as const,
+    value: "maximo-review" as const,
     label: "Maximo Syntax Review - Automated code review on new PRs",
   },
 ];
@@ -44,13 +44,13 @@ function renderInputGuide(exitState: ExitState): React.ReactNode {
     </Byline>
   );
 }
-export function WorkflowMultiselectDialog(t0) {
+export function WorkflowMultiselectDialog(t0: Props) {
   const $ = _c(14);
   const { onSubmit, defaultSelections } = t0;
   const [showError, setShowError] = useState(false);
   let t1;
   if ($[0] !== onSubmit) {
-    t1 = (selectedValues) => {
+    t1 = (selectedValues: Workflow[]) => {
       if (selectedValues.length === 0) {
         setShowError(true);
         return;
@@ -89,9 +89,9 @@ export function WorkflowMultiselectDialog(t0) {
     t4 = (
       <Box>
         <Text dimColor={true}>
-          More workflow examples (issue triage, CI fixes, etc.) at:{" "}
-          <Link url="https://github.com/anthropics/claude-code-action/blob/main/examples/">
-            https://github.com/anthropics/claude-code-action/blob/main/examples/
+          Setup instructions{" "}
+          <Link url="https://github.com/maximoai-co/maximo-syntax-cli#github-actions">
+            https://github.com/maximoai-co/maximo-syntax-cli#github-actions
           </Link>
         </Text>
       </Box>
@@ -161,7 +161,7 @@ export function WorkflowMultiselectDialog(t0) {
   }
   return t8;
 }
-function _temp(workflow) {
+function _temp(workflow: WorkflowOption) {
   return {
     label: workflow.label,
     value: workflow.value,

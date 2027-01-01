@@ -1,20 +1,17 @@
-import { execa } from "execa";
 import React, { useCallback, useState } from "react";
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
 } from "src/services/analytics/index.js";
 import { WorkflowMultiselectDialog } from "../../components/WorkflowMultiselectDialog.js";
-import { GITHUB_ACTION_SETUP_DOCS_URL } from "../../constants/github-app.js";
+import { GITHUB_ACTION_SETUP_DOCS_URL, parseGitHubRepository } from "../../constants/github-app.js";
 import { useExitOnCtrlCDWithKeybindings } from "../../hooks/useExitOnCtrlCDWithKeybindings.js";
 import type { KeyboardEvent } from "../../ink/events/keyboard-event.js";
 import { Box } from "../../ink.js";
 import type { LocalJSXCommandOnDone } from "../../types/command.js";
-import {
-  getApiKey,
-  isAccountAuthEnabled,
-} from "../../utils/auth.js";
-import { openBrowser } from "../../utils/browser.js";
+import { isAccountAuthEnabled } from "../../utils/auth.js";
+import { getGlobalConfig } from "../../utils/config.js";
+import { getUsageKey } from "../../services/api/usageAuth.js";
 import { execFileNoThrow } from "../../utils/execFileNoThrow.js";
 import { getGithubRepo } from "../../utils/git.js";
 import { plural } from "../../utils/stringUtils.js";
@@ -42,25 +39,24 @@ const INITIAL_STATE: State = {
   currentWorkflowInstallStep: 0,
   warnings: [],
   secretExists: false,
-  secretName: "ANTHROPIC_API_KEY",
+  secretName: "MAXIMO_API_KEY",
   useExistingSecret: true,
   workflowExists: false,
-  selectedWorkflows: ["maximo", "claude-review"] as Workflow[],
-  selectedApiKeyOption: "new" as "existing" | "new" | "oauth",
-  authType: "api_key",
+  selectedWorkflows: ["maximo", "maximo-review"],
+  selectedApiKeyOption: "new",
 };
 function InstallGitHubApp(props: {
   onDone: (message: string) => void;
 }): React.ReactNode {
-  const [existingApiKey] = useState(() => getApiKey());
-  const [state, setState] = useState({
+  const [existingApiKey] = useState(() => getUsageKey(process.env, getGlobalConfig()) ?? null);
+  const [state, setState] = useState<State>({
     ...INITIAL_STATE,
     useExistingKey: !!existingApiKey,
-    selectedApiKeyOption: (existingApiKey
+    selectedApiKeyOption: existingApiKey
       ? "existing"
       : isAccountAuthEnabled()
       ? "oauth"
-      : "new") as "existing" | "new" | "oauth",
+      : "new",
   });
   useExitOnCtrlCDWithKeybindings();
   React.useEffect(() => {
@@ -70,11 +66,8 @@ function InstallGitHubApp(props: {
     const warnings: Warning[] = [];
 
     // Check if gh is installed
-    const ghVersionResult = await execa("gh --version", {
-      shell: true,
-      reject: false,
-    });
-    if (ghVersionResult.exitCode !== 0) {
+    const ghVersionResult = await execFileNoThrow("gh", ["--version"]);
+    if (ghVersionResult.code !== 0) {
       warnings.push({
         title: "GitHub CLI not found",
         message:
@@ -89,11 +82,8 @@ function InstallGitHubApp(props: {
     }
 
     // Check auth status
-    const authResult = await execa("gh auth status -a", {
-      shell: true,
-      reject: false,
-    });
-    if (authResult.exitCode !== 0) {
+    const authResult = await execFileNoThrow("gh", ["auth", "status", "--active"]);
+    if (authResult.code !== 0) {
       warnings.push({
         title: "GitHub CLI not authenticated",
         message: "GitHub CLI does not appear to be authenticated.",
@@ -164,7 +154,7 @@ function InstallGitHubApp(props: {
     }
   }, [state.step, checkGitHubCLI]);
   const runSetupGitHubActions = useCallback(
-    async (apiKeyOrOAuthToken: string | null, secretName: string) => {
+    async (apiKeyOrOAuthToken: string | null, secretName: string, authType: "api_key" | "oauth_token" = "api_key") => {
       setState((prev_1) => ({
         ...prev_1,
         step: "creating",
@@ -183,7 +173,7 @@ function InstallGitHubApp(props: {
           },
           state.workflowAction === "skip",
           state.selectedWorkflows,
-          state.authType,
+          authType,
           {
             useCurrentRepo: state.useCurrentRepo,
             workflowExists: state.workflowExists,
@@ -242,13 +232,8 @@ function InstallGitHubApp(props: {
       state.useCurrentRepo,
       state.workflowExists,
       state.secretExists,
-      state.authType,
     ]
   );
-  async function openGitHubAppInstallation() {
-    const installUrl = "https://github.com/apps/maximo";
-    await openBrowser(installUrl);
-  }
   async function checkRepositoryPermissions(repoName: string): Promise<{
     hasAccess: boolean;
     error?: string;
@@ -284,73 +269,25 @@ function InstallGitHubApp(props: {
       };
     }
   }
-  async function checkExistingWorkflowFile(
-    repoName_0: string
-  ): Promise<boolean> {
-    const checkFileResult = await execFileNoThrow("gh", [
-      "api",
-      `repos/${repoName_0}/contents/.github/workflows/maximo.yml`,
-      "--jq",
-      ".sha",
-    ]);
-    return checkFileResult.code === 0;
+  async function checkExistingWorkflowFile(repo: string): Promise<boolean> {
+    for (const name of ["maximo", "maximo-review"]) {
+      const result = await execFileNoThrow("gh", [
+        "api", `repos/${repo}/contents/.github/workflows/${name}.yml`, "--jq", ".sha",
+      ]);
+      if (result.code === 0) return true;
+    }
+    return false;
   }
   async function checkExistingSecret() {
-    const checkSecretsResult = await execFileNoThrow("gh", [
-      "secret",
-      "list",
-      "--app",
-      "actions",
-      "--repo",
-      state.selectedRepoName,
+    const result = await execFileNoThrow("gh", [
+      "secret", "list", "--app", "actions", "--repo", state.selectedRepoName,
     ]);
-    if (checkSecretsResult.code === 0) {
-      const lines = checkSecretsResult.stdout.split("\n");
-      const hasAnthropicKey = lines.some((line: string) => {
-        return /^ANTHROPIC_API_KEY\s+/.test(line);
-      });
-      if (hasAnthropicKey) {
-        setState((prev_6) => ({
-          ...prev_6,
-          secretExists: true,
-          step: "check-existing-secret",
-        }));
-      } else {
-        // No existing secret found
-        if (existingApiKey) {
-          // User has local key, skip to creating with it
-          setState((prev_7) => ({
-            ...prev_7,
-            apiKeyOrOAuthToken: existingApiKey,
-            useExistingKey: true,
-          }));
-          await runSetupGitHubActions(existingApiKey, state.secretName);
-        } else {
-          // No local key, go to API key step
-          setState((prev_8) => ({
-            ...prev_8,
-            step: "api-key",
-          }));
-        }
-      }
-    } else {
-      // Error checking secrets
-      if (existingApiKey) {
-        // User has local key, skip to creating with it
-        setState((prev_9) => ({
-          ...prev_9,
-          apiKeyOrOAuthToken: existingApiKey,
-          useExistingKey: true,
-        }));
-        await runSetupGitHubActions(existingApiKey, state.secretName);
-      } else {
-        // No local key, go to API key step
-        setState((prev_10) => ({
-          ...prev_10,
-          step: "api-key",
-        }));
-      }
-    }
+    const exists = result.code === 0 && /^MAXIMO_API_KEY\s+/m.test(result.stdout);
+    setState(prev => ({
+      ...prev,
+      secretExists: exists,
+      step: exists ? "check-existing-secret" : "api-key",
+    }));
   }
   const handleSubmit = async () => {
     if (state.step === "warnings") {
@@ -359,51 +296,35 @@ function InstallGitHubApp(props: {
       });
       setState((prev_11) => ({
         ...prev_11,
-        step: "install-app",
+        warnings: [],
+        step: prev_11.afterWarnings ?? "choose-repo",
       }));
-      setTimeout(openGitHubAppInstallation, 0);
     } else if (state.step === "choose-repo") {
-      let repoName_1 = state.useCurrentRepo
+      const candidate = state.useCurrentRepo
         ? state.currentRepo
         : state.selectedRepoName;
-      if (!repoName_1.trim()) {
+      const repoName = parseGitHubRepository(candidate);
+      if (!repoName) {
+        setState(prev => ({
+          ...prev,
+          step: "warnings",
+          afterWarnings: "choose-repo",
+          warnings: [{
+            title: "Invalid repository",
+            message: "Enter the GitHub owner and repository name.",
+            instructions: ["Use owner/repo or https://github.com/owner/repo"],
+          }],
+        }));
         return;
       }
       const repoWarnings: Warning[] = [];
-      if (repoName_1.includes("github.com")) {
-        const match = repoName_1.match(
-          /github\.com[:/]([^/]+\/[^/]+)(\.git)?$/
-        );
-        if (!match) {
-          repoWarnings.push({
-            title: "Invalid GitHub URL format",
-            message: "The repository URL format appears to be invalid.",
-            instructions: [
-              "Use format: owner/repo or https://github.com/owner/repo",
-              "Example: anthropics/claude-cli",
-            ],
-          });
-        } else {
-          repoName_1 = match[1]?.replace(/\.git$/, "") || "";
-        }
-      }
-      if (!repoName_1.includes("/")) {
-        repoWarnings.push({
-          title: "Repository format warning",
-          message: 'Repository should be in format "owner/repo"',
-          instructions: [
-            "Use format: owner/repo",
-            "Example: anthropics/claude-cli",
-          ],
-        });
-      }
-      const permissionCheck = await checkRepositoryPermissions(repoName_1);
+      const permissionCheck = await checkRepositoryPermissions(repoName);
       if (permissionCheck.error === "repository_not_found") {
         repoWarnings.push({
           title: "Repository not found",
-          message: `Repository ${repoName_1} was not found or you don't have access.`,
+          message: `Repository ${repoName} was not found or you don't have access.`,
           instructions: [
-            `Check that the repository name is correct: ${repoName_1}`,
+            `Check that the repository name is correct: ${repoName}`,
             "Ensure you have access to this repository",
             'For private repositories, make sure your GitHub token has the "repo" scope',
             "You can add the repo scope with: gh auth refresh -h github.com -s repo,workflow",
@@ -412,22 +333,23 @@ function InstallGitHubApp(props: {
       } else if (!permissionCheck.hasAccess) {
         repoWarnings.push({
           title: "Admin permissions required",
-          message: `You might need admin permissions on ${repoName_1} to set up GitHub Actions.`,
+          message: `You might need admin permissions on ${repoName} to set up GitHub Actions.`,
           instructions: [
-            "Repository admins can install GitHub Apps and set secrets",
+            "Repository admins can configure GitHub Actions and set secrets",
             "Ask a repository admin to run this command if setup fails",
             "Alternatively, you can use the manual setup instructions",
           ],
         });
       }
-      const workflowExists = await checkExistingWorkflowFile(repoName_1);
+      const workflowExists = await checkExistingWorkflowFile(repoName);
       if (repoWarnings.length > 0) {
         const allWarnings = [...state.warnings, ...repoWarnings];
         setState((prev_12) => ({
           ...prev_12,
-          selectedRepoName: repoName_1,
+          selectedRepoName: repoName,
           workflowExists,
           warnings: allWarnings,
+          afterWarnings: "install-app",
           step: "warnings",
         }));
       } else {
@@ -436,11 +358,10 @@ function InstallGitHubApp(props: {
         });
         setState((prev_13) => ({
           ...prev_13,
-          selectedRepoName: repoName_1,
+          selectedRepoName: repoName,
           workflowExists,
           step: "install-app",
         }));
-        setTimeout(openGitHubAppInstallation, 0);
       }
     } else if (state.step === "install-app") {
       logEvent("maximo_install_github_app_step_completed", {
@@ -470,10 +391,9 @@ function InstallGitHubApp(props: {
         await runSetupGitHubActions(null, state.secretName);
       } else {
         // User wants to use a new secret name with their API key
-        await runSetupGitHubActions(state.apiKeyOrOAuthToken, state.secretName);
+        setState(prev => ({ ...prev, step: "api-key" }));
       }
     } else if (state.step === "api-key") {
-      // In the new flow, api-key step only appears when user has no existing key
       // They either entered a new key or will create OAuth token
       if (state.selectedApiKeyOption === "oauth") {
         // OAuth flow already handled by handleCreateOAuthToken
@@ -505,43 +425,7 @@ function InstallGitHubApp(props: {
         useExistingKey: state.selectedApiKeyOption === "existing",
       }));
 
-      // Check if ANTHROPIC_API_KEY secret already exists
-      const checkSecretsResult_0 = await execFileNoThrow("gh", [
-        "secret",
-        "list",
-        "--app",
-        "actions",
-        "--repo",
-        state.selectedRepoName,
-      ]);
-      if (checkSecretsResult_0.code === 0) {
-        const lines_0 = checkSecretsResult_0.stdout.split("\n");
-        const hasAnthropicKey_0 = lines_0.some((line_0: string) => {
-          return /^ANTHROPIC_API_KEY\s+/.test(line_0);
-        });
-        if (hasAnthropicKey_0) {
-          logEvent("maximo_install_github_app_step_completed", {
-            step: "api-key" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-          });
-          setState((prev_18) => ({
-            ...prev_18,
-            secretExists: true,
-            step: "check-existing-secret",
-          }));
-        } else {
-          logEvent("maximo_install_github_app_step_completed", {
-            step: "api-key" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-          });
-          // No existing secret, proceed to creating
-          await runSetupGitHubActions(apiKeyToUse, state.secretName);
-        }
-      } else {
-        logEvent("maximo_install_github_app_step_completed", {
-          step: "api-key" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-        });
-        // Error checking secrets, proceed anyway
-        await runSetupGitHubActions(apiKeyToUse, state.secretName);
-      }
+      await runSetupGitHubActions(apiKeyToUse, state.secretName);
     }
   };
   const handleRepoUrlChange = (value: string) => {
@@ -576,16 +460,16 @@ function InstallGitHubApp(props: {
       logEvent("maximo_install_github_app_step_completed", {
         step: "oauth-flow" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       });
+      const secretName = state.secretName && state.secretName !== "MAXIMO_API_KEY"
+        ? state.secretName : "MAXIMO_SYNTAX_OAUTH_TOKEN";
       setState((prev_23) => ({
         ...prev_23,
-        apiKeyOrOAuthToken: token,
         useExistingKey: false,
-        secretName: "MAXIMO_SYNTAX_OAUTH_TOKEN",
-        authType: "oauth_token",
+        secretName,
       }));
-      void runSetupGitHubActions(token, "MAXIMO_SYNTAX_OAUTH_TOKEN");
+      void runSetupGitHubActions(token, secretName, "oauth_token");
     },
-    [runSetupGitHubActions]
+    [runSetupGitHubActions, state.secretName]
   );
   const handleOAuthCancel = useCallback(() => {
     setState((prev_24) => ({
@@ -617,7 +501,7 @@ function InstallGitHubApp(props: {
     setState((prev_28) => ({
       ...prev_28,
       useExistingSecret,
-      secretName: useExistingSecret ? "ANTHROPIC_API_KEY" : "",
+      secretName: useExistingSecret ? "MAXIMO_API_KEY" : "",
     }));
   };
   const handleWorkflowAction = async (action: "update" | "skip" | "exit") => {
@@ -632,17 +516,10 @@ function InstallGitHubApp(props: {
       ...prev_29,
       workflowAction: action,
     }));
-    if (action === "skip" || action === "update") {
-      // Check if user has existing local API key
-      if (existingApiKey) {
-        await checkExistingSecret();
-      } else {
-        // No local key, go straight to API key step
-        setState((prev_30) => ({
-          ...prev_30,
-          step: "api-key",
-        }));
-      }
+    if (action === "update") {
+      setState(prev => ({ ...prev, step: "select-workflows" }));
+    } else {
+      await checkExistingSecret();
     }
   };
   function handleDismissKeyDown(e: KeyboardEvent): void {
@@ -654,8 +531,8 @@ function InstallGitHubApp(props: {
       state.step === "success"
         ? "GitHub Actions setup complete!"
         : state.error
-        ? `Couldn't install GitHub App: ${state.error}\nFor manual setup instructions, see: ${GITHUB_ACTION_SETUP_DOCS_URL}`
-        : `GitHub App installation failed\nFor manual setup instructions, see: ${GITHUB_ACTION_SETUP_DOCS_URL}`
+        ? `Couldn't configure GitHub Actions: ${state.error}\nFor manual setup instructions, see: ${GITHUB_ACTION_SETUP_DOCS_URL}`
+        : `GitHub Actions setup failed\nFor manual setup instructions, see: ${GITHUB_ACTION_SETUP_DOCS_URL}`
     );
   }
   switch (state.step) {
@@ -760,16 +637,7 @@ function InstallGitHubApp(props: {
               ...prev_31,
               selectedWorkflows,
             }));
-            // Check if user has existing local API key
-            if (existingApiKey) {
-              void checkExistingSecret();
-            } else {
-              // No local key, go straight to API key step
-              setState((prev_32) => ({
-                ...prev_32,
-                step: "api-key",
-              }));
-            }
+            void checkExistingSecret();
           }}
         />
       );

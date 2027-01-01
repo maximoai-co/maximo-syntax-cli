@@ -10,7 +10,7 @@ interface CreatingStepProps {
   skipWorkflow?: boolean;
   selectedWorkflows: Workflow[];
 }
-export function CreatingStep(t0) {
+export function CreatingStep(t0: CreatingStepProps) {
   const $ = _c(10);
   const {
     currentWorkflowInstallStep,
@@ -36,14 +36,14 @@ export function CreatingStep(t0) {
   const progressSteps = t2;
   let t3;
   if ($[6] === Symbol.for("react.memo_cache_sentinel")) {
-    t3 = <Box flexDirection="column" marginBottom={1}><Text bold={true}>Install GitHub App</Text><Text dimColor={true}>Create GitHub Actions workflow</Text></Box>;
+    t3 = <Box flexDirection="column" marginBottom={1}><Text bold={true}>Set up GitHub Actions</Text><Text dimColor={true}>Create GitHub Actions workflow</Text></Box>;
     $[6] = t3;
   } else {
     t3 = $[6];
   }
   let t4;
   if ($[7] !== currentWorkflowInstallStep || $[8] !== progressSteps) {
-    t4 = <><Box flexDirection="column" borderStyle="round" paddingX={1}>{t3}{progressSteps.map((stepText, index) => {
+    t4 = <><Box flexDirection="column" borderStyle="round" paddingX={1}>{t3}{progressSteps.map((stepText: string, index: number) => {
           let status = "pending";
           if (index < currentWorkflowInstallStep) {
             status = "completed";

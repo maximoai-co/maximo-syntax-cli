@@ -1,144 +1,103 @@
-export const PR_TITLE = "Add Maximo Syntax GitHub Workflow";
+import { version } from "../../package.json";
 
 export const GITHUB_ACTION_SETUP_DOCS_URL =
-  "https://github.com/anthropics/claude-code-action/blob/main/docs/setup.md";
+  "https://github.com/maximoai-co/maximo-syntax-cli#github-actions";
+export const PR_TITLE = "Set up Maximo Syntax for GitHub Actions";
+export const PR_BODY = `This change runs [Maximo Syntax](https://maximoai.co/syntax) in GitHub Actions.
 
-export const WORKFLOW_CONTENT = `name: Maximo Syntax
+Review the triggers and repository permissions before merging. The selected workflows send issue text or the pull request diff to Maximo AI and post the response as a comment. They run without a checkout or local tools, using a repository secret for authentication.
 
-on:
-  issue_comment:
+[Setup and configuration](${GITHUB_ACTION_SETUP_DOCS_URL})`;
+
+export function parseGitHubRepository(value: string): string | null {
+  const repo = value.trim()
+    .replace(/^(?:https?:\/\/github\.com\/|git@github\.com:)/i, "")
+    .replace(/\/$/, "")
+    .replace(/\.git$/i, "");
+  return /^[a-z0-9-]+\/(?!\.{1,2}$)[a-z0-9_.-]+$/i.test(repo) ? repo : null;
+}
+
+export function validateSecretName(name: string): void {
+  if (!/^[A-Z_][A-Z0-9_]*$/i.test(name) || /^GITHUB_/i.test(name)) {
+    throw new Error("Choose a valid GitHub Actions secret name.");
+  }
+}
+
+const mentions = `  issue_comment:
     types: [created]
   pull_request_review_comment:
     types: [created]
   issues:
     types: [opened, assigned]
   pull_request_review:
-    types: [submitted]
+    types: [submitted]`;
 
-jobs:
-  claude:
-    if: |
-      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
-      (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
-      issues: read
-      id-token: write
-      actions: read # Required for Maximo to read CI results on PRs
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
+const review = `  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]`;
 
-      - name: Run Maximo Syntax
-        id: claude
-        uses: anthropics/claude-code-action@v1
-        with:
-          anthropic_api_key: \${{ secrets.ANTHROPIC_API_KEY }}
-
-          # This is an optional setting that allows Maximo to read CI results on PRs
-          additional_permissions: |
-            actions: read
-
-          # Optional: Give a custom prompt to Maximo. If this is not specified, Maximo will perform the instructions specified in the comment that tagged it.
-          # prompt: 'Update the pull request description to include a summary of changes.'
-
-          # Optional: Add claude_args to customize behavior and configuration
-          # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
-          # or https://code.maximo.com/docs/en/cli-reference for available options
-          # claude_args: '--allowed-tools Bash(gh pr:*)'
-
-`;
-
-export const PR_BODY = `## 🤖 Installing Maximo Syntax GitHub App
-
-This PR adds a GitHub Actions workflow that enables Maximo Syntax integration in our repository.
-
-### What is Maximo Syntax?
-
-[Maximo Syntax](https://maximo.com/claude-code) is an AI coding agent that can help with:
-- Bug fixes and improvements  
-- Documentation updates
-- Implementing new features
-- Code reviews and suggestions
-- Writing tests
-- And more!
-
-### How it works
-
-Once this PR is merged, we'll be able to interact with Maximo by mentioning @maximo in a pull request or issue comment.
-Once the workflow is triggered, Maximo will analyze the comment and surrounding context, and execute on the request in a GitHub action.
-
-### Important Notes
-
-- **This workflow won't take effect until this PR is merged**
-- **@maximo mentions won't work until after the merge is complete**
-- The workflow runs automatically whenever Maximo is mentioned in PR or issue comments
-- Maximo gets access to the entire PR or issue context including files, diffs, and previous comments
-
-### Security
-
-- Our Anthropic API key is securely stored as a GitHub Actions secret
-- Only users with write access to the repository can trigger the workflow
-- All Maximo runs are stored in the GitHub Actions run history
-- Maximo's default tools are limited to reading/writing files and interacting with our repo by creating comments, branches, and commits.
-- We can add more allowed tools by adding them to the workflow file like:
-
-\`\`\`
-allowed_tools: Bash(npm install),Bash(npm run build),Bash(npm run lint),Bash(npm run test)
-\`\`\`
-
-There's more information in the [Maximo Syntax action repo](https://github.com/anthropics/claude-code-action).
-
-After merging this PR, let's try mentioning @maximo in a comment on any PR to get started!`;
-
-export const CODE_REVIEW_PLUGIN_WORKFLOW_CONTENT = `name: Maximo Syntax Review
+// Pass event text through files, never interpolate it into a shell program.
+// Keep the GitHub token out of the model step and the model key out of gh.
+export function syntaxWorkflow(isReview: boolean, secretName: string): string {
+  validateSecretName(secretName);
+  const condition = isReview
+    ? "!github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository"
+    : `contains(github.event.comment.body || github.event.review.body || github.event.issue.body, '@maximo') ||
+      (github.event_name == 'issues' && contains(github.event.issue.title, '@maximo'))`;
+  return `name: Maximo Syntax${isReview ? " Review" : ""}
 
 on:
-  pull_request:
-    types: [opened, synchronize, ready_for_review, reopened]
-    # Optional: Only run on specific file changes
-    # paths:
-    #   - "src/**/*.ts"
-    #   - "src/**/*.tsx"
-    #   - "src/**/*.js"
-    #   - "src/**/*.jsx"
+${isReview ? review : mentions}
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
 
 jobs:
-  claude-review:
-    # Optional: Filter by PR author
-    # if: |
-    #   github.event.pull_request.user.login == 'external-contributor' ||
-    #   github.event.pull_request.user.login == 'new-developer' ||
-    #   github.event.pull_request.author_association == 'FIRST_TIME_CONTRIBUTOR'
-
+  syntax:
+    if: |
+      ${condition}
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
-      issues: read
-      id-token: write
-
+    timeout-minutes: 10
+    env:
+      NUMBER: \${{ github.event.issue.number || github.event.pull_request.number }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Prepare request
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          set -euo pipefail
+          permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$GITHUB_ACTOR/permission" --jq .permission)
+          case "$permission" in admin|write|maintain) ;; *) exit 0 ;; esac
+          ${isReview
+            ? 'echo "Review this diff for bugs. Cite the relevant file and line." > request.txt'
+            : 'jq -r \'[.issue.title, .pull_request.title, .issue.body, .review.body, .comment.body] | map(select(. != null)) | join("\\n")\' "$GITHUB_EVENT_PATH" > request.txt'}
+          if jq -e '.pull_request or .issue.pull_request' "$GITHUB_EVENT_PATH" >/dev/null; then
+            gh pr diff "$NUMBER" --repo "$GITHUB_REPOSITORY" >> request.txt
+          fi
+          echo "SYNTAX_READY=true" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        if: env.SYNTAX_READY == 'true'
         with:
-          fetch-depth: 1
-
-      - name: Run Maximo Syntax Review
-        id: claude-review
-        uses: anthropics/claude-code-action@v1
-        with:
-          anthropic_api_key: \${{ secrets.ANTHROPIC_API_KEY }}
-          plugin_marketplaces: 'https://github.com/anthropics/claude-code.git'
-          plugins: 'code-review@claude-code-plugins'
-          prompt: '/code-review:code-review \${{ github.repository }}/pull/\${{ github.event.pull_request.number }}'
-          # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
-          # or https://code.maximo.com/docs/en/cli-reference for available options
-
+          node-version: 22
+      - name: Install Maximo Syntax
+        if: env.SYNTAX_READY == 'true'
+        run: npm install -g @maximoai/maximo-syntax-cli@${version}
+      - name: Ask Maximo Syntax
+        if: env.SYNTAX_READY == 'true'
+        env:
+          MAXIMO_SYNTAX_SUBPROCESS_ENV_SCRUB: "1"
+          MAXIMO_SYNTAX_USE_OPENAI: "1"
+          OPENAI_API_KEY: \${{ secrets.${secretName} }}
+          OPENAI_BASE_URL: https://api.maximoai.co/v1
+          OPENAI_MODEL: \${{ vars.MAXIMO_MODEL || 'maximo-atlas-1.6' }}
+        run: |
+          test -n "$OPENAI_API_KEY"
+          maximo --bare --tools "" --max-turns 1 --no-session-persistence -p < request.txt > reply.md
+      - name: Post response
+        if: env.SYNTAX_READY == 'true'
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file reply.md
 `;
+}

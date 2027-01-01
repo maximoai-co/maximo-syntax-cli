@@ -7,7 +7,7 @@ interface ErrorStepProps {
   errorReason?: string;
   errorInstructions?: string[];
 }
-export function ErrorStep(t0) {
+export function ErrorStep(t0: ErrorStepProps) {
   const $ = _c(15);
   const {
     error,
@@ -16,7 +16,7 @@ export function ErrorStep(t0) {
   } = t0;
   let t1;
   if ($[0] === Symbol.for("react.memo_cache_sentinel")) {
-    t1 = <Box flexDirection="column" marginBottom={1}><Text bold={true}>Install GitHub App</Text></Box>;
+    t1 = <Box flexDirection="column" marginBottom={1}><Text bold={true}>Set up GitHub Actions</Text></Box>;
     $[0] = t1;
   } else {
     t1 = $[0];
@@ -79,6 +79,6 @@ export function ErrorStep(t0) {
   }
   return t8;
 }
-function _temp(instruction, index) {
+function _temp(instruction: string, index: number) {
   return <Box key={index} marginLeft={2}><Text dimColor={true}>• </Text><Text>{instruction}</Text></Box>;
 }

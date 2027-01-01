@@ -6,7 +6,7 @@ interface ExistingWorkflowStepProps {
   repoName: string;
   onSelectAction: (action: "update" | "skip" | "exit") => void;
 }
-export function ExistingWorkflowStep(t0) {
+export function ExistingWorkflowStep(t0: ExistingWorkflowStepProps) {
   const $ = _c(16);
   const { repoName, onSelectAction } = t0;
   let t1;
@@ -32,7 +32,7 @@ export function ExistingWorkflowStep(t0) {
   const options = t1;
   let t2;
   if ($[1] !== onSelectAction) {
-    t2 = (value) => {
+    t2 = (value: string) => {
       onSelectAction(value as "update" | "skip" | "exit");
     };
     $[1] = onSelectAction;
@@ -109,9 +109,9 @@ export function ExistingWorkflowStep(t0) {
     t8 = (
       <Box marginTop={1}>
         <Text dimColor={true}>
-          View the latest workflow template at:{" "}
+          Setup instructions{" "}
           <Text color="maximo">
-            https://github.com/anthropics/claude-code-action/blob/main/examples/maximo.yml
+            https://github.com/maximoai-co/maximo-syntax-cli#github-actions
           </Text>
         </Text>
       </Box>

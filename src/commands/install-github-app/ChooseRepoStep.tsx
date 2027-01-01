@@ -12,7 +12,7 @@ interface ChooseRepoStepProps {
   onToggleUseCurrentRepo: (useCurrentRepo: boolean) => void;
   onSubmit: () => void;
 }
-export function ChooseRepoStep(t0) {
+export function ChooseRepoStep(t0: ChooseRepoStepProps) {
   const $ = _c(49);
   const {
     currentRepo,
@@ -123,7 +123,7 @@ export function ChooseRepoStep(t0) {
   useKeybindings(t7, t8);
   let t9;
   if ($[20] === Symbol.for("react.memo_cache_sentinel")) {
-    t9 = <Box flexDirection="column" marginBottom={1}><Text bold={true}>Install GitHub App</Text><Text dimColor={true}>Select GitHub repository</Text></Box>;
+    t9 = <Box flexDirection="column" marginBottom={1}><Text bold={true}>Set up GitHub Actions</Text><Text dimColor={true}>Select GitHub repository</Text></Box>;
     $[20] = t9;
   } else {
     t9 = $[20];

@@ -4,8 +4,8 @@ import { isEnvTruthy } from "../../utils/envUtils.js";
 const installGitHubApp = {
   type: "local-jsx",
   name: "install-github-app",
-  description: "Set up Maximo GitHub Actions for a repository",
-  availability: ["claude-ai", "console"],
+  description: "Set up Maximo Syntax in GitHub Actions",
+  availability: ["maximo-ai", "console"],
   isEnabled: () => !isEnvTruthy(process.env.DISABLE_INSTALL_GITHUB_APP_COMMAND),
   load: () => import("./install-github-app.js"),
 } satisfies Command;
