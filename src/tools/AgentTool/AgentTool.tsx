@@ -71,7 +71,8 @@ import { filterAgentsByMcpRequirements, hasRequiredMcpServers, isBuiltInAgent } 
 import { getPrompt } from './prompt.js';
 import { runAgent } from './runAgent.js';
 import { crew, isCrewEnabled } from '../../services/crew/crew.js';
-import { resolveAppliedEffort } from '../../utils/effort.js';
+import { atlasDefaultEffort } from '../../utils/atlasEffort.js';
+import { modelSupportsEffort, resolveAppliedEffort } from '../../utils/effort.js';
 import { renderGroupedAgentToolUse, renderToolResultMessage, renderToolUseErrorMessage, renderToolUseMessage, renderToolUseProgressMessage, renderToolUseRejectedMessage, renderToolUseTag, userFacingName, userFacingNameBackgroundColor } from './UI.js';
 
 const CREW_DECLINED = 'The user wants this done without sub-agents. Do the work yourself, one step at a time, and do not start sub-agents again for this request.';
@@ -468,7 +469,9 @@ export const AgentTool = buildTool({
     let crewMember: ReturnType<typeof crew.join> | undefined;
     const crewGroup = assistantMessage?.message?.id ?? assistantMessage?.uuid ?? 'group';
     const appliedEffort = () => {
-      const level = resolveAppliedEffort(resolvedAgentModel, requestedEffort ?? selectedAgent.effort ?? appState.effortValue);
+      // A model whose efforts are unknown is sent none, and Atlas then gets its
+      // default (openaiShim): what is shown is what goes out.
+      const level = modelSupportsEffort(resolvedAgentModel) ? resolveAppliedEffort(resolvedAgentModel, requestedEffort ?? selectedAgent.effort ?? appState.effortValue) : atlasDefaultEffort(resolvedAgentModel);
       return level === undefined ? undefined : String(level);
     };
     if (onCrew) {

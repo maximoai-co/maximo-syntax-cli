@@ -40,6 +40,46 @@ describe('names', () => {
   })
 })
 
+describe('a request that failed', () => {
+  const failed = (text: string) => ({ ...assistant('e1', [{ type: 'text', text: `API Error: ${text}` }]), isApiErrorMessage: true })
+  test('is not the answer of an agent that was stopped', () => {
+    const { crew, join, events } = make()
+    join('a', 'Hotels')
+    crew.observe('a', assistant('m1', [{ type: 'text', text: 'Starting now.' }]))
+    crew.observe('a', failed('This operation was aborted'))
+    crew.finish('a', 'stopped')
+    const end = events.find((e) => e.event === 'end') as { status: string; result: string; error?: string }
+    expect(end).toMatchObject({ status: 'stopped', result: 'Starting now.' })
+    expect(end.error).toBeUndefined()
+  })
+  test('ends the agent as failed, and one it got over does not', () => {
+    const { crew, join, events } = make()
+    join('a', 'Hotels')
+    join('b', 'Prices')
+    crew.observe('a', failed('429 busy'))
+    crew.finish('a', 'done')
+    crew.observe('b', failed('429 busy'))
+    crew.observe('b', assistant('m2', [{ type: 'text', text: 'Found them.' }]))
+    crew.finish('b', 'done')
+    const ends = events.filter((e) => e.event === 'end') as Array<{ status: string; result: string; error?: string }>
+    expect(ends[0]).toMatchObject({ status: 'failed', error: '429 busy' })
+    expect(ends[1]).toMatchObject({ status: 'done', result: 'Found them.' })
+  })
+})
+
+describe('tokens', () => {
+  test('count a streamed reply by the numbers it got at its end', () => {
+    const { crew, join, events } = make()
+    join('a', 'Hotels')
+    const reply = assistant('m1', [{ type: 'text', text: 'Hi' }], { input_tokens: 0, output_tokens: 0 })
+    crew.observe('a', reply)
+    reply.message.usage = { input_tokens: 400, output_tokens: 20 }
+    crew.finish('a', 'done')
+    const end = events.find((e) => e.event === 'end') as { stats: { tokens: number } }
+    expect(end.stats.tokens).toBe(420)
+  })
+})
+
 describe('messages', () => {
   test('reach a working agent, everyone else, or the main session', () => {
     const { crew, inbox, main, join, events } = make()

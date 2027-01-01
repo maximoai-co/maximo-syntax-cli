@@ -151,6 +151,8 @@ type UsageLike = {
 type MessageLike = {
   type: string
   uuid?: string
+  /** Written by Syntax when a request failed, not by the model. */
+  isApiErrorMessage?: boolean
   message?: { id?: string; content?: unknown; usage?: UsageLike }
 }
 
@@ -224,7 +226,10 @@ export class Crew {
   private readonly notes: CrewNote[] = []
   private readonly groups = new Map<string, Group>()
   private readonly waiters = new Map<string, Set<() => void>>()
-  private readonly usage = new Map<string, Map<string, UsageLike>>()
+  /** Each response's own message, not a copy of its usage: a streamed one gets its final counts after it was seen. */
+  private readonly usage = new Map<string, Map<string, { usage?: UsageLike }>>()
+  /** The last request of an agent failed, in Syntax's words. */
+  private readonly failures = new Map<string, string>()
   private readonly main: { texts: string[]; steps: CrewStep[] } = { texts: [], steps: [] }
   private mainStreaming = false
   private host: CrewHost = {}
@@ -439,14 +444,19 @@ export class Crew {
     const member = this.members.get(id)
     if (!member || !message.message) return
     if (message.type === 'assistant') {
+      const content = Array.isArray(message.message.content) ? message.message.content : []
+      // A failed request is how the run ended, not something the agent said.
+      if (message.isApiErrorMessage) {
+        this.failures.set(id, textOf(content).replace(/^API Error:\s*/i, '').trim())
+        return
+      }
+      this.failures.delete(id)
       const key = message.message.id ?? message.uuid ?? ''
       if (message.message.usage) {
         let seen = this.usage.get(id)
         if (!seen) this.usage.set(id, (seen = new Map()))
-        seen.set(key, message.message.usage)
-        member.tokens = totalTokens(seen)
+        seen.set(key, message.message)
       }
-      const content = Array.isArray(message.message.content) ? message.message.content : []
       const text = textOf(content).trim()
       if (text) {
         member.texts.push(text)
@@ -484,6 +494,12 @@ export class Crew {
   finish(id: string, status: Exclude<CrewStatus, 'working'>, error?: string): void {
     const member = this.members.get(id)
     if (!member || member.status !== 'working') return
+    // The run ends by itself after a request that failed for good.
+    const failure = this.failures.get(id)
+    if (failure !== undefined && (status === 'done' || status === 'partial')) {
+      status = 'failed'
+      error ??= failure || 'The request failed.'
+    }
     member.status = status
     member.closing = true
     member.endedAt = this.now()
@@ -503,6 +519,8 @@ export class Crew {
   }
 
   private stats(m: CrewMember): CrewStats {
+    const seen = this.usage.get(m.id)
+    if (seen) m.tokens = totalTokens(seen)
     return { tokens: m.tokens, tool_uses: m.stepCount, duration_ms: (m.endedAt ?? this.now()) - m.startedAt }
   }
 
@@ -685,6 +703,7 @@ export class Crew {
     this.groups.clear()
     this.waiters.clear()
     this.usage.clear()
+    this.failures.clear()
     this.notes.length = 0
     this.main.texts.length = 0
     this.main.steps.length = 0
@@ -706,10 +725,10 @@ function workText(name: string, head: string, steps: CrewStep[], texts: string[]
 }
 
 /** Input is cumulative per response, so the latest counts; output adds up. */
-function totalTokens(responses: Map<string, UsageLike>): number {
+function totalTokens(responses: Map<string, { usage?: UsageLike }>): number {
   let input = 0
   let output = 0
-  for (const u of responses.values()) {
+  for (const { usage: u = {} } of responses.values()) {
     input = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) || input
     output += u.output_tokens ?? 0
   }
