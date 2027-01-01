@@ -254,7 +254,7 @@ export function MCPSettings(t0) {
       const serverTools_0 = t9;
       const defaultTab =
         viewState.server.transport === "maximoai-proxy"
-          ? "maximo.ai"
+          ? "Maximo AI"
           : "Maximo Syntax";
       if (viewState.server.transport === "stdio") {
         let t10;

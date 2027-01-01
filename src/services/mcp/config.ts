@@ -161,7 +161,7 @@ function getServerUrl(config: McpServerConfig): string | null {
 }
 
 /**
- * CCR proxy URL path markers. In remote sessions, maximo.ai connectors arrive
+ * CCR proxy URL path markers. In remote sessions, Maximo AI connectors arrive
  * via --mcp-config with URLs rewritten to route through the CCR/session-ingress
  * SHTTP proxy. The original vendor URL is preserved in the mcp_url query param
  * so the proxy knows where to forward. See api-go/ccr/internal/ccrshared/
@@ -265,11 +265,11 @@ export function dedupPluginMcpServers(
 }
 
 /**
- * Filter maximo.ai connectors, dropping any whose signature matches an enabled
+ * Filter Maximo AI connectors, dropping any whose signature matches an enabled
  * manually-configured server. Manual wins: a user who wrote .mcp.json or ran
  * `maximo mcp add` expressed higher intent than a connector toggled in the web UI.
  *
- * Connector keys are `maximo.ai <DisplayName>` so they never key-collide with
+ * Connector keys are `Maximo AI <DisplayName>` so they never key-collide with
  * manual servers in the merge — this content-based check catches the case where
  * both point at the same underlying URL (e.g. `mcp__slack__*` and
  * `mcp__claude_ai_Slack__*` both hitting mcp.slack.com, ~600 chars/turn wasted).
@@ -298,7 +298,7 @@ export function dedupMaximoAiMcpServers(
     const manualDup = sig !== null ? manualSigs.get(sig) : undefined;
     if (manualDup !== undefined) {
       logForDebugging(
-        `Suppressing maximo.ai connector "${name}": duplicates manually-configured "${manualDup}"`
+        `Suppressing Maximo AI connector "${name}": duplicates manually-configured "${manualDup}"`
       );
       suppressed.push({ name, duplicateOf: manualDup });
       continue;
@@ -1060,11 +1060,11 @@ export function getMcpConfigByName(name: string): ScopedMcpServerConfig | null {
 }
 
 /**
- * Get Maximo Syntax MCP configurations (excludes maximo.ai servers from the
+ * Get Maximo Syntax MCP configurations (excludes Maximo AI servers from the
  * returned set — they're fetched separately and merged by callers).
  * This is fast: only local file reads; no awaited network calls on the
  * critical path. The optional extraDedupTargets promise (e.g. the in-flight
- * maximo.ai connector fetch) is awaited only after loadAllPluginsCacheOnly() completes,
+ * Maximo AI connector fetch) is awaited only after loadAllPluginsCacheOnly() completes,
  * so the two overlap rather than serialize.
  * @returns Maximo Syntax server configurations with appropriate scopes
  */
@@ -1255,7 +1255,7 @@ export async function getMaximoCodeMcpConfigs(
 }
 
 /**
- * Get all MCP configurations across all scopes, including maximo.ai servers.
+ * Get all MCP configurations across all scopes, including Maximo AI servers.
  * This may be slow due to network calls - use getMaximoCodeMcpConfigs() for fast startup.
  * @returns All server configurations with appropriate scopes
  */
@@ -1263,15 +1263,15 @@ export async function getAllMcpConfigs(): Promise<{
   servers: Record<string, ScopedMcpServerConfig>;
   errors: PluginError[];
 }> {
-  // In enterprise mode, don't load maximo.ai servers (enterprise has exclusive control)
+  // In enterprise mode, don't load Maximo AI servers (enterprise has exclusive control)
   if (doesEnterpriseMcpConfigExist()) {
     return getMaximoCodeMcpConfigs();
   }
 
-  // Kick off the maximo.ai fetch before getMaximoCodeMcpConfigs so it overlaps
+  // Kick off the Maximo AI fetch before getMaximoCodeMcpConfigs so it overlaps
   // with loadAllPluginsCacheOnly() inside. Memoized — the awaited call below is a cache hit.
   const maximoaiPromise = fetchMaximoAIMcpConfigsIfEligible();
-  const { servers: claudeCodeServers, errors } = await getMaximoCodeMcpConfigs(
+  const { servers: configuredServers, errors } = await getMaximoCodeMcpConfigs(
     {},
     maximoaiPromise
   );
@@ -1279,16 +1279,16 @@ export async function getAllMcpConfigs(): Promise<{
     await maximoaiPromise
   );
 
-  // Suppress maximo.ai connectors that duplicate an enabled manual server.
-  // Keys never collide (`slack` vs `maximo.ai Slack`) so the merge below
+  // Suppress Maximo AI connectors that duplicate an enabled manual server.
+  // Keys never collide (`slack` vs `Maximo AI Slack`) so the merge below
   // won't catch this — need content-based dedup by URL signature.
   const { servers: dedupedMaximoAi } = dedupMaximoAiMcpServers(
     maximoaiMcpServers,
-    claudeCodeServers
+    configuredServers
   );
 
-  // Merge with maximo.ai having lowest precedence
-  const servers = Object.assign({}, dedupedMaximoAi, claudeCodeServers);
+  // Merge with Maximo AI having lowest precedence
+  const servers = Object.assign({}, dedupedMaximoAi, configuredServers);
 
   return { servers, errors };
 }

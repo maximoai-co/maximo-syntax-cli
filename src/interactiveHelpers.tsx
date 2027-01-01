@@ -139,7 +139,7 @@ export async function showSetupScreens(
   permissionMode: PermissionMode,
   allowDangerouslySkipPermissions: boolean,
   commands?: Command[],
-  claudeInChrome?: boolean,
+  enableBrowserBridge?: boolean,
   devChannels?: ChannelEntry[]
 ): Promise<boolean> {
   if (
@@ -314,7 +314,7 @@ export async function showSetupScreens(
 
   // Show Chrome onboarding for first-time Maximo in Chrome users
   if (
-    claudeInChrome &&
+    enableBrowserBridge &&
     !getGlobalConfig().hasCompletedMaximoInChromeOnboarding
   ) {
     const { MaximoInChromeOnboarding } = await import(

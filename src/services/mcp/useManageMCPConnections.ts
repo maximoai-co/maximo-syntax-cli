@@ -556,7 +556,7 @@ export function useManageMCPConnections(
   // Re-runs on session change (/clear) and on /reload-plugins (pluginReconnectKey).
   // On plugin reload, also disconnects stale plugin MCP servers (scope 'dynamic')
   // that no longer appear in configs — prevents ghost tools from disabled plugins.
-  // Skip maximo.ai dedup here to avoid blocking on the network fetch; the connect
+  // Skip Maximo AI dedup here to avoid blocking on the network fetch; the connect
   // useEffect below runs immediately after and dedups before connecting.
   const sessionId = getSessionId();
   useEffect(() => {
@@ -644,12 +644,12 @@ export function useManageMCPConnections(
   ]);
 
   // Load MCP configs and connect to servers
-  // Two-phase loading: Maximo Syntax configs first (fast), then maximo.ai configs (may be slow)
+  // Two-phase loading: Maximo Syntax configs first (fast), then Maximo AI configs (may be slow)
   useEffect(() => {
     let cancelled = false;
 
     async function loadAndConnectMcpConfigs() {
-      // Clear maximo.ai MCP cache so we fetch fresh configs with current auth
+      // Clear Maximo AI MCP cache so we fetch fresh configs with current auth
       // state. This is important when authVersion changes (e.g., after login/
       // logout). Kick off the fetch now so it overlaps with loadAllPlugins()
       // inside getMaximoCodeMcpConfigs; it's awaited only at the dedup step.
@@ -663,9 +663,9 @@ export function useManageMCPConnections(
       }
 
       // Phase 1: Load Maximo Syntax configs. Plugin MCP servers that duplicate a
-      // --mcp-config entry or a maximo.ai connector are suppressed here so they
+      // --mcp-config entry or a Maximo AI connector are suppressed here so they
       // don't connect alongside the connector in Phase 2.
-      const { servers: claudeCodeConfigs, errors: mcpErrors } =
+      const { servers: configuredServers, errors: mcpErrors } =
         isStrictMcpConfig
           ? { servers: {}, errors: [] }
           : await getMaximoCodeMcpConfigs(dynamicMcpConfig, maximoaiPromise);
@@ -674,7 +674,7 @@ export function useManageMCPConnections(
       // Add MCP errors to plugin errors for UI visibility (deduplicated)
       addErrorsToAppState(setAppState, mcpErrors);
 
-      const configs = { ...claudeCodeConfigs, ...dynamicMcpConfig };
+      const configs = { ...configuredServers, ...dynamicMcpConfig };
 
       // Start connecting to Maximo Syntax servers (don't wait - runs concurrently with Phase 2)
       // Filter out disabled servers to avoid unnecessary connection attempts
@@ -691,7 +691,7 @@ export function useManageMCPConnections(
         );
       });
 
-      // Phase 2: Await maximo.ai configs (started above; memoized — no second fetch)
+      // Phase 2: Await Maximo AI configs (started above; memoized — no second fetch)
       let maximoaiConfigs: Record<string, ScopedMcpServerConfig> = {};
       if (!isStrictMcpConfig) {
         maximoaiConfigs = filterMcpServersByPolicy(
@@ -699,8 +699,8 @@ export function useManageMCPConnections(
         ).allowed;
         if (cancelled) return;
 
-        // Suppress maximo.ai connectors that duplicate an enabled manual server.
-        // Keys never collide (`slack` vs `maximo.ai Slack`) so the merge below
+        // Suppress Maximo AI connectors that duplicate an enabled manual server.
+        // Keys never collide (`slack` vs `Maximo AI Slack`) so the merge below
         // won't catch this — need content-based dedup by URL signature.
         if (Object.keys(maximoaiConfigs).length > 0) {
           const { servers: dedupedMaximoAi } = dedupMaximoAiMcpServers(
@@ -711,7 +711,7 @@ export function useManageMCPConnections(
         }
 
         if (Object.keys(maximoaiConfigs).length > 0) {
-          // Add maximo.ai servers as pending immediately so they show up in UI
+          // Add Maximo AI servers as pending immediately so they show up in UI
           setAppState((prevState) => {
             const existingServerNames = new Set(
               prevState.mcp.clients.map((c) => c.name)
@@ -747,7 +747,7 @@ export function useManageMCPConnections(
           ).catch((error) => {
             logMCPError(
               "useManageMcpConnections",
-              `Failed to get maximo.ai MCP resources: ${errorMessage(error)}`
+              `Failed to get Maximo AI MCP resources: ${errorMessage(error)}`
             );
           });
         }

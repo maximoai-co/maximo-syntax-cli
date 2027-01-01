@@ -29,7 +29,7 @@ async function _temp() {
       key: "chrome-requires-subscription",
       jsx: (
         <Text color="error">
-          Maximo in Chrome requires a maximo.ai subscription
+          Maximo in Chrome requires a Maximo AI subscription
         </Text>
       ),
       priority: "immediate",

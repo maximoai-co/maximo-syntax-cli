@@ -562,7 +562,7 @@ export async function teleportResumeCodeSession(
           "no_access_token" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       });
       throw new Error(
-        "Maximo Syntax web sessions require authentication with a Maximo.ai account. API key authentication is not sufficient. Please run /login to authenticate, or check your authentication status with /status."
+        "Maximo Syntax web sessions require authentication with a Maximo AI account. API key authentication is not sufficient. Please run /login to authenticate, or check your authentication status with /status."
       );
     }
 
@@ -719,7 +719,7 @@ async function handleTeleportPrerequisites(
 }
 
 /**
- * Creates a remote Maximo.ai session with error handling and UI feedback.
+ * Creates a remote Maximo AI session with error handling and UI feedback.
  * Shows prerequisite error dialog in the existing root if needed.
  * @param root The existing Ink root to render dialogs into
  * @param description The description/prompt for the new session (null for no initial prompt)
@@ -951,7 +951,7 @@ export async function pollRemoteSessionEvents(
 }
 
 /**
- * Creates a remote Maximo.ai session using the Sessions API.
+ * Creates a remote Maximo AI session using the Sessions API.
  *
  * Two source modes:
  * - GitHub (default): backend clones from the repo's origin URL. Requires a

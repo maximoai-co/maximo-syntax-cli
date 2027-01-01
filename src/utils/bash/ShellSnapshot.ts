@@ -357,7 +357,7 @@ async function getSnapshotScript(
     ? // we need to manually force alias expansion in bash - normally `getUserSnapshotContent` takes care of this
       'echo "shopt -s expand_aliases" >> "$SNAPSHOT_FILE"'
     : "";
-  const claudeCodeContent = await getMaximoCodeSnapshotContent();
+  const syntaxSnapshot = await getMaximoCodeSnapshotContent();
 
   const script = `SNAPSHOT_FILE=${quote([snapshotFilePath])}
       ${
@@ -377,7 +377,7 @@ async function getSnapshotScript(
 
       ${userContent}
 
-      ${claudeCodeContent}
+      ${syntaxSnapshot}
 
       # Exit silently on success, only report errors
       if [ ! -f "$SNAPSHOT_FILE" ]; then

@@ -18,8 +18,8 @@ import { enableConfigs, getGlobalConfig, saveGlobalConfig } from "../config.js";
 import { logForDebugging } from "../debug.js";
 import { isEnvTruthy } from "../envUtils.js";
 import { getAllSocketPaths, getSecureSocketPath } from "./common.js";
+import { CHROME_EXTENSION_URL } from "./setupPortable.js";
 
-const EXTENSION_DOWNLOAD_URL = "https://maximo.ai/chrome";
 const BUG_REPORT_URL =
   "https://github.com/maximoai-co/maximo-syntax-cli/issues/new?labels=bug,chrome";
 
@@ -92,11 +92,11 @@ export function createChromeContext(
     clientTypeId: "maximo-syntax",
     onAuthenticationError: () => {
       logger.warn(
-        "Authentication error occurred. Please ensure you are logged into the Maximo browser extension with the same maximo.ai account as Maximo Syntax."
+        "Sign in to the browser extension with the account you use for Maximo Syntax."
       );
     },
     onToolCallDisconnected: () => {
-      return `Browser extension is not connected. Please ensure the Maximo browser extension is installed and running (${EXTENSION_DOWNLOAD_URL}), and that you are logged into maximo.ai with the same account as Maximo Syntax. If this is your first time connecting to Chrome, you may need to restart Chrome for the installation to take effect. If you continue to experience issues, please report a bug: ${BUG_REPORT_URL}`;
+      return `Browser extension disconnected. Check that the extension is installed (${CHROME_EXTENSION_URL}) and signed in. Restart Chrome after installing. If the problem continues, report it at ${BUG_REPORT_URL}.`;
     },
     onExtensionPaired: (deviceId: string, name: string) => {
       saveGlobalConfig((config) => {

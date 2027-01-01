@@ -164,17 +164,17 @@ export const getUserContext = memoize(
       (isBareMode() && getAdditionalDirectoriesForMaximoMd().length === 0);
     // Await the async I/O (readFile/readdir directory walk) so the event
     // loop yields naturally at the first fs.readFile.
-    const claudeMd = shouldDisableMaximoMd
+    const maximoMd = shouldDisableMaximoMd
       ? null
       : getMaximoMds(filterInjectedMemoryFiles(await getMemoryFiles()));
     // Cache for the auto-mode classifier (yoloClassifier.ts reads this
     // instead of importing maximomd.ts directly, which would create a
     // cycle through permissions/filesystem → permissions → yoloClassifier).
-    setCachedMaximoMdContent(claudeMd || null);
+    setCachedMaximoMdContent(maximoMd || null);
 
     logForDiagnosticsNoPII("info", "user_context_completed", {
       duration_ms: Date.now() - startTime,
-      maximomd_length: claudeMd?.length ?? 0,
+      maximomd_length: maximoMd?.length ?? 0,
       maximomd_disabled: Boolean(shouldDisableMaximoMd),
     });
 
@@ -186,7 +186,7 @@ export const getUserContext = memoize(
         : null;
 
     return {
-      ...(claudeMd && { claudeMd }),
+      ...(maximoMd && { maximoMd }),
       currentDate: `Today's date is ${getLocalISODate()}.`,
       ...(gitStatus && { gitStatus }),
     };

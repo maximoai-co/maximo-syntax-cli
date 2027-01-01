@@ -420,8 +420,8 @@ export type EnvContext = {
   isConductor: boolean;
   remoteEnvironmentType?: string;
   coworkerType?: string;
-  claudeCodeContainerId?: string;
-  claudeCodeRemoteSessionId?: string;
+  syntaxContainerId?: string;
+  syntaxRemoteSessionId?: string;
   tags?: string;
   isGithubAction: boolean;
   isMaximoCodeAction: boolean;
@@ -591,10 +591,10 @@ const buildEnvContext = memoize(async (): Promise<EnvContext> => {
     }),
     // Gated by feature flag to prevent leaking "coworkerType" string in external builds
     ...(process.env.MAXIMO_SYNTAX_CONTAINER_ID && {
-      claudeCodeContainerId: process.env.MAXIMO_SYNTAX_CONTAINER_ID,
+      syntaxContainerId: process.env.MAXIMO_SYNTAX_CONTAINER_ID,
     }),
     ...(process.env.MAXIMO_SYNTAX_REMOTE_SESSION_ID && {
-      claudeCodeRemoteSessionId: process.env.MAXIMO_SYNTAX_REMOTE_SESSION_ID,
+      syntaxRemoteSessionId: process.env.MAXIMO_SYNTAX_REMOTE_SESSION_ID,
     }),
     ...(process.env.MAXIMO_SYNTAX_TAGS && {
       tags: process.env.MAXIMO_SYNTAX_TAGS,
@@ -823,11 +823,11 @@ export function to1PEventFormat(
   if (envContext.remoteEnvironmentType) {
     env.remote_environment_type = envContext.remoteEnvironmentType;
   }
-  if (envContext.claudeCodeContainerId) {
-    env.maximo_syntax_container_id = envContext.claudeCodeContainerId;
+  if (envContext.syntaxContainerId) {
+    env.maximo_syntax_container_id = envContext.syntaxContainerId;
   }
-  if (envContext.claudeCodeRemoteSessionId) {
-    env.maximo_syntax_remote_session_id = envContext.claudeCodeRemoteSessionId;
+  if (envContext.syntaxRemoteSessionId) {
+    env.maximo_syntax_remote_session_id = envContext.syntaxRemoteSessionId;
   }
   if (envContext.tags) {
     env.tags = envContext.tags

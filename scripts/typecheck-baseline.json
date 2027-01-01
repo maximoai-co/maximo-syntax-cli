@@ -77,7 +77,6 @@
   "src/components/agents/new-agent-creation/wizard-steps/TypeStep.tsx": 4,
   "src/components/agents/ToolSelector.tsx": 31,
   "src/components/App.tsx": 1,
-  "src/components/ApproveApiKey.tsx": 3,
   "src/components/AutoModeOptInDialog.tsx": 5,
   "src/components/AutoUpdaterWrapper.tsx": 5,
   "src/components/AwsAuthStatusBox.tsx": 4,

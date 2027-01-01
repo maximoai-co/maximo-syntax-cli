@@ -469,14 +469,13 @@ async function* runAgentInner({
 
   // Read-only agents (Explore, Plan) don't act on commit/PR/lint rules from
   // MAXIMO.md — the main agent has full context and interprets their output.
-  // Dropping claudeMd here saves ~5-15 Gtok/week across 34M+ Explore spawns.
   // Explicit override.userContext from callers is preserved untouched.
   // Kill-switch defaults true; flip maximo_slim_subagent_maximomd=false to revert.
   const shouldOmitMaximoMd =
     agentDefinition.omitMaximoMd &&
     !override?.userContext &&
     getFeatureValue_CACHED_MAY_BE_STALE("maximo_slim_subagent_maximomd", true);
-  const { claudeMd: _omittedMaximoMd, ...userContextNoMaximoMd } =
+  const { maximoMd: _omittedMaximoMd, ...userContextNoMaximoMd } =
     baseUserContext;
   const resolvedUserContext = shouldOmitMaximoMd
     ? userContextNoMaximoMd

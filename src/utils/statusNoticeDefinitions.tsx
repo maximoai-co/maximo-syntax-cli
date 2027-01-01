@@ -159,7 +159,7 @@ const bothAuthMethodsNotice: StatusNoticeDefinition = {
           <Text color="warning">
             · Trying to use{" "}
             {authTokenInfo.source === "maximo.ai"
-              ? "maximo.ai"
+              ? "Maximo AI"
               : authTokenInfo.source}
             ?{" "}
             {apiKeySource === "ANTHROPIC_API_KEY"
@@ -171,7 +171,7 @@ const bothAuthMethodsNotice: StatusNoticeDefinition = {
           <Text color="warning">
             · Trying to use {apiKeySource}?{" "}
             {authTokenInfo.source === "maximo.ai"
-              ? "maximo /logout to sign out of maximo.ai."
+              ? "maximo /logout to sign out of Maximo AI."
               : `Unset the ${authTokenInfo.source} environment variable.`}
           </Text>
         </Box>

@@ -83,14 +83,14 @@ export function createMcpAuthTool(
       return { behavior: "allow", updatedInput: input };
     },
     async call(_input, context) {
-      // maximo.ai connectors use a separate auth flow (handleMaximoAIAuth in
+      // Maximo AI connectors use a separate auth flow (handleMaximoAIAuth in
       // MCPRemoteServerMenu) that we don't invoke programmatically here —
       // just point the user at /mcp.
       if (config.type === "maximoai-proxy") {
         return {
           data: {
             status: "unsupported" as const,
-            message: `This is a maximo.ai MCP connector. Ask the user to run /mcp and select "${serverName}" to authenticate.`,
+            message: `This is a Maximo AI MCP connector. Ask the user to run /mcp and select "${serverName}" to authenticate.`,
           },
         };
       }

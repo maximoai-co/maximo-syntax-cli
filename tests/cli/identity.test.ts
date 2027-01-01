@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { makeHome, mockEnv, repoRoot, runCli, startMockModel } from "../helpers/cliHarness.mjs";
 
@@ -27,13 +27,17 @@ test("help, version and a new session use Maximo Syntax by default", async () =>
     expect(help.code).toBe(0);
     expect(help.out).toContain("Maximo Syntax CLI");
     expect(help.out + help.err).not.toMatch(legacyBrand);
+    writeFileSync(join(home.home, "MAXIMO.md"), "Read the project checklist.");
     const result = await runCli(["-p", "Say hello"], opts);
     expect(result.code).toBe(0);
     expect(result.out.trim()).toBe("smoke-ok");
     expect(model.requests).toHaveLength(1);
     const system = model.requests[0].messages.filter((m: { role: string }) => m.role === "system");
     expect(JSON.stringify(system)).toContain("Maximo Syntax");
-    expect(JSON.stringify(system)).not.toMatch(legacyBrand);
+    const messages = JSON.stringify(model.requests[0].messages);
+    expect(messages).toContain("Read the project checklist.");
+    expect(messages).toContain("# maximoMd");
+    expect(messages).not.toMatch(legacyBrand);
   } finally {
     await model.close();
     home.cleanup();

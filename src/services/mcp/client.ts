@@ -338,7 +338,7 @@ function handleRemoteAuthFailure(
   const label: Record<typeof transportType, string> = {
     sse: "SSE",
     http: "HTTP",
-    "maximoai-proxy": "maximo.ai proxy",
+    "maximoai-proxy": "Maximo AI proxy",
   };
   logMCPDebug(
     name,
@@ -349,12 +349,12 @@ function handleRemoteAuthFailure(
 }
 
 /**
- * Fetch wrapper for maximo.ai proxy connections. Attaches the OAuth bearer
+ * Fetch wrapper for Maximo AI proxy connections. Attaches the OAuth bearer
  * token and retries once on 401 via handleOAuth401Error (force-refresh).
  *
  * The Messages API path has this retry (withRetry.ts, grove.ts) to handle
  * memoize-cache staleness and clock drift. Without the same here, a single
- * stale token mass-401s every maximo.ai connector and sticks them all in the
+ * stale token mass-401s every Maximo AI connector and sticks them all in the
  * 15-min needs-auth cache.
  */
 export function createMaximoAiProxyFetch(innerFetch: FetchLike): FetchLike {
@@ -363,7 +363,7 @@ export function createMaximoAiProxyFetch(innerFetch: FetchLike): FetchLike {
       await checkAndRefreshOAuthTokenIfNeeded();
       const currentTokens = getMaximoAIOAuthTokens();
       if (!currentTokens) {
-        throw new Error("No maximo.ai OAuth token available");
+        throw new Error("No Maximo AI OAuth token available");
       }
       // eslint-disable-next-line eslint-plugin-n/no-unsupported-features/node-builtins
       const headers = new Headers(init?.headers);
@@ -860,12 +860,12 @@ export const connectToServer = memoize(
       } else if (serverRef.type === "maximoai-proxy") {
         logMCPDebug(
           name,
-          `Initializing maximo.ai proxy transport for server ${serverRef.id}`
+          `Initializing Maximo AI proxy transport for server ${serverRef.id}`
         );
 
         const tokens = getMaximoAIOAuthTokens();
         if (!tokens) {
-          throw new Error("No maximo.ai OAuth token found");
+          throw new Error("No Maximo AI OAuth token found");
         }
 
         const oauthConfig = getOauthConfig();
@@ -873,7 +873,7 @@ export const connectToServer = memoize(
           oauthConfig.MCP_PROXY_URL
         }${oauthConfig.MCP_PROXY_PATH.replace("{server_id}", serverRef.id)}`;
 
-        logMCPDebug(name, `Using maximo.ai proxy at ${proxyUrl}`);
+        logMCPDebug(name, `Using Maximo AI proxy at ${proxyUrl}`);
 
         // eslint-disable-next-line eslint-plugin-n/no-unsupported-features/node-builtins
         const fetchWithAuth = createMaximoAiProxyFetch(globalThis.fetch);
@@ -895,7 +895,7 @@ export const connectToServer = memoize(
           new URL(proxyUrl),
           transportOptions
         );
-        logMCPDebug(name, `maximo.ai proxy transport created successfully`);
+        logMCPDebug(name, `Maximo AI proxy transport created successfully`);
       } else if (
         (serverRef.type === "stdio" || !serverRef.type) &&
         isMaximoInChromeMCPServer(name)
@@ -1107,7 +1107,7 @@ export const connectToServer = memoize(
         ) {
           logMCPDebug(
             name,
-            `maximo.ai proxy connection failed after ${elapsed}ms: ${error.message}`
+            `Maximo AI proxy connection failed after ${elapsed}ms: ${error.message}`
           );
           logMCPError(name, error);
 

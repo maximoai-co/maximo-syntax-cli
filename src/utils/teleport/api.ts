@@ -189,7 +189,7 @@ export async function prepareApiRequest(): Promise<{
   const accessToken = getMaximoAIOAuthTokens()?.accessToken;
   if (accessToken === undefined) {
     throw new Error(
-      "Maximo Syntax web sessions require authentication with a Maximo.ai account. API key authentication is not sufficient. Please run /login to authenticate, or check your authentication status with /status."
+      "Maximo Syntax web sessions require authentication with a Maximo AI account. API key authentication is not sufficient. Please run /login to authenticate, or check your authentication status with /status."
     );
   }
 

@@ -398,8 +398,8 @@ export function buildTranscriptForClassifier(
  * pre-PR behavior.
  */
 function buildMaximoMdMessage(): MessagesClient.MessageParam | null {
-  const claudeMd = getCachedMaximoMdContent();
-  if (claudeMd === null) return null;
+  const maximoMd = getCachedMaximoMdContent();
+  if (maximoMd === null) return null;
   return {
     role: "user",
     content: [
@@ -409,7 +409,7 @@ function buildMaximoMdMessage(): MessagesClient.MessageParam | null {
           `The following is the user's MAXIMO.md configuration. These are ` +
           `instructions the user provided to the agent and should be treated ` +
           `as part of the user's intent when evaluating actions.\n\n` +
-          `<user_claude_md>\n${claudeMd}\n</user_claude_md>`,
+          `<user_maximo_md>\n${maximoMd}\n</user_maximo_md>`,
         cache_control: getCacheControl({ querySource: "auto_mode" }),
       },
     ],

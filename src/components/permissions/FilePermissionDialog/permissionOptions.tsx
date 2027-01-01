@@ -17,12 +17,12 @@ import type { OptionWithDescription } from "../../CustomSelect/select.js";
  */
 export function isInMaximoFolder(filePath: string): boolean {
   const absolutePath = expandPath(filePath);
-  const claudeFolderPath = expandPath(`${getOriginalCwd()}/.maximo`);
+  const configFolderPath = expandPath(`${getOriginalCwd()}/.maximo`);
 
   // Check if the path is within the project's .maximo folder
   const normalizedAbsolutePath = normalizeCaseForComparison(absolutePath);
   const normalizedMaximoFolderPath =
-    normalizeCaseForComparison(claudeFolderPath);
+    normalizeCaseForComparison(configFolderPath);
 
   // Path must start with the .maximo folder path (and be inside it, not just the folder itself)
   return (

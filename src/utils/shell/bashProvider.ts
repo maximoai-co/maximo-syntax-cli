@@ -205,13 +205,13 @@ export async function createBashShellProvider(
       //
       // See tmuxSocket.ts for the full isolation architecture documentation.
       const commandUsesTmux = command.includes("tmux");
-      const claudeTmuxEnv = getMaximoTmuxEnv();
+      const sessionTmuxEnv = getMaximoTmuxEnv();
       const env: Record<string, string> = {};
       // CRITICAL: Override TMUX to isolate ALL tmux commands to Maximo's socket.
       // This is NOT the user's TMUX value - it points to Maximo's isolated socket.
       // When null (before socket initializes), user's TMUX is preserved.
-      if (claudeTmuxEnv) {
-        env.TMUX = claudeTmuxEnv;
+      if (sessionTmuxEnv) {
+        env.TMUX = sessionTmuxEnv;
       }
       if (currentSandboxTmpDir) {
         let posixTmpDir = currentSandboxTmpDir;

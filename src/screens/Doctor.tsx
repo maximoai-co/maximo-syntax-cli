@@ -671,21 +671,21 @@ export function Doctor(t0) {
   let t39;
   if ($[73] !== contextWarnings) {
     t39 = contextWarnings &&
-      (contextWarnings.claudeMdWarning ||
+      (contextWarnings.maximoMdWarning ||
         contextWarnings.agentWarning ||
         contextWarnings.mcpWarning) && (
         <Box flexDirection="column">
           <Text bold={true}>Context Usage Warnings</Text>
-          {contextWarnings.claudeMdWarning && (
+          {contextWarnings.maximoMdWarning && (
             <>
               <Text>
                 └{" "}
                 <Text color="warning">
-                  {figures.warning} {contextWarnings.claudeMdWarning.message}
+                  {figures.warning} {contextWarnings.maximoMdWarning.message}
                 </Text>
               </Text>
               <Text>{"  "}└ Files:</Text>
-              {contextWarnings.claudeMdWarning.details.map(_temp16)}
+              {contextWarnings.maximoMdWarning.details.map(_temp16)}
             </>
           )}
           {contextWarnings.agentWarning && (

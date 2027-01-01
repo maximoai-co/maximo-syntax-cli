@@ -233,13 +233,13 @@ export class DiagnosticTrackingService {
       const baselineDiagnostics = this.baseline.get(normalizedPath) || [];
 
       // Get the _claude_fs_right file if it exists
-      const claudeFsRightFile =
+      const rightFileDiagnostics =
         diagnosticsForMaximoFsRightUrisWithBaselinesMap.get(normalizedPath);
 
       // Determine which file to use based on the state of right file diagnostics
       let fileToUse = file;
 
-      if (claudeFsRightFile) {
+      if (rightFileDiagnostics) {
         const previousRightDiagnostics =
           this.rightFileDiagnosticsState.get(normalizedPath);
 
@@ -250,16 +250,16 @@ export class DiagnosticTrackingService {
           !previousRightDiagnostics ||
           !this.areDiagnosticArraysEqual(
             previousRightDiagnostics,
-            claudeFsRightFile.diagnostics
+            rightFileDiagnostics.diagnostics
           )
         ) {
-          fileToUse = claudeFsRightFile;
+          fileToUse = rightFileDiagnostics;
         }
 
         // Update our tracking of right file diagnostics
         this.rightFileDiagnosticsState.set(
           normalizedPath,
-          claudeFsRightFile.diagnostics
+          rightFileDiagnostics.diagnostics
         );
       }
 

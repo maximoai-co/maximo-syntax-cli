@@ -273,7 +273,7 @@ export function describeMcpConfigFilePath(scope: ConfigScope): string {
     case "enterprise":
       return getEnterpriseMcpFilePath();
     case "maximoai":
-      return "maximo.ai";
+      return "Maximo AI";
     default:
       return scope;
   }
@@ -292,7 +292,7 @@ export function getScopeLabel(scope: ConfigScope): string {
     case "enterprise":
       return "Enterprise config (managed by your organization)";
     case "maximoai":
-      return "maximo.ai config";
+      return "Maximo AI config";
     default:
       return scope;
   }
@@ -428,7 +428,7 @@ export function getMcpServerScopeFromToolName(
   // Look up server config
   const serverConfig = getMcpConfigByName(mcpInfo.serverName);
 
-  // Fallback: maximo.ai servers have normalized names starting with "claude_ai_"
+  // Fallback: Maximo AI servers have normalized names starting with "claude_ai_"
   // but aren't in getMcpConfigByName (they're fetched async separately)
   if (!serverConfig && mcpInfo.serverName.startsWith("claude_ai_")) {
     return "maximoai";

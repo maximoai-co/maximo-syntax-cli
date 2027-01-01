@@ -34,7 +34,7 @@ export type ContextWarning = {
 };
 
 export type ContextWarnings = {
-  claudeMdWarning: ContextWarning | null;
+  maximoMdWarning: ContextWarning | null;
   agentWarning: ContextWarning | null;
   mcpWarning: ContextWarning | null;
   unreachableRulesWarning: ContextWarning | null;
@@ -257,7 +257,7 @@ export async function checkContextWarnings(
   agentInfo: AgentDefinitionsResult | null,
   getToolPermissionContext: () => Promise<ToolPermissionContext>
 ): Promise<ContextWarnings> {
-  const [claudeMdWarning, agentWarning, mcpWarning, unreachableRulesWarning] =
+  const [maximoMdWarning, agentWarning, mcpWarning, unreachableRulesWarning] =
     await Promise.all([
       checkMaximoMdFiles(),
       checkAgentDescriptions(agentInfo),
@@ -266,7 +266,7 @@ export async function checkContextWarnings(
     ]);
 
   return {
-    claudeMdWarning,
+    maximoMdWarning,
     agentWarning,
     mcpWarning,
     unreachableRulesWarning,

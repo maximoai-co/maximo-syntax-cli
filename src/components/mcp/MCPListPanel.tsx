@@ -396,7 +396,7 @@ export function MCPListPanel(t0) {
   }
   let t23;
   if ($[51] !== accountServers || $[52] !== renderServerItem) {
-    t23 = accountServers.length > 0 && <Box flexDirection="column" marginBottom={1}><Box paddingLeft={2}><Text bold={true}>maximo.ai</Text></Box>{accountServers.map(server_5 => renderServerItem(server_5))}</Box>;
+    t23 = accountServers.length > 0 && <Box flexDirection="column" marginBottom={1}><Box paddingLeft={2}><Text bold={true}>Maximo AI</Text></Box>{accountServers.map(server_5 => renderServerItem(server_5))}</Box>;
     $[51] = accountServers;
     $[52] = renderServerItem;
     $[53] = t23;

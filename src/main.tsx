@@ -2009,7 +2009,7 @@ async function run(): Promise<CommanderCommand> {
         }
       }
 
-      // Extract Maximo in Chrome option and enforce maximo.ai subscriber check (unless user is ant)
+      // Extract Maximo in Chrome option and enforce Maximo AI subscriber check (unless user is ant)
       const chromeOpts = options as {
         chrome?: boolean;
       };
@@ -2159,7 +2159,7 @@ async function run(): Promise<CommanderCommand> {
       });
       void assertMinVersion();
 
-      // maximo.ai config fetch: -p mode only (interactive uses useManageMCPConnections
+      // Maximo AI config fetch: -p mode only (interactive uses useManageMCPConnections
       // two-phase loading). Kicked off here to overlap with setup(); awaited
       // before runHeadless so single-turn -p sees connectors. Skipped under
       // enterprise/strict MCP to preserve policy boundaries.
@@ -2169,7 +2169,7 @@ async function run(): Promise<CommanderCommand> {
         isNonInteractiveSession &&
         !strictMcpConfig &&
         !doesEnterpriseMcpConfigExist() &&
-        // --bare / SIMPLE: skip maximo.ai proxy servers (datadog, Gmail,
+        // --bare / SIMPLE: skip Maximo AI proxy servers (datadog, Gmail,
         // Slack, BigQuery, PubMed — 6-14s each to connect). Scripted calls
         // that need MCP pass --mcp-config explicitly.
         !isBareMode()
@@ -2177,7 +2177,7 @@ async function run(): Promise<CommanderCommand> {
               const { allowed, blocked } = filterMcpServersByPolicy(configs);
               if (blocked.length > 0) {
                 process.stderr.write(
-                  `Warning: maximo.ai MCP ${plural(
+                  `Warning: Maximo AI MCP ${plural(
                     blocked.length,
                     "server"
                   )} blocked by enterprise policy: ${blocked.join(", ")}\n`
@@ -2739,7 +2739,7 @@ async function run(): Promise<CommanderCommand> {
           void refreshPolicyLimits();
           // Clear user data cache BEFORE GrowthBook refresh so it picks up fresh credentials
           resetUserCache();
-          // Refresh GrowthBook after login to get updated feature flags (e.g., for maximo.ai MCPs)
+          // Refresh GrowthBook after login to get updated feature flags (e.g., for Maximo AI MCPs)
           refreshGrowthBookAfterAuthChange();
           // Clear any stale trusted device token then enroll for Remote Control.
           // Both self-gate on maximo_sessions_elevated_auth_enforcement internally
@@ -3247,14 +3247,14 @@ async function run(): Promise<CommanderCommand> {
         // message and turn-1 tool list both need configured MCP tools present.
         // Zero-server case is free via the early return in connectMcpBatch.
         // Connectors parallelize inside getMcpToolsCommandsAndResources
-        // (processBatched with Promise.all). maximo.ai is awaited too — its
+        // (processBatched with Promise.all). Maximo AI is awaited too — its
         // fetch was kicked off early (line ~2558) so only residual time blocks
-        // here. --bare skips maximo.ai entirely for perf-sensitive scripts.
+        // here. --bare skips Maximo AI entirely for perf-sensitive scripts.
         profileCheckpoint("before_connectMcp");
         await connectMcpBatch(regularMcpConfigs, "regular");
         profileCheckpoint("after_connectMcp");
-        // Dedup: suppress plugin MCP servers that duplicate a maximo.ai
-        // connector (connector wins), then connect maximo.ai servers.
+        // Dedup: suppress plugin MCP servers that duplicate a Maximo AI
+        // connector (connector wins), then connect Maximo AI servers.
         // Bounded wait — #23725 made this blocking so single-turn -p sees
         // connectors, but with 40+ slow connectors maximo_startup_perf p99
         // climbed to 76s. If fetch+connect doesn't finish in time, proceed;
@@ -3279,7 +3279,7 @@ async function run(): Promise<CommanderCommand> {
                 logForDebugging(
                   `[MCP] Lazy dedup: suppressing ${
                     suppressed.size
-                  } plugin server(s) that duplicate maximo.ai connectors: ${[
+                  } plugin server(s) that duplicate Maximo AI connectors: ${[
                     ...suppressed,
                   ].join(", ")}`
                 );
@@ -3316,11 +3316,11 @@ async function run(): Promise<CommanderCommand> {
                 });
               }
             }
-            // Suppress maximo.ai connectors that duplicate an enabled
+            // Suppress Maximo AI connectors that duplicate an enabled
             // manual server (URL-signature match). Plugin dedup above only
             // handles `plugin:*` keys; this catches manual `.mcp.json` entries.
             // plugin:* must be excluded here — step 1 already suppressed
-            // those (maximo.ai wins); leaving them in suppresses the
+            // those (Maximo AI wins); leaving them in suppresses the
             // connector too, and neither survives (gh-39974).
             const nonPluginConfigs = pickBy(
               regularMcpConfigs,
@@ -3347,7 +3347,7 @@ async function run(): Promise<CommanderCommand> {
         if (maximoaiTimer) clearTimeout(maximoaiTimer);
         if (maximoaiTimedOut) {
           logForDebugging(
-            `[MCP] maximo.ai connectors not ready after ${MAXIMO_AI_MCP_TIMEOUT_MS}ms — proceeding; background connection continues`
+            `[MCP] Maximo AI connectors not ready after ${MAXIMO_AI_MCP_TIMEOUT_MS}ms — proceeding; background connection continues`
           );
         }
         profileCheckpoint("after_connectMcp_maximoai");

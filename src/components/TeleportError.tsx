@@ -158,7 +158,7 @@ export function TeleportError(t0) {
       if ($[16] === Symbol.for("react.memo_cache_sentinel")) {
         t9 = (
           <Box flexDirection="column">
-            <Text dimColor={true}>Teleport requires a Maximo.ai account.</Text>
+            <Text dimColor={true}>Teleport requires a Maximo AI account.</Text>
             <Text dimColor={true}>
               Your Maximo Pro/Max subscription will be used by Maximo Syntax.
             </Text>

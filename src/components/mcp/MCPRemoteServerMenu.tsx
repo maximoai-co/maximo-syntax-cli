@@ -612,7 +612,7 @@ export function MCPRemoteServerMenu({
         ) : (
           <>
             <Text>
-              This will open maximo.ai in the browser. Find the MCP server in
+              This will open Maximo AI in the browser. Find the MCP server in
               the list and click &quot;Disconnect&quot;.
             </Text>
             <Box marginLeft={3} flexDirection="column">

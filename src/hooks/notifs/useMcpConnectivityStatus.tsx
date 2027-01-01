@@ -55,7 +55,7 @@ export function useMcpConnectivityStatus(t0) {
           jsx: (
             <>
               <Text color="error">
-                {failedMaximoAiClients.length} maximo.ai{" "}
+                {failedMaximoAiClients.length} Maximo AI{" "}
                 {failedMaximoAiClients.length === 1
                   ? "connector"
                   : "connectors"}{" "}
@@ -91,7 +91,7 @@ export function useMcpConnectivityStatus(t0) {
           jsx: (
             <>
               <Text color="warning">
-                {needsAuthMaximoAiServers.length} maximo.ai{" "}
+                {needsAuthMaximoAiServers.length} Maximo AI{" "}
                 {needsAuthMaximoAiServers.length === 1
                   ? "connector needs"
                   : "connectors need"}{" "}

@@ -95,9 +95,9 @@ function getSimpleSandboxSection(): string {
   // Replace the per-UID temp dir literal (e.g. /private/tmp/claude-1001/) with
   // "$TMPDIR" so the prompt is identical across users — avoids busting the
   // cross-user global prompt cache. The sandbox already sets $TMPDIR at runtime.
-  const claudeTempDir = getMaximoTempDir();
+  const syntaxTempDir = getMaximoTempDir();
   const normalizeAllowOnly = (paths: string[]): string[] =>
-    [...new Set(paths)].map((p) => (p === claudeTempDir ? "$TMPDIR" : p));
+    [...new Set(paths)].map((p) => (p === syntaxTempDir ? "$TMPDIR" : p));
 
   const filesystemConfig = {
     read: {

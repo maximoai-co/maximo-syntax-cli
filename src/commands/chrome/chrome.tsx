@@ -243,7 +243,7 @@ function MaximoInChromeMenu(t0) {
   if ($[23] !== isMaximoAISubscriber) {
     t8 = true && !isMaximoAISubscriber && (
       <Text color="error">
-        Maximo in Chrome requires a maximo.ai subscription.
+        Maximo in Chrome requires a Maximo AI subscription.
       </Text>
     );
     $[23] = isMaximoAISubscriber;

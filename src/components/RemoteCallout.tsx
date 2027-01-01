@@ -33,7 +33,7 @@ export function RemoteCallout({ onDone }: Props): React.ReactNode {
   const options: OptionWithDescription<RemoteCalloutSelection>[] = [
     {
       label: "Enable Remote Control for this session",
-      description: "Opens a secure connection to maximo.ai.",
+      description: "Opens a secure connection to Maximo AI.",
       value: "enable",
     },
     {

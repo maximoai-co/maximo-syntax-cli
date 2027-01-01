@@ -1333,7 +1333,7 @@ export async function execIntoTmuxWorktree(args: string[]): Promise<{
 
   // Check if tmux prefix conflicts with Maximo keybindings
   // Maximo binds: ctrl+b (task:background), ctrl+c, ctrl+d, ctrl+t, ctrl+o, ctrl+r, ctrl+s, ctrl+g, ctrl+e
-  const claudeBindings = [
+  const syntaxBindings = [
     "C-b",
     "C-c",
     "C-d",
@@ -1344,7 +1344,7 @@ export async function execIntoTmuxWorktree(args: string[]): Promise<{
     "C-g",
     "C-e",
   ];
-  const prefixConflicts = claudeBindings.includes(tmuxPrefix);
+  const prefixConflicts = syntaxBindings.includes(tmuxPrefix);
 
   // Set env vars for the inner Maximo to display tmux info in welcome message
   const tmuxEnv = {

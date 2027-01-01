@@ -1296,7 +1296,7 @@ export function checkWritePermissionForTool<Input extends AnyObject>(
   // write-allow conversion), that rule would be found first and its source check
   // below would fail. Scope the search to session-only rules so the dialog's
   // "allow Maximo to edit its own settings for this session" option actually works.
-  const claudeFolderAllowRule = matchingRuleForInput(
+  const configFolderAllowRule = matchingRuleForInput(
     path,
     {
       ...toolPermissionContext,
@@ -1307,7 +1307,7 @@ export function checkWritePermissionForTool<Input extends AnyObject>(
     "edit",
     "allow"
   );
-  if (claudeFolderAllowRule) {
+  if (configFolderAllowRule) {
     // Check if this rule is scoped under .maximo/ (project or global).
     // Accepts both the broad patterns ('/.maximo/**', '~/.maximo/**') and
     // narrowed ones like '/.maximo/skills/my-skill/**' so users can grant
@@ -1315,7 +1315,7 @@ export function checkWritePermissionForTool<Input extends AnyObject>(
     // or hooks/. The rule already matched the path via matchingRuleForInput;
     // this is an additional scope check. Reject '..' to prevent a rule like
     // '/.maximo/../**' from leaking this bypass outside .maximo/.
-    const ruleContent = claudeFolderAllowRule.ruleValue.ruleContent;
+    const ruleContent = configFolderAllowRule.ruleValue.ruleContent;
     if (
       ruleContent &&
       (ruleContent.startsWith(CLAUDE_FOLDER_PERMISSION_PATTERN.slice(0, -2)) ||
@@ -1330,7 +1330,7 @@ export function checkWritePermissionForTool<Input extends AnyObject>(
         updatedInput: input,
         decisionReason: {
           type: "rule",
-          rule: claudeFolderAllowRule,
+          rule: configFolderAllowRule,
         },
       };
     }

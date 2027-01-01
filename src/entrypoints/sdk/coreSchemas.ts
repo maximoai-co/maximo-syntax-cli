@@ -1379,7 +1379,7 @@ export const SDKRateLimitInfoSchema = lazySchema(() =>
       isUsingOverage: z.boolean().optional(),
       surpassedThreshold: z.number().optional(),
     })
-    .describe("Rate limit information for maximo.ai subscription users.")
+    .describe("Rate limit information for Maximo AI subscription users.")
 );
 
 export const SDKAssistantMessageSchema = lazySchema(() =>
