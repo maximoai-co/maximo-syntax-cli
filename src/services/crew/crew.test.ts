@@ -112,6 +112,21 @@ describe('asking before a group starts', () => {
     }
     await expect(crew.admit('m2', candidate('one'), signal())).rejects.toThrow('gone')
   })
+  test('a question nobody answers ends, and the work goes on without them', async () => {
+    const crew = new Crew(Date.now, 30)
+    crew.connect({
+      approve: (_request, abort) =>
+        new Promise((_resolve, reject) => abort.addEventListener('abort', () => reject(new Error('aborted')))),
+    })
+    const [first, second] = await Promise.all([
+      crew.admit('m1', candidate('one'), signal()),
+      crew.admit('m1', candidate('two'), signal()),
+    ])
+    expect(first.behavior).toBe('deny')
+    expect(first).toEqual(second)
+    // Asking again for the same message would hang the same way.
+    expect((await crew.admit('m1', candidate('three'), signal())).behavior).toBe('deny')
+  })
   test('without a host that asks, agents start at once', async () => {
     const crew = new Crew()
     crew.noteMainStreaming(true)

@@ -19,6 +19,10 @@ export const EVERYONE = 'all'
 
 /** How long a group waits for more agents once the model has stopped writing. */
 const GROUP_SETTLE_MS = 60
+/** How long a host may take to say whether a group may start. */
+const APPROVAL_LIMIT_MS = 15 * 60_000
+const NO_ANSWER =
+  'Nobody answered whether sub-agents may start. Do the work yourself, one step at a time, and do not start sub-agents again for this request.'
 const MAX_STEPS = 80
 const MAX_TEXTS = 30
 const MAX_NOTES = 50
@@ -226,7 +230,10 @@ export class Crew {
   private host: CrewHost = {}
   private links: CrewLinks = { toAgent: () => {}, toMain: () => {} }
 
-  constructor(private readonly now: () => number = Date.now) {}
+  constructor(
+    private readonly now: () => number = Date.now,
+    private readonly approvalLimitMs = APPROVAL_LIMIT_MS,
+  ) {}
 
   connect(host: CrewHost, links?: CrewLinks): void {
     this.host = host
@@ -331,15 +338,23 @@ export class Crew {
     group.closed = true
     const approve = this.host.approve
     if (!approve) return group.settle({ behavior: 'allow' })
+    // A host that restarted never saw the question, so it can't hold the
+    // session forever: past the limit the work goes on without these agents.
+    const late = new AbortController()
+    const timer = setTimeout(() => late.abort(), this.approvalLimitMs)
+    timer.unref?.()
     try {
       group.settle(
         await approve(
           { group: group.id, agents: group.candidates, running: this.working().length },
-          group.signal,
+          AbortSignal.any([group.signal, late.signal]),
         ),
       )
     } catch (error) {
-      group.fail(error)
+      if (late.signal.aborted && !group.signal.aborted) group.settle({ behavior: 'deny', message: NO_ANSWER })
+      else group.fail(error)
+    } finally {
+      clearTimeout(timer)
     }
   }
 
