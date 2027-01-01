@@ -8,7 +8,7 @@
  * - src/ path aliases
  */
 
-import { readFileSync } from "fs";
+import { readFileSync, writeFileSync } from "fs";
 
 const pkg = JSON.parse(readFileSync("./package.json", "utf-8"));
 const version = pkg.version;
@@ -306,6 +306,17 @@ if (!result.success) {
     console.error(log);
   }
   process.exit(1);
+}
+
+// Bun writes each CommonJS module's __dirname into the bundle, and with it the
+// folder this was built in. The package is public, so a neutral one goes in its
+// place, of the same length so the source map still lines up.
+const buildRoot = process.cwd();
+const neutralRoot = "/maximo-syntax-cli".slice(0, buildRoot.length).padEnd(buildRoot.length, "/");
+for (const output of result.outputs) {
+  if (!output.path.endsWith(".mjs")) continue;
+  const code = readFileSync(output.path, "utf-8");
+  if (code.includes(buildRoot)) writeFileSync(output.path, code.replaceAll(buildRoot, neutralRoot));
 }
 
 console.log(`✓ Built maximo-syntax-cli v${version} → dist/${isStandaloneBuild ? "cli-standalone.mjs" : "cli.mjs"}`);
