@@ -3,8 +3,9 @@
  *
  * - outcome: completed, partial_max_turns (stopped at its turn limit; the work
  *   so far is returned and can be continued), partial_budget (stopped at a
- *   time, token or cost budget from A2), error (failed after producing some
- *   output) or cancelled.
+ *   time, token or cost budget from A2), partial_stuck (stopped because its
+ *   steps brought nothing new, see stuckCheck.ts), error (failed after
+ *   producing some output) or cancelled.
  * - turns: model responses the agent received.
  * - totals summed over every response (each response is counted once, even
  *   though its content blocks arrive as separate messages), and a cost
@@ -13,8 +14,9 @@
 import { continueInstruction } from './agentContinuation.js'
 import { calculateUSDCost } from '../../utils/modelCost.js'
 import { describeBudgetStop, type BudgetStop } from './agentLimits.js'
+import { describeStuck, type StuckStop } from './stuckCheck.js'
 
-export type AgentOutcome = 'completed' | 'partial_max_turns' | 'partial_budget' | 'error' | 'cancelled'
+export type AgentOutcome = 'completed' | 'partial_max_turns' | 'partial_budget' | 'partial_stuck' | 'error' | 'cancelled'
 
 export type AgentUsageTotals = {
   input_tokens: number
@@ -119,10 +121,13 @@ export function outcomeNote(
   maxTurns: number | undefined,
   agentId: string,
   budgetStop?: BudgetStop,
+  stuck?: StuckStop,
 ): string {
   switch (outcome) {
     case 'partial_budget':
       return `status: partial (stopped at ${budgetStop ? describeBudgetStop(budgetStop) : 'its budget'} before finishing; the text above is its work so far. ${continueInstruction(agentId)}, or treat the result as incomplete.)`
+    case 'partial_stuck':
+      return `status: paused before finishing: ${describeStuck(stuck)}. The text above is its work so far. ${continueInstruction(agentId)} and say what to do differently, do the rest yourself, or treat the result as incomplete.`
     case 'partial_max_turns':
       return `status: partial (stopped at its ${maxTurns ?? ''}-turn limit before finishing; the text above is its work so far. ${continueInstruction(agentId)}, or treat the result as incomplete.)`.replace('its -turn', 'its turn')
     case 'error':

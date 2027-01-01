@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test'
 import {
   AgentSlots,
   BudgetTracker,
-  DEFAULT_AGENT_MAX_TURNS,
   DEFAULT_MAX_CONCURRENT_AGENTS,
   describeBudgetStop,
   markBudgetStop,
@@ -14,10 +13,11 @@ import {
 import { outcomeNote } from './agentOutcome.js'
 
 describe('resolveAgentLimits', () => {
-  test('generous defaults, budgets off', () => {
+  test('no turn limit, the stuck check on, budgets off', () => {
     expect(resolveAgentLimits(undefined, {})).toEqual({
       maxConcurrent: DEFAULT_MAX_CONCURRENT_AGENTS,
-      defaultMaxTurns: DEFAULT_AGENT_MAX_TURNS,
+      defaultMaxTurns: 0,
+      stuckCheck: true,
       timeoutMinutes: undefined,
       maxTokens: undefined,
       maxCostUSD: undefined,
@@ -29,7 +29,7 @@ describe('resolveAgentLimits', () => {
       { maxConcurrent: 4, defaultMaxTurns: 50, timeoutMinutes: 10, maxTokens: 1000, maxCostUSD: 2 },
       { MAXIMO_SYNTAX_MAX_CONCURRENT_AGENTS: '2', MAXIMO_SYNTAX_AGENT_MAX_COST_USD: '0.5' },
     )
-    expect(limits).toEqual({ maxConcurrent: 2, defaultMaxTurns: 50, timeoutMinutes: 10, maxTokens: 1000, maxCostUSD: 0.5 })
+    expect(limits).toEqual({ maxConcurrent: 2, defaultMaxTurns: 50, stuckCheck: true, timeoutMinutes: 10, maxTokens: 1000, maxCostUSD: 0.5 })
   })
 
   test('0 turns the cap and the default turn limit off; bad values are ignored', () => {
@@ -43,6 +43,21 @@ describe('resolveAgentLimits', () => {
     expect(limits.defaultMaxTurns).toBe(0)
     expect(limits.timeoutMinutes).toBeUndefined()
     expect(limits.maxTokens).toBeUndefined()
+  })
+})
+
+describe('the stuck check', () => {
+  test('a setting or the variable turns it off, and the variable wins', () => {
+    expect(resolveAgentLimits({ stuckCheck: false }, {}).stuckCheck).toBe(false)
+    expect(resolveAgentLimits(undefined, { MAXIMO_SYNTAX_AGENT_STUCK_CHECK: '0' }).stuckCheck).toBe(false)
+    expect(resolveAgentLimits({ stuckCheck: false }, { MAXIMO_SYNTAX_AGENT_STUCK_CHECK: '1' }).stuckCheck).toBe(true)
+  })
+
+  test('the main agent is told why, and how to go on', () => {
+    const note = outcomeNote('partial_stuck', undefined, 'a1', undefined, { kind: 'repeat', step: 'Bash: npm test', steps: 12 })
+    expect(note).toContain('12 in a row (latest: Bash: npm test)')
+    expect(note).toContain("SendMessage to: 'a1'")
+    expect(note).toContain('do differently')
   })
 })
 

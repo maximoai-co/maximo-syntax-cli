@@ -205,7 +205,8 @@ limited to times when the terminal is unfocused.
 
 Every sub-agent result says how the run ended: `completed`, `partial_max_turns`
 (it stopped at its turn limit; the text is its work so far and it can be
-continued), `error` (it failed after producing some output) or `cancelled`.
+continued), `partial_stuck` (it was paused for going in circles, see below),
+`error` (it failed after producing some output) or `cancelled`.
 Results also carry the number of turns, the total tokens used over the whole
 run and an estimated cost. The main agent sees a short status line when a run
 didn't finish normally; apps reading `--output-format stream-json` get the
@@ -387,13 +388,23 @@ All three tracing and streaming options are off by default.
 
 ### Limits
 
-Limits keep a runaway sub-agent from running up cost. The defaults are
-generous and every one can be changed:
+Sub-agents have no turn limit: a number of steps can't tell a long job from a
+stuck one. Instead, an agent that goes in circles is paused. Its steps count as
+going nowhere only when they repeat a call and get the same answer, or read
+files again without a single new line. Anything new, or any change, starts the
+count again, and waiting never counts. The agent is reminded twice; after 12
+repeats or 24 re-reads in a row the run ends with its work so far
+(`partial_stuck`), and the main agent is told what it kept doing and can
+continue it. `"stuckCheck": false` or `MAXIMO_SYNTAX_AGENT_STUCK_CHECK=0` turns
+this off.
+
+These limits can be set too:
 
 | Limit | Default | Setting (`agentLimits.*`) | Variable |
 | --- | --- | --- | --- |
 | Sub-agents running at once | 20 (`0` = no cap) | `maxConcurrent` | `MAXIMO_SYNTAX_MAX_CONCURRENT_AGENTS` |
-| Turns, for agents that set none | 200 (`0` = none) | `defaultMaxTurns` | `MAXIMO_SYNTAX_AGENT_DEFAULT_MAX_TURNS` |
+| Turns, for agents that set none | none (`0`) | `defaultMaxTurns` | `MAXIMO_SYNTAX_AGENT_DEFAULT_MAX_TURNS` |
+| Pause an agent that goes in circles | on | `stuckCheck` | `MAXIMO_SYNTAX_AGENT_STUCK_CHECK` |
 | Time per agent | off | `timeoutMinutes` | `MAXIMO_SYNTAX_AGENT_TIMEOUT_MINUTES` |
 | Tokens per agent | off | `maxTokens` | `MAXIMO_SYNTAX_AGENT_MAX_TOKENS` |
 | Estimated cost per agent (USD) | off | `maxCostUSD` | `MAXIMO_SYNTAX_AGENT_MAX_COST_USD` |

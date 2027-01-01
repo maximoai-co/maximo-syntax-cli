@@ -4,6 +4,16 @@ All notable changes to Maximo Syntax CLI will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 0.3.1
+
+### Changed
+
+- **Sub-agents have no turn limit by default.** 0.3.0 stopped an agent that set none after 200 turns, which cut off long jobs that were going well. Set one with `agentLimits.defaultMaxTurns`, `MAXIMO_SYNTAX_AGENT_DEFAULT_MAX_TURNS` or `maxTurns` in an agent file.
+
+### Added
+
+- **A sub-agent that goes in circles is paused.** When its steps only repeat calls with the same answer, or re-read files without one new line, it is reminded twice. If it goes on (12 repeats or 24 re-reads in a row), the run ends with its work so far, and the main agent is told what it kept doing and can continue it with new directions (`partial_stuck`). Anything new or any change starts the count again, and waiting never counts. Turn it off with `agentLimits.stuckCheck: false` or `MAXIMO_SYNTAX_AGENT_STUCK_CHECK=0`.
+
 ## 0.3.0
 
 ### Added

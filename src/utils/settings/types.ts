@@ -414,7 +414,13 @@ export const SettingsSchema = lazySchema(() =>
             .nonnegative()
             .optional()
             .describe(
-              "Turn limit for sub-agents that set none (default: 200; 0 means no default limit)"
+              "Turn limit for sub-agents that set none (default: 0, no limit)"
+            ),
+          stuckCheck: z
+            .boolean()
+            .optional()
+            .describe(
+              "Pause a sub-agent that keeps repeating itself after two reminders, and tell the main agent why (default: true)"
             ),
           timeoutMinutes: z
             .number()

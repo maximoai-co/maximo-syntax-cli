@@ -18,6 +18,7 @@ import {
   resolveBudget,
   resolveMaxTurns,
 } from "./agentLimits.js";
+import { markStuck, StuckCheck, stuckForPeople, type StuckStop } from "./stuckCheck.js";
 import type { UUID } from "crypto";
 import { randomUUID } from "crypto";
 import uniqBy from "lodash-es/uniqBy.js";
@@ -281,19 +282,23 @@ export async function* runAgent(
     return;
   }
   let partial = false;
+  let stuck: StuckStop | undefined;
   let ended = false;
   try {
     for await (const message of runAgentInner({
       ...params,
-      onPartialEnd: () => {
+      onPartialEnd: (why) => {
         partial = true;
+        stuck = why;
       },
     })) {
       crew.observe(id, message as Parameters<typeof crew.observe>[1]);
       yield message;
     }
     ended = true;
-    crew.finish(id, partial ? "partial" : "done");
+    // Paused ones don't wait for their group: the main session decides now.
+    if (stuck) crew.finish(id, "stopped", stuckForPeople(stuck));
+    else crew.finish(id, partial ? "partial" : "done");
   } catch (error) {
     ended = true;
     if (error instanceof AbortError) crew.finish(id, "stopped");
@@ -405,8 +410,8 @@ async function* runAgentInner({
    * budgets). Set by the Agent tool and resume; other callers (skills,
    * teammates, background helpers) keep their own behaviour. */
   applyAgentLimits?: boolean;
-  /** Told when the run stops at its turn limit or budget. */
-  onPartialEnd?: () => void;
+  /** Told when the run stops at its turn limit or budget, or is stuck. */
+  onPartialEnd?: (stuck?: StuckStop) => void;
   /** A3: keep the agent's permissionMode at or below its parent's. On by
    * default; in-process teammates turn it off because the user sets their
    * mode directly. */
@@ -922,6 +927,7 @@ async function* runAgentInner({
       toolUseContext: agentToolUseContext,
       querySource,
       maxTurns: effectiveMaxTurns,
+      ...(limits?.stuckCheck ? { stuckCheck: new StuckCheck() } : {}),
     })) {
       onQueryProgress?.();
       if (onStreamEvent && message.type === "stream_event") {
@@ -940,6 +946,11 @@ async function* runAgentInner({
 
       // Yield attachment messages (e.g., structured_output) without recording them
       if (message.type === "attachment") {
+        if (message.attachment.type === "stuck_reached") {
+          markStuck(agentId, message.attachment.stop);
+          onPartialEnd?.(message.attachment.stop);
+          break;
+        }
         // Handle max turns reached signal from query.ts
         if (message.attachment.type === "max_turns_reached") {
           markMaxTurnsReached(agentId, message.attachment.maxTurns);

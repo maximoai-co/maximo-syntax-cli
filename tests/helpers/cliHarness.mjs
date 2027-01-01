@@ -38,7 +38,8 @@ export function assertBuilt() {
  * `respond(body, index)` decides each chat completion. It returns either
  * `{ text }` or `{ toolCalls: [{ name, arguments }] }` (arguments is an
  * object). `{ stall: "before" | "after-first" }` keeps a streaming response
- * open without finishing it. The default answers every call with `{ text: "smoke-ok" }`.
+ * open without finishing it. `promptTokens` is what the reply says the request
+ * cost (10 if left out). The default answers every call with `{ text: "smoke-ok" }`.
  * The returned object records every request body in `requests` and its
  * headers, at the same index, in `headers`.
  */
@@ -82,7 +83,8 @@ export async function startMockModel(respond = () => ({ text: "smoke-ok" })) {
       } catch (e) {
         answer = { text: `mock error: ${e?.message ?? e}` };
       }
-      const usage = { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 };
+      const prompt = answer.promptTokens ?? 10;
+      const usage = { prompt_tokens: prompt, completion_tokens: 2, total_tokens: prompt + 2 };
       const toolCalls = (answer.toolCalls ?? []).map((c, i) => ({
         index: i,
         id: c.id ?? `call_${index}_${i}`,

@@ -1070,6 +1070,7 @@ export const AgentTool = buildTool({
                       outcome: agentResult.outcome,
                       maxTurns: agentResult.maxTurns,
                       budgetStop: agentResult.budgetStop,
+                      stuck: agentResult.stuck,
                       toolUseId: toolUseContext.toolUseId,
                       ...worktreeResult
                     });
@@ -1453,7 +1454,7 @@ The agent is now running and will receive instructions via mailbox.`
       // block (it uses logEvent in finalizeAgentTool), so dropping is safe.
       // agentType is optional for resume compat — missing means show trailer.
       // A1: say when the run didn't finish normally, even for one-shot agents.
-      const note = outcomeNote(data.outcome, data.maxTurns, data.agentId, data.budgetStop);
+      const note = outcomeNote(data.outcome, data.maxTurns, data.agentId, data.budgetStop, data.stuck);
       if (data.agentType && ONE_SHOT_BUILTIN_AGENT_TYPES.has(data.agentType) && !worktreeInfoText) {
         return {
           tool_use_id: toolUseID,

@@ -45,6 +45,7 @@ import { emitTaskProgress } from "../../utils/task/sdkProgress.js";
 import { crew } from "../../services/crew/crew.js";
 import type { TaskState } from "../types.js";
 import { describeBudgetStop, type BudgetStop } from "../../tools/AgentTool/agentLimits.js";
+import { describeStuck, type StuckStop } from "../../tools/AgentTool/stuckCheck.js";
 export type ToolActivity = {
   toolName: string;
   input: Record<string, unknown>;
@@ -271,15 +272,18 @@ export function enqueueAgentNotification({
   outcome,
   maxTurns,
   budgetStop,
+  stuck,
 }: {
   taskId: string;
   description: string;
   status: "completed" | "failed" | "killed";
   /** A1: how a completed run ended (partial_max_turns when it hit its limit). */
-  outcome?: "completed" | "partial_max_turns" | "partial_budget" | "error" | "cancelled";
+  outcome?: "completed" | "partial_max_turns" | "partial_budget" | "partial_stuck" | "error" | "cancelled";
   maxTurns?: number;
   /** A2: the budget that stopped the run (outcome partial_budget). */
   budgetStop?: BudgetStop;
+  /** What it kept doing (outcome partial_stuck). */
+  stuck?: StuckStop;
   error?: string;
   setAppState: SetAppState;
   finalMessage?: string;
@@ -322,6 +326,8 @@ export function enqueueAgentNotification({
   const summary =
     status === "completed" && outcome === "partial_budget"
       ? `Agent "${description}" stopped at ${budgetStop ? describeBudgetStop(budgetStop) : "its budget"} before finishing; the result is partial. ${continueInstruction(taskId)}`
+      : status === "completed" && outcome === "partial_stuck"
+      ? `Agent "${description}" was paused before finishing: ${escapeNotificationText(describeStuck(stuck))}. The result is its work so far. ${continueInstruction(taskId)} and say what to do differently, or do the rest yourself.`
       : status === "completed" && outcome === "partial_max_turns"
       ? `Agent "${description}" stopped at its ${maxTurns ?? ""} turn limit before finishing; the result is partial. ${continueInstruction(taskId)}`.replace("its  turn", "its turn")
       : status === "completed"

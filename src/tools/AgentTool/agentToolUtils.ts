@@ -8,6 +8,7 @@ import {
   textLength,
 } from './agentOutcome.js'
 import { takeBudgetStop } from './agentLimits.js'
+import { takeStuck } from './stuckCheck.js'
 import { handBackLongText } from './agentResultFile.js'
 import { z } from 'zod/v4'
 import { clearInvokedSkillsForAgent } from '../../bootstrap/state.js'
@@ -268,11 +269,15 @@ export const agentToolResultSchema = lazySchema(() =>
     totalTokens: z.number(),
     // A1 (optional so older persisted results still parse).
     outcome: z
-      .enum(['completed', 'partial_max_turns', 'partial_budget', 'error', 'cancelled'])
+      .enum(['completed', 'partial_max_turns', 'partial_budget', 'partial_stuck', 'error', 'cancelled'])
       .optional(),
     // A2: which budget stopped the run (with outcome partial_budget).
     budgetStop: z
       .object({ kind: z.enum(['time', 'tokens', 'cost']), limit: z.number() })
+      .optional(),
+    // Why it was paused (with outcome partial_stuck).
+    stuck: z
+      .object({ kind: z.enum(['repeat', 'reread']), step: z.string(), steps: z.number() })
       .optional(),
     turns: z.number().optional(),
     maxTurns: z.number().optional(),
@@ -376,13 +381,16 @@ export function finalizeAgentTool(
   const totalToolUseCount = countToolUses(agentMessages)
   const maxTurnsHit = takeMaxTurnsReached(agentId)
   const budgetStop = takeBudgetStop(agentId)
+  const stuck = takeStuck(agentId)
   const outcome: AgentOutcome =
     endedWith ??
     (budgetStop !== undefined
       ? 'partial_budget'
       : maxTurnsHit !== undefined
         ? 'partial_max_turns'
-        : 'completed')
+        : stuck !== undefined
+          ? 'partial_stuck'
+          : 'completed')
   const turns = countAgentTurns(agentMessages)
   const totalUsage = sumAgentUsage(agentMessages)
   const costUSD = estimateAgentCostUSD(agentMessages, resolvedAgentModel)
@@ -437,6 +445,7 @@ export function finalizeAgentTool(
     turns,
     ...(maxTurnsHit !== undefined ? { maxTurns: maxTurnsHit } : {}),
     ...(budgetStop !== undefined ? { budgetStop } : {}),
+    ...(stuck !== undefined ? { stuck } : {}),
     totalUsage,
     costUSD,
     usage: lastAssistantMessage.message.usage,
@@ -725,6 +734,7 @@ export async function runAsyncAgentLifecycle({
       outcome: agentResult.outcome,
       maxTurns: agentResult.maxTurns,
       budgetStop: agentResult.budgetStop,
+      stuck: agentResult.stuck,
       toolUseId: toolUseContext.toolUseId,
       ...worktreeResult,
     })

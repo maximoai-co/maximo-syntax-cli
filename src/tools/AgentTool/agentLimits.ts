@@ -4,22 +4,26 @@
  * - One overall cap on sub-agents running at once (foreground, background and
  *   those started from Code Mode). A sub-agent started by another sub-agent
  *   doesn't take a slot, so a parent waiting on its child can never deadlock.
- * - A default turn limit for agents that set none.
+ * - No turn limit by default: a number of steps can't tell a long job from a
+ *   stuck one. StuckCheck (stuckCheck.ts) ends a run that goes in circles.
  * - Optional time, token and cost budgets per agent, checked after each step.
  *
  * Every limit is generous by default and can be changed with the agentLimits
  * setting or an environment variable (the variable wins).
  */
 import { AbortError } from '../../utils/errors.js'
+import { isEnvDefinedFalsy, isEnvTruthy } from '../../utils/envUtils.js'
 import { getInitialSettings } from '../../utils/settings/settings.js'
 import { calculateUSDCost } from '../../utils/modelCost.js'
 
 export const DEFAULT_MAX_CONCURRENT_AGENTS = 20
-export const DEFAULT_AGENT_MAX_TURNS = 200
+/** 0: no limit. */
+export const DEFAULT_AGENT_MAX_TURNS = 0
 
 export type AgentLimitSettings = {
   maxConcurrent?: number
   defaultMaxTurns?: number
+  stuckCheck?: boolean
   timeoutMinutes?: number
   maxTokens?: number
   maxCostUSD?: number
@@ -30,6 +34,8 @@ export type AgentLimits = {
   maxConcurrent: number
   /** 0 means no default limit. */
   defaultMaxTurns: number
+  /** End a run whose steps stop bringing anything new. */
+  stuckCheck: boolean
   timeoutMinutes?: number
   maxTokens?: number
   maxCostUSD?: number
@@ -63,6 +69,11 @@ export function resolveAgentLimits(
     defaultMaxTurns:
       pick('MAXIMO_SYNTAX_AGENT_DEFAULT_MAX_TURNS', s.defaultMaxTurns, { allowZero: true, int: true }) ??
       DEFAULT_AGENT_MAX_TURNS,
+    stuckCheck: isEnvTruthy(env.MAXIMO_SYNTAX_AGENT_STUCK_CHECK)
+      ? true
+      : isEnvDefinedFalsy(env.MAXIMO_SYNTAX_AGENT_STUCK_CHECK)
+        ? false
+        : s.stuckCheck !== false,
     timeoutMinutes: pick('MAXIMO_SYNTAX_AGENT_TIMEOUT_MINUTES', s.timeoutMinutes, { allowZero: false, int: false }),
     maxTokens: pick('MAXIMO_SYNTAX_AGENT_MAX_TOKENS', s.maxTokens, { allowZero: false, int: true }),
     maxCostUSD: pick('MAXIMO_SYNTAX_AGENT_MAX_COST_USD', s.maxCostUSD, { allowZero: false, int: false }),

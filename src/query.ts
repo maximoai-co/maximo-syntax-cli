@@ -40,6 +40,8 @@ import { crew } from './services/crew/crew.js'
 import { drainPendingMessages } from './tasks/LocalAgentTask/LocalAgentTask.js'
 import { createUserMessage, createUserInterruptionMessage, normalizeMessagesForAPI, createSystemMessage, createAssistantAPIErrorMessage, getMessagesAfterCompactBoundary, createToolUseSummaryMessage, wrapInSystemReminder } from './utils/messages.js'
 import { TurnSpinGuard } from './services/compact/spinGuard.js'
+import { describeStuck, type StuckCheck } from './tools/AgentTool/stuckCheck.js'
+import { stuckCallsOf } from './tools/AgentTool/stuckCalls.js'
 import { generateToolUseSummary } from './services/toolUseSummary/toolUseSummaryGenerator.js'
 import { prependUserContext, appendSystemContext } from './utils/api.js'
 import {
@@ -160,6 +162,8 @@ export type QueryParams = {
   querySource: QuerySource
   maxOutputTokensOverride?: number
   maxTurns?: number
+  /** Ends the run when its steps stop bringing anything new (sub-agents). */
+  stuckCheck?: StuckCheck
   skipCacheWrite?: boolean
   // API task_budget (output_config.task_budget, beta task-budgets-2026-03-13).
   // Distinct from the tokenBudget +500k auto-continue feature. `total` is the
@@ -229,6 +233,7 @@ async function* queryLoop(
     fallbackModel,
     querySource,
     maxTurns,
+    stuckCheck,
     skipCacheWrite,
   } = params
   const deps = params.deps ?? productionDeps()
@@ -477,6 +482,9 @@ async function* queryLoop(
       for (const message of postCompactMessages) {
         yield message
       }
+
+      // What it read before is gone from the conversation now.
+      stuckCheck?.forget()
 
       // Continue on with the current query call using the post compact messages
       messagesForQuery = postCompactMessages
@@ -1429,6 +1437,30 @@ async function* queryLoop(
           isMeta: true,
         }),
       )
+    }
+
+    // Sub-agents have no turn limit, so one that goes in circles ends here,
+    // with its work so far, instead of using up the plan.
+    if (stuckCheck) {
+      const wroteToIt = toolResults.some(
+        m => m.type === 'attachment' && m.attachment.type === 'queued_command',
+      )
+      if (wroteToIt) stuckCheck.startOver()
+      if (spinDecision) stuckCheck.noteReminder()
+      const { remind, stop } = stuckCheck.observeRound(
+        stuckCallsOf(toolUseBlocks, toolResults, toolUseContext.options.tools),
+      )
+      if (stop) {
+        logForDebugging(`[StuckCheck] stopped: ${describeStuck(stop)}`)
+        yield createAttachmentMessage({ type: 'stuck_reached', stop })
+        return { reason: 'stuck', turnCount }
+      }
+      if (remind) {
+        logForDebugging(`[StuckCheck] ${remind}`)
+        toolResults.push(
+          createUserMessage({ content: wrapInSystemReminder(remind), isMeta: true }),
+        )
+      }
     }
 
     // Memory prefetch consume: only if settled and not already consumed on

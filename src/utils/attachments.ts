@@ -593,6 +593,10 @@ export type Attachment =
       type: "verify_plan_reminder";
     }
   | {
+      type: "stuck_reached";
+      stop: import("../tools/AgentTool/stuckCheck.js").StuckStop;
+    }
+  | {
       type: "max_turns_reached";
       maxTurns: number;
       turnCount: number;

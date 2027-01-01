@@ -122,10 +122,14 @@
           "maximum": 9007199254740991
         },
         "defaultMaxTurns": {
-          "description": "Turn limit for sub-agents that set none (default: 200; 0 means no default limit)",
+          "description": "Turn limit for sub-agents that set none (default: 0, no limit)",
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
+        },
+        "stuckCheck": {
+          "description": "Pause a sub-agent that keeps repeating itself after two reminders, and tell the main agent why (default: true)",
+          "type": "boolean"
         },
         "timeoutMinutes": {
           "description": "Stop a sub-agent after this many minutes (off by default)",
