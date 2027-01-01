@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Usage requests no longer print key prefixes or account responses. The CLI checks the selected provider before using saved credentials.
 - Help, prompts, setup instructions and project links use Maximo Syntax terminology. Existing agent folders, skill aliases and saved settings continue to work.
 - `/mobile` opens Maximo AI on the web. The old Slack and sticker shortcuts no longer send users to unrelated products.
+- A plan limit is shown in plain words, with when it starts again, and is not tried over and over.
 - New keybinding templates use the Syntax schema. Use `maximoMdExcludes` to skip specific project instructions. Older exclusions still work.
 
 ## 0.3.1

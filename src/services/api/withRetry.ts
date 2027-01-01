@@ -1,3 +1,4 @@
+import { planLimitFromError } from "./planLimit.js";
 import type MessagesClient from "./messagesSdk.js";
 import {
   APIConnectionError,
@@ -773,6 +774,9 @@ function handleGcpCredentialError(error: unknown): boolean {
 }
 
 function shouldRetry(error: APIError): boolean {
+  // A plan's limit lasts for hours. Trying again only makes the person wait for the same answer.
+  if (planLimitFromError(error)) return false;
+
   // Never retry mock errors - they're from /mock-limits command for testing
   if (isMockRateLimitError(error)) {
     return false;

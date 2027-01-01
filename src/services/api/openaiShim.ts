@@ -1008,7 +1008,7 @@ function throwOpenAICompatibleHttpError(response: Response, errorBody: string): 
   const display = `OpenAI-compatible API error ${response.status}: ${errorBody}`;
   throw new APIError(
     response.status,
-    { ...(nested ?? {}), message: display } as object,
+    { ...(nested ?? {}), ...(typeof nested?.message === "string" ? { detail: nested.message } : {}), message: display } as object,
     display,
     response.headers,
   );

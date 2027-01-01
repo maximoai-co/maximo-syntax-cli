@@ -1,3 +1,4 @@
+import { planLimitFromError } from "./planLimit.js";
 import {
   APIConnectionError,
   APIConnectionTimeoutError,
@@ -455,6 +456,11 @@ export function getAssistantMessageFromError(
       content: CUSTOM_OFF_SWITCH_MESSAGE,
       error: "rate_limit",
     });
+  }
+
+  const planLimit = planLimitFromError(error);
+  if (planLimit) {
+    return createAssistantAPIErrorMessage({ content: planLimit.message, error: "rate_limit" });
   }
 
   if (
