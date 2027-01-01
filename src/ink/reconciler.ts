@@ -1,6 +1,7 @@
 /* eslint-disable custom-rules/no-top-level-side-effects */
 
 import { appendFileSync } from 'fs'
+import { version as reactVersion } from 'react'
 import createReconciler from 'react-reconciler'
 import { getYogaCounters } from 'src/native-ts/yoga-layout/index.js'
 import { isEnvTruthy } from '../utils/envUtils.js'
@@ -58,12 +59,6 @@ $ npm install --save-dev react-devtools-core
 // --
 
 type AnyObject = Record<string, unknown>
-
-type UpdatePayload = {
-  props?: AnyObject
-  style?: AnyObject
-  nextStyle?: Styles | undefined
-}
 
 const diff = (before: AnyObject, after: AnyObject): AnyObject | undefined => {
   if (before === after) {
@@ -233,16 +228,29 @@ const reconciler = createReconciler<
   DOMElement,
   DOMElement,
   TextNode,
-  DOMElement,
-  unknown,
-  unknown,
-  DOMElement,
+  never, // ActivityInstance
+  never, // SuspenseInstance
+  never, // HydratableInstance
+  never, // FormInstance
+  DOMElement | TextNode,
   HostContext,
-  UpdatePayload | null,
+  never, // ChildSet (mutation renderer)
   NodeJS.Timeout,
   -1,
-  null
+  null,
+  null,
+  null,
+  never,
+  never,
+  never
 >({
+  rendererVersion: reactVersion,
+  rendererPackageName: '@maximoai/maximo-syntax-cli',
+  extraDevToolsConfig: null,
+  bindToConsole(method, args, badge) {
+    const log = method === 'error' ? console.error : method === 'warn' ? console.warn : console.log
+    return () => log(badge, ...args)
+  },
   getRootHostContext: () => ({ isInsideText: false }),
   prepareForCommit: () => {
     if (COMMIT_LOG) _prepareAt = performance.now()
@@ -404,25 +412,6 @@ const reconciler = createReconciler<
   ): boolean {
     return props['autoFocus'] === true
   },
-  prepareUpdate(
-    _node: DOMElement,
-    _type: ElementNames,
-    oldProps: Props,
-    newProps: Props,
-  ): UpdatePayload | null {
-    const props = diff(oldProps, newProps)
-    const style = diff(oldProps['style'] as Styles, newProps['style'] as Styles)
-
-    if (!props && !style) {
-      return null
-    }
-
-    return {
-      props,
-      style,
-      nextStyle: newProps['style'] as Styles | undefined,
-    }
-  },
   commitMount(node: DOMElement): void {
     getFocusManager(node).handleAutoFocus(node)
   },
@@ -447,18 +436,16 @@ const reconciler = createReconciler<
     cleanupYogaNode(removeNode)
     getFocusManager(node).handleNodeRemoved(removeNode, node)
   },
+  // React 19 passes the previous and next props directly to commitUpdate.
   commitUpdate(
     node: DOMElement,
-    updatePayload: UpdatePayload | null,
     _type: ElementNames,
-    _oldProps: Props,
-    _newProps: Props,
+    oldProps: Props,
+    newProps: Props,
   ): void {
-    if (!updatePayload) {
-      return
-    }
-
-    const { props, style, nextStyle } = updatePayload
+    const props = diff(oldProps, newProps)
+    const nextStyle = newProps['style'] as Styles | undefined
+    const style = diff(oldProps['style'] as Styles, newProps['style'] as Styles)
 
     if (props) {
       for (const [key, value] of Object.entries(props)) {
@@ -500,10 +487,14 @@ const reconciler = createReconciler<
   maySuspendCommit(): boolean {
     return false
   },
+  maySuspendCommitOnUpdate: () => false,
+  maySuspendCommitInSyncRender: () => false,
+  getSuspendedCommitReason: () => null,
+  suspendOnActiveViewTransition(): void {},
   preloadInstance(): boolean {
     return true
   },
-  startSuspendingCommit(): void {},
+  startSuspendingCommit: () => null,
   suspendInstance(): void {},
   waitForCommitToBeReady(): null {
     return null

@@ -35,7 +35,7 @@ type Props = {
   }) => void;
 };
 const HasAppStateContext = React.createContext<boolean>(false);
-export function AppStateProvider(t0) {
+export function AppStateProvider(t0: Props) {
   const $ = _c(13);
   const {
     children,
@@ -72,7 +72,7 @@ export function AppStateProvider(t0) {
   } else {
     t2 = $[4];
   }
-  let t3;
+  let t3: React.DependencyList;
   if ($[5] === Symbol.for("react.memo_cache_sentinel")) {
     t3 = [];
     $[5] = t3;
@@ -82,7 +82,7 @@ export function AppStateProvider(t0) {
   useEffect(t2, t3);
   let t4;
   if ($[6] !== store.setState) {
-    t4 = source => applySettingsChange(source, store.setState);
+    t4 = (source: SettingSource) => applySettingsChange(source, store.setState);
     $[6] = store.setState;
     $[7] = t4;
   } else {
@@ -109,7 +109,7 @@ export function AppStateProvider(t0) {
   }
   return t6;
 }
-function _temp(prev) {
+function _temp(prev: AppState) {
   return {
     ...prev,
     toolPermissionContext: createDisabledBypassPermissionsContext(prev.toolPermissionContext)
@@ -140,17 +140,14 @@ function useAppStore(): AppStateStore {
  * const { text, promptId } = useAppState(s => s.promptSuggestion) // good
  * ```
  */
-export function useAppState(selector) {
+export function useAppState<T>(selector: (state: AppState) => T): T {
   const $ = _c(3);
   const store = useAppStore();
-  let t0;
+  let t0: () => T;
   if ($[0] !== selector || $[1] !== store) {
     t0 = () => {
       const state = store.getState();
       const selected = selector(state);
-      if (false && state === selected) {
-        throw new Error(`Your selector in \`useAppState(${selector.toString()})\` returned the original state, which is not allowed. You must instead return a property for optimised rendering.`);
-      }
       return selected;
     };
     $[0] = selector;
@@ -184,10 +181,10 @@ const NOOP_SUBSCRIBE = () => () => {};
  * Safe version of useAppState that returns undefined if called outside of AppStateProvider.
  * Useful for components that may be rendered in contexts where AppStateProvider isn't available.
  */
-export function useAppStateMaybeOutsideOfProvider(selector) {
+export function useAppStateMaybeOutsideOfProvider<T>(selector: (state: AppState) => T): T | undefined {
   const $ = _c(3);
   const store = useContext(AppStoreContext);
-  let t0;
+  let t0: () => T | undefined;
   if ($[0] !== selector || $[1] !== store) {
     t0 = () => store ? selector(store.getState()) : undefined;
     $[0] = selector;
