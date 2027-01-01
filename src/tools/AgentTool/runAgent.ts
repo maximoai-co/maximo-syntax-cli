@@ -897,6 +897,7 @@ async function* runAgentInner({
 
   try {
     if (limits && !toolUseContext.agentId) {
+      let placed: (() => void) | undefined;
       if (
         limits.maxConcurrent > 0 &&
         agentSlots.active >= limits.maxConcurrent
@@ -904,11 +905,13 @@ async function* runAgentInner({
         logForDebugging(
           `[Agent: ${agentDefinition.agentType}] waiting for a free slot (${agentSlots.active} of ${limits.maxConcurrent} sub-agents running)`
         );
+        placed = crew.waiting(agentId);
       }
       releaseSlot = await agentSlots.acquire(
         limits.maxConcurrent,
         agentAbortController.signal
       );
+      placed?.();
     }
     for await (const message of query({
       messages: initialMessages,

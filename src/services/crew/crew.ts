@@ -491,6 +491,21 @@ export class Crew {
     }
   }
 
+  /**
+   * An agent waits for a free place (agentLimits.maxConcurrent). It shows as a
+   * step that is not its work, so it is neither counted nor read by the others.
+   * Call the result once it may start.
+   */
+  waiting(id: string): () => void {
+    const member = this.members.get(id)
+    if (!member) return () => undefined
+    const stepId = `queue-${id}-${member.stepCount}`
+    this.emit({ event: 'step', id, step: { id: stepId, tool: 'Queue', label: 'Waiting its turn', input: {} }, stats: this.stats(member) })
+    return () => {
+      if (member.status === 'working') this.emit({ event: 'step_done', id, step_id: stepId, ok: true, output: '', stats: this.stats(member) })
+    }
+  }
+
   finish(id: string, status: Exclude<CrewStatus, 'working'>, error?: string): void {
     const member = this.members.get(id)
     if (!member || member.status !== 'working') return

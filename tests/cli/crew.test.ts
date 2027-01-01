@@ -134,6 +134,36 @@ describe("crew", () => {
     );
   }, T);
 
+  test("only as many as the host allows work at once; the next one waits its turn", async () => {
+    let atOnce = 0;
+    let most = 0;
+    await run(
+      async (body: any) => {
+        const who = whoAsks(body);
+        if (who !== "main") {
+          most = Math.max(most, ++atOnce);
+          await sleep(300);
+          atOnce--;
+          return { text: `${who}-answer` };
+        }
+        const text = all(body);
+        if (text.includes("one-answer") && text.includes("two-answer")) return { text: "all-done" };
+        return last(body).role === "tool" ? { text: "started" } : spawnAgents("one", "two");
+      },
+      { MAXIMO_SYNTAX_MAX_CONCURRENT_AGENTS: "1" },
+      async (h) => {
+        h.say("go");
+        expect((await h.result()).result).toBe("all-done");
+        expect(most).toBe(1);
+        expect(h.crew("end")).toHaveLength(2);
+        // The one that waited says so, and that it is over.
+        const queued = h.crew("step").filter((l) => l.step.tool === "Queue");
+        expect(queued).toHaveLength(1);
+        expect(h.crew("step_done").map((l) => l.step_id)).toContain(queued[0].step.id);
+      },
+    );
+  }, T);
+
   test("the host is asked once for the whole group, and can pick the effort", async () => {
     await run(
       (body: any) => {
