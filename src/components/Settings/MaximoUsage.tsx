@@ -26,6 +26,7 @@ function reason(error: unknown): string {
 export function creditsText({ plan, credits }: Pick<MaximoUsage, 'plan' | 'credits'>): string {
   const balance = formatCost(credits.balance, 2)
   if (credits.payAsYouGo) return `You pay as you go. ${balance} in API credits left.`
+  if (credits.balance <= 0 && credits.enabled) return 'Your API credits are used up. At a limit, requests wait until it starts again.'
   if (credits.balance <= 0) return plan === 'free' ? '' : 'No API credits. At a limit, requests wait until it starts again.'
   return credits.enabled
     ? `${balance} in API credits. They take over at a limit.`
@@ -48,7 +49,7 @@ export function MaximoUsageView({ usage: loaded, maxWidth }: { usage: MaximoUsag
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<{ text: string; failed?: boolean } | null>(null)
   const { credits, resets } = usage
-  const canSwitch = credits.balance > 0 || credits.enabled
+  const canSwitch = credits.balance > 0
 
   useEffect(() => {
     if (!confirming) return

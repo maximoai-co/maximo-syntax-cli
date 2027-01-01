@@ -8,6 +8,7 @@ test('the credits line says what happens at a limit', () => {
   expect(creditsText({ plan: 'plus', credits: credits({ balance: 4.2 }) })).toBe('$4.20 in API credits. They stay untouched at a limit.')
   expect(creditsText({ plan: 'plus', credits: credits() })).toStartWith('No API credits.')
   expect(creditsText({ plan: 'free', credits: credits() })).toBe('')
+  expect(creditsText({ plan: 'free', credits: credits({ enabled: true }) })).toStartWith('Your API credits are used up.')
   expect(creditsText({ plan: 'free', credits: credits({ balance: 15.78, payAsYouGo: true, enabled: true }) })).toBe('You pay as you go. $15.78 in API credits left.')
 })
 
