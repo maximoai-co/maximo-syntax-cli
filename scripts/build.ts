@@ -3,7 +3,7 @@
  * distributable JS file using Bun's bundler.
  *
  * Handles:
- * - bun:bundle feature() flags → all false (disables internal-only features)
+ * - bun:bundle feature() flags → the four listed below
  * - MACRO.* globals → inlined version/build-time constants
  * - src/ path aliases
  */
@@ -21,37 +21,18 @@ const buildNodeEnv = isDevelopmentBuild ? "development" : "production";
 // the environment of the machine that produced them.
 process.env.NODE_ENV = buildNodeEnv;
 
-// Feature flags for the open build.
-// Most Anthropic-internal features stay off. TRANSCRIPT_CLASSIFIER is enabled
-// so Maximo ships auto mode (LLM permission classifier) for Maximo AI /
-// MyTabulon logins. Do not flip unrelated flags without verifying those
-// subsystems work in the open tree.
+// Feature flags for the open build. Only these four remain in the source:
+// every other upstream flag was off, and X3 removed its code. To add a new
+// switchable feature, guard it with feature("NAME") and list it here.
+//   VOICE_MODE             voice input
+//   COORDINATOR_MODE       A14 orchestrator mode (compiled in, off unless turned on)
+//   TRANSCRIPT_CLASSIFIER  auto mode (LLM permission classifier)
+//   MESSAGE_ACTIONS        fullscreen transcript focus, navigation, copy and raw view
 const featureFlags: Record<string, boolean> = {
   VOICE_MODE: true,
-  PROACTIVE: false,
-  KAIROS: false,
-  BRIDGE_MODE: false,
-  DAEMON: false,
-  AGENT_TRIGGERS: false,
-  MONITOR_TOOL: false,
-  ABLATION_BASELINE: false,
-  DUMP_SYSTEM_PROMPT: false,
-  CACHED_MICROCOMPACT: false,
-  COORDINATOR_MODE: false,
-  CONTEXT_COLLAPSE: false,
-  COMMIT_ATTRIBUTION: false,
-  TEAMMEM: false,
-  UDS_INBOX: false,
-  BG_SESSIONS: false,
-  AWAY_SUMMARY: false,
+  COORDINATOR_MODE: true,
   TRANSCRIPT_CLASSIFIER: true,
-  WEB_BROWSER_TOOL: false,
-  // Fullscreen transcript focus/navigation/copy/raw-view UX is supported by
-  // the open tree and is part of Maximo Syntax's public interaction model.
   MESSAGE_ACTIONS: true,
-  BUDDY: false,
-  CHICAGO_MCP: false,
-  COWORKER_TYPE_TELEMETRY: false,
 };
 
 // Compile-time feature() constants. Bun replaces feature("X") with true/false
@@ -186,16 +167,12 @@ export function feature(name) { return FLAGS[name] === true; }`,
           "modifiers-napi",
           "url-handler-napi",
           "color-diff-napi",
-          "sharp",
           "@anthropic-ai/mcpb",
           "@ant/claude-for-chrome-mcp",
-          "@anthropic-ai/sandbox-runtime",
           "asciichart",
           "plist",
           "cacache",
           "fuse",
-          "code-excerpt",
-          "stack-utils",
         ]) {
           build.onResolve({ filter: new RegExp(`^${mod}$`) }, () => ({
             path: mod,
@@ -213,7 +190,6 @@ const handler = {
     if (prop === 'default') return new Proxy({}, handler);
     if (prop === 'ExportResultCode') return { SUCCESS: 0, FAILED: 1 };
     if (prop === 'resourceFromAttributes') return () => ({});
-    if (prop === 'SandboxRuntimeConfigSchema') return { parse: () => ({}) };
     return noop;
   }
 };
@@ -221,9 +197,6 @@ const stub = new Proxy(noop, handler);
 export default stub;
 export const __stub = true;
 // Named exports for all known imports
-export const SandboxViolationStore = null;
-export const SandboxManager = new Proxy({}, { get: () => noop });
-export const SandboxRuntimeConfigSchema = { parse: () => ({}) };
 export const BROWSER_TOOLS = [];
 export const getMcpConfigForManifest = noop;
 export const ColorDiff = null;
@@ -277,6 +250,9 @@ export const SeverityNumber = {};
     },
   ],
   external: isStandaloneBuild ? [
+    // Optional image resizer (optionalDependency). Loaded at runtime when
+    // installed; without it, images go through unresized as before.
+    "sharp",
     // Optional provider/telemetry adapters are loaded only when explicitly
     // configured and are not installed in the public checkout by default.
     "@aws-sdk/client-bedrock",
@@ -291,6 +267,9 @@ export const SeverityNumber = {};
     "@opentelemetry/exporter-metrics-otlp-http",
     "@opentelemetry/exporter-prometheus",
   ] : [
+    // Optional image resizer (optionalDependency). Loaded at runtime when
+    // installed; without it, images go through unresized as before.
+    "sharp",
     // OpenTelemetry — too many named exports to stub, kept external
     "@opentelemetry/api",
     "@opentelemetry/api-logs",

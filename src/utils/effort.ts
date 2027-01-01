@@ -3,7 +3,7 @@ import { isUltrathinkEnabled } from "./thinking.js";
 import { atlasDefaultEffort } from "./atlasEffort.js";
 import { getInitialSettings } from "./settings/settings.js";
 import { isProSubscriber, isMaxSubscriber, isTeamSubscriber } from "./auth.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "src/services/analytics/growthbook.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "src/services/analytics/featureFlags.js";
 import { getAPIProvider } from "./model/providers.js";
 import { get3PModelCapabilityOverride } from "./model/modelSupportOverrides.js";
 import { isEnvTruthy } from "./envUtils.js";
@@ -83,9 +83,6 @@ export function modelSupportsMaxEffort(model: string): boolean {
     return supported3P;
   }
   if (model.toLowerCase().includes("opus-4-6")) {
-    return true;
-  }
-  if (process.env.USER_TYPE === "ant" && resolveAntModel(model)) {
     return true;
   }
   return false;
@@ -244,12 +241,6 @@ export function convertEffortValueToLevel(value: EffortValue): EffortLevel {
     // rather than passing them through unchecked.
     return isEffortLevel(value) ? value : "high";
   }
-  if (process.env.USER_TYPE === "ant" && typeof value === "number") {
-    if (value <= 50) return "low";
-    if (value <= 85) return "medium";
-    if (value <= 100) return "high";
-    return "max";
-  }
   return "high";
 }
 
@@ -285,9 +276,6 @@ export function getEffortLevelDescription(level: EffortLevel): string {
  * @returns Human-readable description
  */
 export function getEffortValueDescription(value: EffortValue): string {
-  if (process.env.USER_TYPE === "ant" && typeof value === "number") {
-    return `[ANT-ONLY] Numeric effort value of ${value}`;
-  }
 
   if (typeof value === "string") {
     return getEffortLevelDescription(value);
@@ -310,7 +298,7 @@ const OPUS_DEFAULT_EFFORT_CONFIG_DEFAULT: OpusDefaultEffortConfig = {
 
 export function getOpusDefaultEffortConfig(): OpusDefaultEffortConfig {
   const config = getFeatureValue_CACHED_MAY_BE_STALE(
-    "tengu_grey_step2",
+    "maximo_grey_step2",
     OPUS_DEFAULT_EFFORT_CONFIG_DEFAULT
   );
   return {
@@ -337,33 +325,13 @@ export function getDefaultEffortForModel(
     return undefined;
   }
 
-  if (process.env.USER_TYPE === "ant") {
-    const config = getAntModelOverrideConfig();
-    const isDefaultModel =
-      config?.defaultModel !== undefined &&
-      model.toLowerCase() === config.defaultModel.toLowerCase();
-    if (isDefaultModel && config?.defaultModelEffortLevel) {
-      return config.defaultModelEffortLevel;
-    }
-    const antModel = resolveAntModel(model);
-    if (antModel) {
-      if (antModel.defaultEffortLevel) {
-        return antModel.defaultEffortLevel;
-      }
-      if (antModel.defaultEffortValue !== undefined) {
-        return antModel.defaultEffortValue;
-      }
-    }
-    // Always default ants to undefined/high
-    return undefined;
-  }
 
   // IMPORTANT: Do not change the default effort level without notifying
   // the model launch DRI and research. Default effort is a sensitive setting
   // that can greatly affect model quality and bashing.
 
   // Default effort on Opus 4.6 to medium for Pro.
-  // Max/Team also get medium when the tengu_grey_step2 config is enabled.
+  // Max/Team also get medium when the maximo_grey_step2 config is enabled.
   if (model.toLowerCase().includes("opus-4-6")) {
     if (isProSubscriber()) {
       return "medium";

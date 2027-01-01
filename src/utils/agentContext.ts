@@ -51,6 +51,9 @@ export type SubagentContext = {
    *  Reset to false on each spawn/resume; flipped true by
    *  consumeInvokingRequestId() on the first terminal API event. */
   invocationEmitted?: boolean
+  /** A13: how deep this agent is (the main conversation is 0, the agents
+   *  it starts are 1). */
+  depth?: number
 }
 
 /**
@@ -157,7 +160,7 @@ export function getSubagentLogName():
  * when the spawn path had no request_id.
  *
  * Sparse edge semantics: invokingRequestId appears on exactly one
- * tengu_api_success/error per invocation, so a non-NULL value downstream
+ * maximo_api_success/error per invocation, so a non-NULL value downstream
  * marks a spawn/resume boundary.
  */
 export function consumeInvokingRequestId():

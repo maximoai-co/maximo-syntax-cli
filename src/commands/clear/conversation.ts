@@ -4,12 +4,7 @@
  */
 import { feature } from 'bun:bundle'
 import { randomUUID, type UUID } from 'crypto'
-import {
-  getLastMainRequestId,
-  getOriginalCwd,
-  getSessionId,
-  regenerateSessionId,
-} from '../../bootstrap/state.js'
+import { getLastMainRequestId, getOriginalCwd, regenerateSessionId } from '../../bootstrap/state.js'
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
@@ -82,7 +77,7 @@ export async function clearConversation({
   // Signal to inference that this conversation's cache can be evicted.
   const lastRequestId = getLastMainRequestId()
   if (lastRequestId) {
-    logEvent('tengu_cache_eviction_hint', {
+    logEvent('maximo_cache_eviction_hint', {
       scope:
         'conversation_clear' as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       last_request_id:
@@ -115,12 +110,6 @@ export async function clearConversation({
   setMessages(() => [])
 
   // Clear context-blocked flag so proactive ticks resume after /clear
-  if (feature('PROACTIVE') || feature('KAIROS')) {
-    /* eslint-disable @typescript-eslint/no-require-imports */
-    const { setContextBlocked } = require('../../proactive/index.js')
-    /* eslint-enable @typescript-eslint/no-require-imports */
-    setContextBlocked(false)
-  }
 
   // Force logo re-render by updating conversationId
   if (setConversationId) {
@@ -208,9 +197,6 @@ export async function clearConversation({
   // Set the old session as parent for analytics lineage tracking
   regenerateSessionId({ setCurrentAsParent: true })
   // Update the environment variable so subprocesses use the new session ID
-  if (process.env.USER_TYPE === 'ant' && process.env.MAXIMO_SYNTAX_SESSION_ID) {
-    process.env.MAXIMO_SYNTAX_SESSION_ID = getSessionId()
-  }
   await resetSessionFilePointer()
 
   // Preserved local_agent tasks had their TaskOutput symlink baked against the

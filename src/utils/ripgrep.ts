@@ -1,8 +1,8 @@
 import type { ChildProcess, ExecFileException } from "child_process";
 import { execFile, spawn } from "child_process";
 import { existsSync } from "fs";
-import { readdir, readFile, stat } from "fs/promises";
 import memoize from "lodash-es/memoize.js";
+import { createRequire } from "module";
 import { homedir } from "os";
 import * as path from "path";
 import { logEvent } from "src/services/analytics/index.js";
@@ -14,6 +14,7 @@ import { execFileNoThrow } from "./execFileNoThrow.js";
 import { findExecutable } from "./findExecutable.js";
 import { logError } from "./log.js";
 import { getPlatform } from "./platform.js";
+import { listFilesJs, parseRgArgs, ripGrepJsFallback } from "./ripgrepJsFallback.js";
 import { countCharInString } from "./stringUtils.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -23,8 +24,10 @@ const __dirname = path.join(
   process.env.NODE_ENV === "test" ? "../../../" : "../"
 );
 
+type RipgrepMode = "system" | "builtin" | "package" | "embedded" | "js-fallback";
+
 type RipgrepConfig = {
-  mode: "system" | "builtin" | "embedded" | "js-fallback";
+  mode: RipgrepMode;
   command: string;
   args: string[];
   argv0?: string;
@@ -71,32 +74,91 @@ function resolveBuiltinRg(): RipgrepConfig | null {
   return null;
 }
 
+/**
+ * ripgrep from the @vscode/ripgrep optional dependency, which installs a
+ * prebuilt binary through a per-platform package
+ * (@vscode/ripgrep-<platform>-<arch>). Resolved at run time so the bundle
+ * does not need the package when it is missing.
+ */
+function resolvePackagedRg(): RipgrepConfig | null {
+  if (isInBundledMode()) return null;
+  try {
+    const require = createRequire(import.meta.url);
+    const binary = process.platform === "win32" ? "rg.exe" : "rg";
+    const command = require.resolve(
+      `@vscode/ripgrep-${process.platform}-${process.arch}/bin/${binary}`
+    );
+    return existsSync(command) ? { mode: "package", command, args: [] } : null;
+  } catch {
+    return null;
+  }
+}
+
+const JS_FALLBACK: RipgrepConfig = { mode: "js-fallback", command: "", args: [] };
+
 const getRipgrepConfig = memoize((): RipgrepConfig => {
+  // MAXIMO_SYNTAX_RIPGREP=js|system|bundled forces one source (for debugging
+  // and tests). "bundled" means the vendored or packaged binary.
+  const forced = (process.env.MAXIMO_SYNTAX_RIPGREP ?? "").toLowerCase();
+  if (forced === "js") return JS_FALLBACK;
+  if (forced === "system") return resolveSystemRg() ?? JS_FALLBACK;
+  if (forced === "bundled") {
+    return resolveBuiltinRg() ?? resolvePackagedRg() ?? JS_FALLBACK;
+  }
+
   const userWantsSystemRipgrep = isEnvDefinedFalsy(
     process.env.USE_BUILTIN_RIPGREP
   );
 
-  if (userWantsSystemRipgrep) {
-    return (
-      resolveSystemRg() ??
-      resolveBuiltinRg() ?? { mode: "js-fallback", command: "", args: [] }
-    );
-  }
-
-  // Default: bundled binary if present, else system PATH, else pure-JS fallback
-  // (open builds often ship without dist/vendor/ripgrep/*).
-  const resolved =
-    resolveBuiltinRg() ??
-    resolveSystemRg() ?? { mode: "js-fallback", command: "", args: [] };
+  const resolved = userWantsSystemRipgrep
+    ? resolveSystemRg() ?? resolveBuiltinRg() ?? resolvePackagedRg() ?? JS_FALLBACK
+    : // Default: vendored binary, then the @vscode/ripgrep package, then the
+      // system PATH, then the pure-JS fallback.
+      resolveBuiltinRg() ?? resolvePackagedRg() ?? resolveSystemRg() ?? JS_FALLBACK;
 
   if (resolved.mode === "js-fallback") {
     logForDebugging(
-      "ripgrep binary not found (vendor or system); using JavaScript search fallback",
+      "ripgrep binary not found (vendor, @vscode/ripgrep or system); using JavaScript search fallback",
       { level: "warn" }
     );
   }
   return resolved;
 });
+
+let fallbackUsed = false;
+let fallbackNoticeShown = false;
+
+function noteFallbackUse(): void {
+  if (!fallbackUsed) {
+    fallbackUsed = true;
+    logEvent("maximo_ripgrep_js_fallback", {});
+  }
+}
+
+/** Appends the one-time fallback note to a Grep or Glob tool result. */
+export function withRipgrepFallbackNotice<
+  T extends { content?: string | unknown[] }
+>(block: T): T {
+  if (typeof block.content !== "string") return block;
+  const notice = consumeRipgrepFallbackNotice();
+  return notice ? { ...block, content: `${block.content}\n\n${notice}` } : block;
+}
+
+/** True when searches run through the slower JavaScript fallback. */
+export function isUsingRipgrepFallback(): boolean {
+  return getRipgrepConfig().mode === "js-fallback" || fallbackUsed;
+}
+
+/**
+ * A one-time note for tool output once the JavaScript fallback has been
+ * used, so the user and the model know search is slower and approximate.
+ * Returns null after the first call, or when the fallback was not used.
+ */
+export function consumeRipgrepFallbackNotice(): string | null {
+  if (!fallbackUsed || fallbackNoticeShown) return null;
+  fallbackNoticeShown = true;
+  return "(Note: ripgrep was not found, so this search used the slower built-in fallback. Reinstall maximo-syntax-cli with optional dependencies, or install ripgrep, for faster and more exact search.)";
+}
 
 export function ripgrepCommand(): {
   rgPath: string;
@@ -279,6 +341,10 @@ async function ripGrepFileCount(
   target: string,
   abortSignal: AbortSignal
 ): Promise<number> {
+  if (getRipgrepConfig().mode === "js-fallback") {
+    noteFallbackUse();
+    return (await listFilesJs(parseRgArgs(args), target, abortSignal)).length;
+  }
   await codesignRipgrepIfNecessary();
   const { rgPath, rgArgs, argv0 } = ripgrepCommand();
 
@@ -329,6 +395,15 @@ export async function ripGrepStream(
   abortSignal: AbortSignal,
   onLines: (lines: string[]) => void
 ): Promise<void> {
+  if (getRipgrepConfig().mode === "js-fallback") {
+    noteFallbackUse();
+    const lines = await ripGrepJsFallback(args, target, abortSignal);
+    if (abortSignal.aborted) {
+      throw Object.assign(new Error("The operation was aborted"), { name: "AbortError" });
+    }
+    if (lines.length) onLines(lines);
+    return;
+  }
   await codesignRipgrepIfNecessary();
   const { rgPath, rgArgs, argv0 } = ripgrepCommand();
 
@@ -373,164 +448,6 @@ export async function ripGrepStream(
   });
 }
 
-/**
- * Minimal pure-JS content search used when no `rg` binary is available.
- * Supports the GrepTool arg patterns we emit: -i, -n, -l, -c, -e, --glob, pattern.
- * Not a full ripgrep replacement — good enough for local open builds.
- */
-async function ripGrepJsFallback(
-  args: string[],
-  target: string,
-  abortSignal: AbortSignal
-): Promise<string[]> {
-  let caseInsensitive = false;
-  let filesWithMatches = false;
-  let countMode = false;
-  let showLineNumbers = false;
-  let pattern = "";
-  const globs: string[] = [];
-  const ignoreGlobs: string[] = [];
-
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i]!;
-    if (a === "-i") caseInsensitive = true;
-    else if (a === "-l") filesWithMatches = true;
-    else if (a === "-c") countMode = true;
-    else if (a === "-n") showLineNumbers = true;
-    else if (a === "-e" || a === "--regexp") pattern = args[++i] ?? "";
-    else if (a === "--glob" || a === "-g") {
-      const g = args[++i] ?? "";
-      if (g.startsWith("!")) ignoreGlobs.push(g.slice(1));
-      else globs.push(g);
-    } else if (a === "--max-columns" || a === "-A" || a === "-B" || a === "-C" || a === "--type") {
-      i++; // skip value
-    } else if (a === "-U" || a === "--multiline-dotall" || a === "--hidden" || a === "--no-config") {
-      // ignore
-    } else if (!a.startsWith("-") && !pattern) {
-      pattern = a;
-    }
-  }
-
-  if (!pattern) return [];
-
-  let regex: RegExp;
-  try {
-    regex = new RegExp(pattern, caseInsensitive ? "i" : undefined);
-  } catch {
-    // Invalid regex — treat as literal
-    regex = new RegExp(
-      pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-      caseInsensitive ? "i" : undefined
-    );
-  }
-
-  const SKIP_DIRS = new Set([
-    "node_modules",
-    ".git",
-    "dist",
-    "build",
-    ".next",
-    "coverage",
-    "vendor",
-    ".turbo",
-    ".cache",
-  ]);
-
-  const results: string[] = [];
-  const fileCounts = new Map<string, number>();
-  const matchedFiles = new Set<string>();
-
-  async function walk(dir: string): Promise<void> {
-    if (abortSignal.aborted) return;
-    let entries;
-    try {
-      entries = await readdir(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const ent of entries) {
-      if (abortSignal.aborted) return;
-      const full = path.join(dir, ent.name);
-      if (ent.isDirectory()) {
-        if (SKIP_DIRS.has(ent.name) || ent.name.startsWith(".")) continue;
-        // honor simple !**/dir ignore globs
-        if (ignoreGlobs.some((g) => g.includes(ent.name))) continue;
-        await walk(full);
-      } else if (ent.isFile()) {
-        // skip large/binary-ish by extension
-        if (/\.(png|jpg|jpeg|gif|webp|ico|woff2?|ttf|eot|zip|gz|br|mp4|mp3|wasm|node)$/i.test(ent.name)) {
-          continue;
-        }
-        let content: string;
-        try {
-          const st = await stat(full);
-          if (st.size > 2_000_000) continue;
-          content = await readFile(full, "utf8");
-        } catch {
-          continue;
-        }
-        const lines = content.split(/\r?\n/);
-        let hits = 0;
-        for (let li = 0; li < lines.length; li++) {
-          const line = lines[li]!;
-          if (line.length > 500) continue;
-          if (!regex.test(line)) continue;
-          hits++;
-          matchedFiles.add(full);
-          if (filesWithMatches) break;
-          if (countMode) continue;
-          if (showLineNumbers) {
-            results.push(`${full}:${li + 1}:${line}`);
-          } else {
-            results.push(`${full}:${line}`);
-          }
-        }
-        if (hits > 0 && countMode) {
-          fileCounts.set(full, hits);
-        }
-      }
-    }
-  }
-
-  const root = path.resolve(target);
-  try {
-    const st = await stat(root);
-    if (st.isFile()) {
-      // single-file search
-      const content = await readFile(root, "utf8");
-      const lines = content.split(/\r?\n/);
-      for (let li = 0; li < lines.length; li++) {
-        const line = lines[li]!;
-        if (regex.test(line)) {
-          if (filesWithMatches) {
-            results.push(root);
-            break;
-          }
-          if (countMode) {
-            fileCounts.set(root, (fileCounts.get(root) ?? 0) + 1);
-          } else if (showLineNumbers) {
-            results.push(`${root}:${li + 1}:${line}`);
-          } else {
-            results.push(`${root}:${line}`);
-          }
-        }
-      }
-    } else {
-      await walk(root);
-    }
-  } catch {
-    return [];
-  }
-
-  if (filesWithMatches) {
-    return Array.from(matchedFiles);
-  }
-  if (countMode) {
-    return Array.from(fileCounts.entries()).map(([f, c]) => `${f}:${c}`);
-  }
-  return results;
-}
-
 export async function ripGrep(
   args: string[],
   target: string,
@@ -538,7 +455,7 @@ export async function ripGrep(
 ): Promise<string[]> {
   const config = getRipgrepConfig();
   if (config.mode === "js-fallback" || !config.command) {
-    logEvent("tengu_ripgrep_js_fallback", {});
+    noteFallbackUse();
     return ripGrepJsFallback(args, target, abortSignal);
   }
 
@@ -581,7 +498,7 @@ export async function ripGrep(
           `ripgrep spawn failed (${error.code}); using JavaScript search fallback`,
           { level: "warn" }
         );
-        logEvent("tengu_ripgrep_js_fallback", {});
+        noteFallbackUse();
         void ripGrepJsFallback(args, target, abortSignal).then(resolve, reject);
         return;
       }
@@ -594,7 +511,7 @@ export async function ripGrep(
         logForDebugging(
           `rg EAGAIN error detected, retrying with single-threaded mode (-j 1)`
         );
-        logEvent("tengu_ripgrep_eagain_retry", {});
+        logEvent("maximo_ripgrep_eagain_retry", {});
         ripGrepRaw(
           args,
           target,
@@ -734,7 +651,7 @@ let ripgrepStatus: {
  * Returns current configuration immediately, with working status if available
  */
 export function getRipgrepStatus(): {
-  mode: "system" | "builtin" | "embedded";
+  mode: RipgrepMode;
   path: string;
   working: boolean | null; // null if not yet tested
 } {
@@ -805,7 +722,7 @@ const testRipgrepOnFirstUse = memoize(async (): Promise<void> => {
     );
 
     // Log telemetry for actual ripgrep availability
-    logEvent("tengu_ripgrep_availability", {
+    logEvent("maximo_ripgrep_availability", {
       working: working ? 1 : 0,
       using_system: config.mode === "system" ? 1 : 0,
     });

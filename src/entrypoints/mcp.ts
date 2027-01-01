@@ -46,7 +46,7 @@ export async function startMCPServer(
   setCwd(cwd)
   const server = new Server(
     {
-      name: 'maximo/tengu',
+      name: 'maximo-syntax',
       version: MACRO.VERSION,
     },
     {

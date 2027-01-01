@@ -1,3 +1,4 @@
+import { getEnv } from "../envAliases.js";
 import {
   type MaximoForChromeContext,
   createMaximoForChromeMcpServer,
@@ -6,9 +7,7 @@ import {
 } from "@ant/claude-for-chrome-mcp";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { format } from "util";
-import { shutdownDatadog } from "../../services/analytics/datadog.js";
 import { shutdown1PEventLogging } from "../../services/analytics/firstPartyEventLogger.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/growthbook.js";
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
@@ -18,12 +17,11 @@ import { getMaximoAIOAuthTokens } from "../auth.js";
 import { enableConfigs, getGlobalConfig, saveGlobalConfig } from "../config.js";
 import { logForDebugging } from "../debug.js";
 import { isEnvTruthy } from "../envUtils.js";
-import { sideQuery } from "../sideQuery.js";
 import { getAllSocketPaths, getSecureSocketPath } from "./common.js";
 
 const EXTENSION_DOWNLOAD_URL = "https://maximo.ai/chrome";
 const BUG_REPORT_URL =
-  "https://github.com/anthropics/claude-code/issues/new?labels=bug,claude-in-chrome";
+  "https://github.com/maximoai-co/maximo-syntax-cli/issues/new?labels=bug,chrome";
 
 // String metadata keys safe to forward to analytics. Keys like error_message
 // are excluded because they could contain page content or user data.
@@ -44,31 +42,18 @@ function isPermissionMode(raw: string): raw is PermissionMode {
 }
 
 /**
- * Resolves the Chrome bridge URL based on environment and feature flag.
- * Bridge is used when the feature flag is enabled; ant users always get
- * bridge. API key / 3P users fall back to native messaging.
+ * Resolves the Chrome bridge URL. X1: the hosted bridge was Anthropic's
+ * (claudeusercontent.com), so only a local bridge is used; otherwise the
+ * extension talks to the CLI through native messaging.
  */
 function getChromeBridgeUrl(): string | undefined {
-  const bridgeEnabled =
-    process.env.USER_TYPE === "ant" ||
-    getFeatureValue_CACHED_MAY_BE_STALE("tengu_copper_bridge", false);
-
-  if (!bridgeEnabled) {
-    return undefined;
-  }
-
   if (
     isEnvTruthy(process.env.USE_LOCAL_OAUTH) ||
     isEnvTruthy(process.env.LOCAL_BRIDGE)
   ) {
     return "ws://localhost:8765";
   }
-
-  if (isEnvTruthy(process.env.USE_STAGING_OAUTH)) {
-    return "wss://bridge-staging.claudeusercontent.com";
-  }
-
-  return "wss://bridge.claudeusercontent.com";
+  return undefined;
 }
 
 function isLocalBridge(): boolean {
@@ -90,7 +75,7 @@ export function createChromeContext(
   logger.info(`Bridge URL: ${chromeBridgeUrl ?? "none (using native socket)"}`);
   const rawPermissionMode =
     env?.CLAUDE_CHROME_PERMISSION_MODE ??
-    process.env.CLAUDE_CHROME_PERMISSION_MODE;
+    getEnv("MAXIMO_SYNTAX_CHROME_PERMISSION_MODE");
   let initialPermissionMode: PermissionMode | undefined;
   if (rawPermissionMode) {
     if (isPermissionMode(rawPermissionMode)) {
@@ -169,54 +154,6 @@ export function createChromeContext(
     // version — 0.3.0 sees an unknown field (allowed in spread), 0.4.0 sees a
     // structurally-matching one. Once 0.4.0 is published, this can switch to
     // the package's exported types and the dep can be bumped.
-    ...(process.env.USER_TYPE === "ant" && {
-      callAnthropicMessages: async (req: {
-        model: string;
-        max_tokens: number;
-        system: string;
-        messages: Parameters<typeof sideQuery>[0]["messages"];
-        stop_sequences?: string[];
-        signal?: AbortSignal;
-      }): Promise<{
-        content: Array<{ type: "text"; text: string }>;
-        stop_reason: string | null;
-        usage?: { input_tokens: number; output_tokens: number };
-      }> => {
-        // sideQuery handles OAuth attribution fingerprint, proxy, model betas.
-        // skipSystemPromptPrefix: the lightning prompt is complete on its own;
-        // the CLI prefix would dilute the batching instructions.
-        // tools: [] is load-bearing — without it Sonnet emits
-        // <function_calls> XML before the text commands. Original
-        // lightning-harness.js (apps repo) does the same.
-        const response = await sideQuery({
-          model: req.model,
-          system: req.system,
-          messages: req.messages,
-          max_tokens: req.max_tokens,
-          stop_sequences: req.stop_sequences,
-          signal: req.signal,
-          skipSystemPromptPrefix: true,
-          tools: [],
-          querySource: "chrome_mcp",
-        });
-        // BetaContentBlock is TextBlock | ThinkingBlock | ToolUseBlock | ...
-        // Only text blocks carry the model's command output.
-        const textBlocks: Array<{ type: "text"; text: string }> = [];
-        for (const b of response.content) {
-          if (b.type === "text") {
-            textBlocks.push({ type: "text", text: b.text });
-          }
-        }
-        return {
-          content: textBlocks,
-          stop_reason: response.stop_reason,
-          usage: {
-            input_tokens: response.usage.input_tokens,
-            output_tokens: response.usage.output_tokens,
-          },
-        };
-      },
-    }),
     trackEvent: (eventName, metadata) => {
       const safeMetadata: {
         [key: string]:
@@ -264,7 +201,6 @@ export async function runMaximoInChromeMcpServer(): Promise<void> {
     }
     exiting = true;
     await shutdown1PEventLogging();
-    await shutdownDatadog();
     // eslint-disable-next-line custom-rules/no-process-exit
     process.exit(0);
   };

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { type ReactNode, useEffect } from "react";
+import type { ReactNode } from "react";
 import { useMainLoopModel } from "../../hooks/useMainLoopModel.js";
 import { useTerminalSize } from "../../hooks/useTerminalSize.js";
 import { stringWidth } from "../../ink/stringWidth.js";
@@ -17,16 +17,6 @@ import { renderModelSetting } from "../../utils/model/model.js";
 import { OffscreenFreeze } from "../OffscreenFreeze.js";
 import { AnimatedClawd } from "./AnimatedClawd.js";
 import { Clawd, OCTOPUS_COMPACT_WIDTH } from "./Clawd.js";
-import {
-  GuestPassesUpsell,
-  incrementGuestPassesSeenCount,
-  useShowGuestPassesUpsell,
-} from "./GuestPassesUpsell.js";
-import {
-  incrementOverageCreditUpsellSeenCount,
-  OverageCreditUpsell,
-  useShowOverageCreditUpsell,
-} from "./OverageCreditUpsell.js";
 
 export function CondensedLogo(): ReactNode {
   const { columns } = useTerminalSize();
@@ -41,21 +31,6 @@ export function CondensedLogo(): ReactNode {
     agentName: agentNameFromSettings,
   } = getLogoDisplayData();
   const agentName = agent ?? agentNameFromSettings;
-  const showGuestPassesUpsell = useShowGuestPassesUpsell();
-  const showOverageCreditUpsell = useShowOverageCreditUpsell();
-
-  useEffect(() => {
-    if (showGuestPassesUpsell) {
-      incrementGuestPassesSeenCount();
-    }
-  }, [showGuestPassesUpsell]);
-
-  useEffect(() => {
-    if (showOverageCreditUpsell && !showGuestPassesUpsell) {
-      incrementOverageCreditUpsellSeenCount();
-    }
-  }, [showOverageCreditUpsell, showGuestPassesUpsell]);
-
   const cardWidth = Math.max(46, Math.min(columns || 88, 88));
   const stacked = cardWidth < OCTOPUS_COMPACT_WIDTH + 34;
   const contentWidth = Math.max(20, cardWidth - 6);
@@ -111,10 +86,6 @@ export function CondensedLogo(): ReactNode {
           <Text dimColor> {location}</Text>
         </Text>
       </Box>
-      {showGuestPassesUpsell && <GuestPassesUpsell />}
-      {!showGuestPassesUpsell && showOverageCreditUpsell && (
-        <OverageCreditUpsell maxWidth={textWidth} twoLine />
-      )}
     </Box>
   );
 

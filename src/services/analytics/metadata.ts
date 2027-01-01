@@ -6,19 +6,14 @@
  * event metadata across all analytics systems (Datadog, 1P).
  */
 
+import { getEnv } from "../../utils/envAliases.js";
 import { extname } from "path";
 import memoize from "lodash-es/memoize.js";
 import { env, getHostPlatformForAnalytics } from "../../utils/env.js";
 import { envDynamic } from "../../utils/envDynamic.js";
 import { getModelBetas } from "../../utils/betas.js";
 import { getMainLoopModel } from "../../utils/model/model.js";
-import {
-  getSessionId,
-  getIsInteractive,
-  getKairosActive,
-  getClientType,
-  getParentSessionId as getParentSessionIdFromState,
-} from "../../bootstrap/state.js";
+import { getSessionId, getIsInteractive, getClientType, getParentSessionId as getParentSessionIdFromState } from "../../bootstrap/state.js";
 import { isEnvTruthy } from "../../utils/envUtils.js";
 import { isOfficialMcpUrl } from "../mcp/officialRegistry.js";
 import { isMaximoAISubscriber, getSubscriptionType } from "../../utils/auth.js";
@@ -39,7 +34,6 @@ import {
   getTeamName,
   isTeammate,
 } from "../../utils/teammate.js";
-import { feature } from "bun:bundle";
 
 /**
  * Marker type for verifying analytics metadata doesn't contain sensitive data
@@ -127,20 +121,14 @@ export function isAnalyticsToolDetailsLoggingEnabled(
  */
 /* eslint-disable @typescript-eslint/no-require-imports */
 const BUILTIN_MCP_SERVER_NAMES: ReadonlySet<string> = new Set(
-  feature("CHICAGO_MCP")
-    ? [
-        (
-          require("../../utils/computerUse/common.js") as typeof import("../../utils/computerUse/common.js")
-        ).COMPUTER_USE_MCP_SERVER_NAME,
-      ]
-    : []
+  []
 );
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 /**
  * Spreadable helper for logEvent payloads — returns {mcpServerName, mcpToolName}
  * if the gate passes, empty object otherwise. Consolidates the identical IIFE
- * pattern at each tengu_tool_use_* call site.
+ * pattern at each maximo_tool_use_* call site.
  */
 export function mcpToolDetailsForAnalytics(
   toolName: string,
@@ -494,7 +482,7 @@ export type EventMetadata = {
   rh?: string; // Hashed repo remote URL (first 16 chars of SHA256), for joining with server-side data
   kairosActive?: true; // KAIROS assistant mode active (ant-only; set in main.tsx after gate check)
   skillMode?: "discovery" | "coach" | "discovery_and_coach"; // Which skill surfacing mechanism(s) are gated on (ant-only; for BQ session segmentation)
-  observerMode?: "backseat" | "skillcoach" | "both"; // Which observer classifiers are gated on (ant-only; for BQ cohort splits on tengu_backseat_* events)
+  observerMode?: "backseat" | "skillcoach" | "both"; // Which observer classifiers are gated on (ant-only; for BQ cohort splits on maximo_backseat_* events)
 };
 
 /**
@@ -602,11 +590,6 @@ const buildEnvContext = memoize(async (): Promise<EnvContext> => {
       remoteEnvironmentType: process.env.MAXIMO_SYNTAX_REMOTE_ENVIRONMENT_TYPE,
     }),
     // Gated by feature flag to prevent leaking "coworkerType" string in external builds
-    ...(feature("COWORKER_TYPE_TELEMETRY")
-      ? process.env.MAXIMO_SYNTAX_COWORKER_TYPE
-        ? { coworkerType: process.env.MAXIMO_SYNTAX_COWORKER_TYPE }
-        : {}
-      : {}),
     ...(process.env.MAXIMO_SYNTAX_CONTAINER_ID && {
       claudeCodeContainerId: process.env.MAXIMO_SYNTAX_CONTAINER_ID,
     }),
@@ -715,8 +698,8 @@ export async function getEventMetadata(
     ...(process.env.MAXIMO_SYNTAX_ENTRYPOINT && {
       entrypoint: process.env.MAXIMO_SYNTAX_ENTRYPOINT,
     }),
-    ...(process.env.CLAUDE_AGENT_SDK_VERSION && {
-      agentSdkVersion: process.env.CLAUDE_AGENT_SDK_VERSION,
+    ...(getEnv("MAXIMO_SYNTAX_AGENT_SDK_VERSION") && {
+      agentSdkVersion: getEnv("MAXIMO_SYNTAX_AGENT_SDK_VERSION"),
     }),
     isInteractive: String(getIsInteractive()),
     clientType: getClientType(),
@@ -734,10 +717,6 @@ export async function getEventMetadata(
     // Assistant mode tag — lives outside memoized buildEnvContext() because
     // setKairosActive() runs at main.tsx:~1648, after the first event may
     // have already fired and memoized the env. Read fresh per-event instead.
-    ...(feature("KAIROS") && getKairosActive()
-      ? { kairosActive: true as const }
-      : {}),
-    // Repo remote hash for joining with server-side repo bundle data
     ...(repoRemoteHash && { rh: repoRemoteHash }),
   };
 
@@ -843,9 +822,6 @@ export function to1PEventFormat(
   // Add optional env fields
   if (envContext.remoteEnvironmentType) {
     env.remote_environment_type = envContext.remoteEnvironmentType;
-  }
-  if (feature("COWORKER_TYPE_TELEMETRY") && envContext.coworkerType) {
-    env.coworker_type = envContext.coworkerType;
   }
   if (envContext.claudeCodeContainerId) {
     env.maximo_syntax_container_id = envContext.claudeCodeContainerId;

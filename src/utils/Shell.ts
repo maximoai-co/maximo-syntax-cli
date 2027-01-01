@@ -5,11 +5,7 @@ import memoize from "lodash-es/memoize.js";
 import { isAbsolute, resolve } from "path";
 import { join as posixJoin } from "path/posix";
 import { logEvent } from "src/services/analytics/index.js";
-import {
-  getOriginalCwd,
-  getSessionId,
-  setCwdState,
-} from "../bootstrap/state.js";
+import { getOriginalCwd, setCwdState } from "../bootstrap/state.js";
 import { generateTaskId } from "../Task.js";
 import { pwd } from "./cwd.js";
 import { logForDebugging } from "./debug.js";
@@ -327,11 +323,6 @@ export async function exec(
         GIT_EDITOR: "true",
         CLAUDECODE: "1",
         ...envOverrides,
-        ...(process.env.USER_TYPE === "ant"
-          ? {
-              MAXIMO_SYNTAX_SESSION_ID: getSessionId(),
-            }
-          : {}),
       },
       cwd,
       stdio: usePipeMode
@@ -416,7 +407,7 @@ export async function exec(
             void onCwdChangedForHooks(cwd, newCwd);
           }
         } catch {
-          logEvent("tengu_shell_set_cwd", { success: false });
+          logEvent("maximo_shell_set_cwd", { success: false });
         }
       }
       // Clean up the temp file used for cwd tracking
@@ -471,7 +462,7 @@ export function setCwd(path: string, relativeTo?: string): void {
   setCwdState(physicalPath);
   if (process.env.NODE_ENV !== "test") {
     try {
-      logEvent("tengu_shell_set_cwd", {
+      logEvent("maximo_shell_set_cwd", {
         success: true,
       });
     } catch (_error) {

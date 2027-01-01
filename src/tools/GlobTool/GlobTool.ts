@@ -1,3 +1,4 @@
+import type { ToolResultBlockParam } from '@anthropic-ai/sdk/resources/index.mjs'
 import { z } from 'zod/v4'
 import type { ValidationResult } from '../../Tool.js'
 import { buildTool, type ToolDef } from '../../Tool.js'
@@ -9,6 +10,7 @@ import {
 } from '../../utils/file.js'
 import { getFsImplementation } from '../../utils/fsOperations.js'
 import { glob } from '../../utils/glob.js'
+import { withRipgrepFallbackNotice } from '../../utils/ripgrep.js'
 import { lazySchema } from '../../utils/lazySchema.js'
 import { expandPath, toRelativePath } from '../../utils/path.js'
 import { checkReadPermissionForTool } from '../../utils/permissions/filesystem.js'
@@ -56,6 +58,31 @@ const outputSchema = lazySchema(() =>
 type OutputSchema = ReturnType<typeof outputSchema>
 
 export type Output = z.infer<OutputSchema>
+
+function mapGlobResultBlock(
+  output: Output,
+  toolUseID: string,
+): ToolResultBlockParam {
+  if (output.filenames.length === 0) {
+    return {
+      tool_use_id: toolUseID,
+      type: 'tool_result',
+      content: 'No files found',
+    }
+  }
+  return {
+    tool_use_id: toolUseID,
+    type: 'tool_result',
+    content: [
+      ...output.filenames,
+      ...(output.truncated
+        ? [
+            '(Results are truncated. Consider using a more specific path or pattern.)',
+          ]
+        : []),
+    ].join('\n'),
+  }
+}
 
 export const GlobTool = buildTool({
   name: GLOB_TOOL_NAME,
@@ -178,24 +205,6 @@ export const GlobTool = buildTool({
     }
   },
   mapToolResultToToolResultBlockParam(output, toolUseID) {
-    if (output.filenames.length === 0) {
-      return {
-        tool_use_id: toolUseID,
-        type: 'tool_result',
-        content: 'No files found',
-      }
-    }
-    return {
-      tool_use_id: toolUseID,
-      type: 'tool_result',
-      content: [
-        ...output.filenames,
-        ...(output.truncated
-          ? [
-              '(Results are truncated. Consider using a more specific path or pattern.)',
-            ]
-          : []),
-      ].join('\n'),
-    }
+    return withRipgrepFallbackNotice(mapGlobResultBlock(output, toolUseID))
   },
 } satisfies ToolDef<InputSchema, Output>)

@@ -2,6 +2,7 @@
 // dynamically in getAWSClientProxyConfig() to defer ~929KB of AWS SDK.
 // undici is lazy-required inside getProxyAgent/configureGlobalAgents to defer
 // ~1.5MB when no HTTPS_PROXY/mTLS env vars are set (the common case).
+import { getEnv } from "./envAliases.js";
 import axios, { type AxiosInstance } from 'axios'
 import type { LookupOptions } from 'dns'
 import type { Agent } from 'http'
@@ -298,7 +299,7 @@ export function getProxyFetchOptions(opts?: { forAnthropicAPI?: boolean }): {
   // hardcodes the upstream to the Anthropic API. Scope to the Anthropic API
   // client so MCP/SSE/other callers don't get their requests misrouted.
   if (opts?.forAnthropicAPI) {
-    const unixSocket = process.env.ANTHROPIC_UNIX_SOCKET
+    const unixSocket = getEnv("MAXIMO_SYNTAX_UNIX_SOCKET")
     if (unixSocket && typeof Bun !== 'undefined') {
       return { ...base, unix: unixSocket }
     }
@@ -350,10 +351,13 @@ export function configureGlobalAgents(): void {
     proxyInterceptorId = axios.interceptors.request.use(config => {
       // Check if URL should bypass proxy based on NO_PROXY
       if (config.url && shouldBypassProxy(config.url)) {
-        // Bypass proxy - use mTLS agent if configured, otherwise undefined
+        // Bypass proxy - use mTLS agent if configured, otherwise undefined.
+        // The mTLS agent is an https.Agent, so it only applies to https://
+        // URLs; giving it to plain http:// requests (a local telemetry or
+        // model server, for example) makes Node refuse them.
         if (mtlsAgent) {
           config.httpsAgent = mtlsAgent
-          config.httpAgent = mtlsAgent
+          delete config.httpAgent
         } else {
           // Remove any proxy agents to use direct connection
           delete config.httpsAgent

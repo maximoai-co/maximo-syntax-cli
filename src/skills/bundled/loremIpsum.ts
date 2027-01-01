@@ -1,4 +1,3 @@
-import { registerBundledSkill } from '../bundledSkills.js'
 
 // Verified 1-token words (tested via API token counting)
 // All common English words confirmed to tokenize as single tokens
@@ -232,51 +231,5 @@ function generateLoremIpsum(targetTokens: number): string {
 }
 
 export function registerLoremIpsumSkill(): void {
-  if (process.env.USER_TYPE !== 'ant') {
-    return
-  }
-
-  registerBundledSkill({
-    name: 'lorem-ipsum',
-    description:
-      'Generate filler text for long context testing. Specify token count as argument (e.g., /lorem-ipsum 50000). Outputs approximately the requested number of tokens. Ant-only.',
-    argumentHint: '[token_count]',
-    userInvocable: true,
-    async getPromptForCommand(args) {
-      const parsed = parseInt(args)
-
-      if (args && (isNaN(parsed) || parsed <= 0)) {
-        return [
-          {
-            type: 'text',
-            text: 'Invalid token count. Please provide a positive number (e.g., /lorem-ipsum 10000).',
-          },
-        ]
-      }
-
-      const targetTokens = parsed || 10000
-
-      // Cap at 500k tokens for safety
-      const cappedTokens = Math.min(targetTokens, 500_000)
-
-      if (cappedTokens < targetTokens) {
-        return [
-          {
-            type: 'text',
-            text: `Requested ${targetTokens} tokens, but capped at 500,000 for safety.\n\n${generateLoremIpsum(cappedTokens)}`,
-          },
-        ]
-      }
-
-      const loremText = generateLoremIpsum(cappedTokens)
-
-      // Just dump the lorem ipsum text into the conversation
-      return [
-        {
-          type: 'text',
-          text: loremText,
-        },
-      ]
-    },
-  })
+  return
 }

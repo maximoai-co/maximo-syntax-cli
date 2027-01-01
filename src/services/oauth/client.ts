@@ -176,7 +176,7 @@ export async function exchangeCodeForTokens(
         : `Token exchange failed (${response.status}): ${response.statusText}`
     );
   }
-  logEvent("tengu_oauth_token_exchange_success", {});
+  logEvent("maximo_oauth_token_exchange_success", {});
   return response.data;
 }
 
@@ -223,7 +223,7 @@ export async function refreshOAuthToken(
       shouldFallbackToMaximoAIScopes
     );
 
-    logEvent("tengu_oauth_token_refresh_success", {});
+    logEvent("maximo_oauth_token_refresh_success", {});
 
     const globalConfig = getGlobalConfig();
     const existing = getMaximoAIOAuthTokens();
@@ -289,7 +289,7 @@ export async function refreshOAuthToken(
       axios.isAxiosError(error) && error.response?.data
         ? JSON.stringify(error.response.data)
         : undefined;
-    logEvent("tengu_oauth_token_refresh_failure", {
+    logEvent("maximo_oauth_token_refresh_failure", {
       error: (error as Error)
         .message as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       ...(responseBody && {
@@ -332,7 +332,7 @@ export async function fetchAndStoreUserRoles(
       : current.oauthAccount,
   }));
 
-  logEvent("tengu_oauth_roles_stored", {
+  logEvent("maximo_oauth_roles_stored", {
     org_role:
       data.organization_role as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   });
@@ -351,7 +351,7 @@ export async function createAndStoreApiKey(
     const apiKey = response.data?.raw_key;
     if (apiKey) {
       await saveApiKey(apiKey);
-      logEvent("tengu_oauth_api_key", {
+      logEvent("maximo_oauth_api_key", {
         status:
           "success" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         statusCode: response.status,
@@ -360,7 +360,7 @@ export async function createAndStoreApiKey(
     }
     return null;
   } catch (error) {
-    logEvent("tengu_oauth_api_key", {
+    logEvent("maximo_oauth_api_key", {
       status:
         "failure" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       error: (error instanceof Error
@@ -444,7 +444,7 @@ export async function fetchProfileInfo(accessToken: string, loginWithMaximoAi?: 
     result.subscriptionCreatedAt = profile.organization.subscription_created_at;
   }
 
-  logEvent("tengu_oauth_profile_fetch_success", {});
+  logEvent("maximo_oauth_profile_fetch_success", {});
 
   return { ...result, rawProfile: profile };
 }

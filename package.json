@@ -10,12 +10,16 @@
     "syntax": "./bin/maximo-syntax-cli"
   },
   "files": [
-    "bin/",
+    "bin/maximo-syntax-cli",
+    "bin/heap.mjs",
     "dist/cli.mjs",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "bun run scripts/build.ts",
+    "build:native": "node scripts/build-native.mjs",
+    "env:catalog": "bun run scripts/env-catalog.ts",
     "dev": "bun run scripts/build.ts --dev && node dist/cli.mjs",
     "dev:profile": "bun run scripts/provider-launch.ts",
     "dev:profile:fast": "bun run scripts/provider-launch.ts auto --fast --bare",
@@ -35,7 +39,12 @@
     "start": "node dist/cli.mjs",
     "test:provider-recommendation": "node --test --experimental-strip-types src/utils/providerRecommendation.test.ts src/utils/providerProfile.test.ts",
     "typecheck": "tsc --noEmit",
+    "typecheck:ci": "node scripts/typecheck.mjs",
+    "test": "node scripts/run-tests.mjs",
+    "test:cli": "bun run build && node scripts/run-tests.mjs --cli",
     "smoke": "bun run build && node dist/cli.mjs --version",
+    "smoke:headless": "node scripts/smoke.mjs",
+    "bench:startup": "node bench/startup.mjs",
     "test:provider": "bun test src/services/api/*.test.ts src/utils/context.test.ts",
     "doctor:runtime": "bun run scripts/system-check.ts",
     "doctor:runtime:json": "bun run scripts/system-check.ts --json",
@@ -48,17 +57,15 @@
     "@alcalzone/ansi-tokenize": "^0.3.0",
     "@anthropic-ai/bedrock-sdk": "^0.26.0",
     "@anthropic-ai/foundry-sdk": "^0.2.0",
-    "@anthropic-ai/sandbox-runtime": "^0.0.46",
     "@anthropic-ai/sdk": "^0.81.0",
     "@anthropic-ai/vertex-sdk": "^0.14.0",
     "@commander-js/extra-typings": "^12.0.0",
-    "@growthbook/growthbook": "^1.3.0",
     "@modelcontextprotocol/sdk": "^1.12.0",
     "@opentelemetry/api": "^1.9.1",
     "@opentelemetry/api-logs": "^0.214.0",
     "@opentelemetry/core": "^2.6.1",
     "@opentelemetry/exporter-logs-otlp-http": "^0.214.0",
-    "@opentelemetry/exporter-trace-otlp-grpc": "^0.57.0",
+    "@opentelemetry/exporter-trace-otlp-grpc": "^0.214.0",
     "@opentelemetry/resources": "^2.6.1",
     "@opentelemetry/sdk-logs": "^0.214.0",
     "@opentelemetry/sdk-metrics": "^2.6.1",
@@ -73,7 +80,6 @@
     "chokidar": "^4.0.0",
     "cli-boxes": "^3.0.0",
     "cli-highlight": "^2.1.0",
-    "code-excerpt": "^4.0.0",
     "commander": "^12.0.0",
     "diff": "^7.0.0",
     "emoji-regex": "^10.4.0",
@@ -101,7 +107,6 @@
     "semver": "^7.6.3",
     "shell-quote": "^1.8.2",
     "signal-exit": "^4.1.0",
-    "stack-utils": "^2.0.6",
     "strip-ansi": "^7.1.0",
     "supports-hyperlinks": "^3.1.0",
     "tree-kill": "^1.2.2",
@@ -118,6 +123,7 @@
   },
   "devDependencies": {
     "@types/bun": "^1.2.0",
+    "@types/lodash-es": "4.17.12",
     "@types/node": "^25.5.0",
     "@types/react": "^19.2.14",
     "typescript": "^5.7.0"
@@ -142,5 +148,9 @@
   "license": "MIT",
   "publishConfig": {
     "access": "public"
+  },
+  "optionalDependencies": {
+    "@vscode/ripgrep": "^1.18.0",
+    "sharp": "^0.35.6"
   }
 }

@@ -597,7 +597,7 @@ export async function maybeInstallIDEExtension(
     // Install/update the extension
     const installedVersion = await installIDEExtension(ideType);
     // Only track successful installations
-    logEvent("tengu_ext_installed", {});
+    logEvent("maximo_ext_installed", {});
 
     // Set diff tool config to auto if it has not been set already
     const globalConfig = getGlobalConfig();
@@ -611,7 +611,7 @@ export async function maybeInstallIDEExtension(
       ideType: ideType,
     };
   } catch (error) {
-    logEvent("tengu_ext_install_error", {});
+    logEvent("maximo_ext_install_error", {});
     // Handle installation errors
     const errorMessage = error instanceof Error ? error.message : String(error);
     logError(error as Error);
@@ -849,9 +849,7 @@ export function hasAccessToIDEExtensionDiffFeature(
 }
 
 const EXTENSION_ID =
-  process.env.USER_TYPE === "ant"
-    ? "anthropic.claude-code-internal"
-    : "maximoai.maximo-syntax";
+  "maximoai.maximo-syntax";
 
 export async function isIDEExtensionInstalled(
   ideType: IdeType
@@ -884,20 +882,6 @@ async function installIDEExtension(ideType: IdeType): Promise<string | null> {
   // Maximo Syntax does not install or modify Anthropic's IDE extension.
   // Until a Maximo-owned extension is published, external builds keep IDE
   // integration opt-in and leave any Claude Code installation untouched.
-  if (process.env.USER_TYPE !== "ant") {
-    return null;
-  }
-
-  if (isVSCodeIde(ideType)) {
-    const command = await getVSCodeIDECommand(ideType);
-
-    if (command) {
-      return await installFromArtifactory(command);
-    }
-  }
-  // No automatic installation for JetBrains IDEs as it is not supported in native
-  // builds. We show a prominent notice for them to download from the marketplace
-  // instead.
   return null;
 }
 

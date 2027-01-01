@@ -330,6 +330,113 @@ export const SettingsSchema = lazySchema(() =>
         .describe(
           "Number of days to retain chat transcripts (default: 30). Setting to 0 disables session persistence entirely: no transcripts are written and existing transcripts are deleted at startup."
         ),
+      explorePlanAgents: z
+        .boolean()
+        .optional()
+        .describe(
+          "Turn on the built-in read-only Explore (code search) and Plan (design) sub-agents (default: false). Plan mode uses them when on."
+        ),
+      loadOtherToolAgents: z
+        .boolean()
+        .optional()
+        .describe(
+          "Also load agents from .agents/agents and .claude/agents (project and home folders). Maximo's own agents win; a clashing name stays available as provider:name (default: true)."
+        ),
+      agentStreamText: z
+        .boolean()
+        .optional()
+        .describe(
+          "Forward a sub-agent's text to the parent's output: whole messages in the terminal and stream-json, and streaming deltas with --include-partial-messages (default: false)."
+        ),
+      agentTracing: z
+        .boolean()
+        .optional()
+        .describe(
+          "Export an OpenTelemetry span per sub-agent run (GenAI attributes: agent name, model, tokens, cost, tool calls, outcome) with model and tool spans nested under it. Needs MAXIMO_SYNTAX_ENABLE_TELEMETRY=1 and OTEL_TRACES_EXPORTER (default: false)."
+        ),
+      agentContinuation: z
+        .boolean()
+        .optional()
+        .describe(
+          "Let the model continue a finished sub-agent with SendMessage even when agent teams are off (default: true)."
+        ),
+      orchestratorMode: z
+        .boolean()
+        .optional()
+        .describe(
+          "Experimental: the main agent plans on the shared task list, runs workers in parallel (implementation workers in their own git worktrees) and has a checker verify the result (default: false)."
+        ),
+      maxAgentDepth: z
+        .number()
+        .int()
+        .min(1)
+        .max(5)
+        .optional()
+        .describe(
+          "How deep sub-agents may nest: 1 (the default) means only the main conversation starts agents; 2 lets those agents start one more level (up to 5)."
+        ),
+      agentResultFileThreshold: z
+        .number()
+        .int()
+        .nonnegative()
+        .optional()
+        .describe(
+          "Sub-agent reports longer than this many characters are saved to a file and the parent gets an excerpt and the path (default: 20000; 0 turns this off)."
+        ),
+      modelProviders: z
+        .record(
+          z.string(),
+          z.object({
+            baseURL: z.string().describe("OpenAI-compatible endpoint, e.g. https://llm.example.com/v1"),
+            apiKeyEnv: z
+              .string()
+              .optional()
+              .describe("Name of the environment variable that holds the API key (the key itself is never stored here)"),
+          })
+        )
+        .optional()
+        .describe(
+          "Extra providers that agents can name as provider:model (built in: maximo, ollama, openrouter, gemini)."
+        ),
+      agentLimits: z
+        .object({
+          maxConcurrent: z
+            .number()
+            .int()
+            .nonnegative()
+            .optional()
+            .describe(
+              "Most sub-agents running at once across foreground, background and Code Mode (default: 20; 0 means no cap). Sub-agents started by another sub-agent don't count."
+            ),
+          defaultMaxTurns: z
+            .number()
+            .int()
+            .nonnegative()
+            .optional()
+            .describe(
+              "Turn limit for sub-agents that set none (default: 200; 0 means no default limit)"
+            ),
+          timeoutMinutes: z
+            .number()
+            .positive()
+            .optional()
+            .describe("Stop a sub-agent after this many minutes (off by default)"),
+          maxTokens: z
+            .number()
+            .int()
+            .positive()
+            .optional()
+            .describe("Stop a sub-agent after it uses this many tokens (off by default)"),
+          maxCostUSD: z
+            .number()
+            .positive()
+            .optional()
+            .describe("Stop a sub-agent once its estimated cost reaches this many US dollars (off by default)"),
+        })
+        .optional()
+        .describe(
+          "Limits on sub-agents. An agent file's own maxTurns, timeoutMinutes, maxTokens and maxCostUSD win over these."
+        ),
       env: EnvironmentVariablesSchema()
         .optional()
         .describe("Environment variables to set for Maximo Syntax sessions"),
@@ -650,7 +757,7 @@ export const SettingsSchema = lazySchema(() =>
         .boolean()
         .optional()
         .describe(
-          "Skip the WebFetch blocklist check for enterprise environments with restrictive security policies"
+          "No longer used: WebFetch makes no remote blocklist check. Kept so existing settings files stay valid."
         ),
       sandbox: SandboxSettingsSchema().optional(),
       feedbackSurveyRate: z
@@ -798,19 +905,21 @@ export const SettingsSchema = lazySchema(() =>
         .optional()
         .describe("Remote session configuration"),
       autoUpdatesChannel: z
-        .enum(["latest", "stable"])
+        .enum(["latest", "stable", "next"])
         .optional()
-        .describe("Release channel for auto-updates (latest or stable)"),
-      ...(feature("LODESTONE")
-        ? {
-            disableDeepLinkRegistration: z
-              .enum(["disable"])
-              .optional()
-              .describe(
-                "Prevent maximo-syntax:// protocol handler registration with the OS"
-              ),
-          }
-        : {}),
+        .describe("Release channel for auto-updates (latest, stable or next)"),
+      autoUpdateMode: z
+        .enum(["notify", "on-start", "background"])
+        .optional()
+        .describe(
+          "When to install updates: notify (default; tell me, install with `maximo update`), on-start (install when a session starts, never mid-session) or background (install as soon as one is found)"
+        ),
+      autoUpdateScheduler: z
+        .boolean()
+        .optional()
+        .describe(
+          "Register a daily OS task (launchd, cron or Task Scheduler) that checks for updates when the CLI isn't running. Off by default."
+        ),
       minimumVersion: z
         .string()
         .optional()
@@ -824,39 +933,6 @@ export const SettingsSchema = lazySchema(() =>
           "Custom directory for plan files, relative to project root. " +
             "If not set, defaults to ~/.maximo/plans/"
         ),
-      ...(process.env.USER_TYPE === "ant"
-        ? {
-            classifierPermissionsEnabled: z
-              .boolean()
-              .optional()
-              .describe(
-                "Enable AI-based classification for Bash(prompt:...) permission rules"
-              ),
-          }
-        : {}),
-      ...(feature("PROACTIVE") || feature("KAIROS")
-        ? {
-            minSleepDurationMs: z
-              .number()
-              .nonnegative()
-              .int()
-              .optional()
-              .describe(
-                "Minimum duration in milliseconds that the Sleep tool must sleep for. " +
-                  "Useful for throttling proactive tick frequency."
-              ),
-            maxSleepDurationMs: z
-              .number()
-              .int()
-              .min(-1)
-              .optional()
-              .describe(
-                "Maximum duration in milliseconds that the Sleep tool can sleep for. " +
-                  "Set to -1 for indefinite sleep (waits for user input). " +
-                  "Useful for limiting idle time in remote/managed environments."
-              ),
-          }
-        : {}),
       ...(feature("VOICE_MODE")
         ? {
             voiceEnabled: z
@@ -865,30 +941,6 @@ export const SettingsSchema = lazySchema(() =>
               .describe("Enable voice mode (hold-to-talk dictation)"),
           }
         : {}),
-      ...(feature("KAIROS")
-        ? {
-            assistant: z
-              .boolean()
-              .optional()
-              .describe(
-                "Start Maximo in assistant mode (custom system prompt, brief view, scheduled check-in skills)"
-              ),
-            assistantName: z
-              .string()
-              .optional()
-              .describe(
-                "Display name for the assistant, shown in the maximo.ai session list"
-              ),
-          }
-        : {}),
-      // Teams/Enterprise opt-IN for channel notifications. Default OFF.
-      // MCP servers that declare the maximo/channel capability can push
-      // inbound messages into the conversation; for managed orgs this only
-      // works when explicitly enabled. Which servers can connect at all is
-      // still governed by allowedMcpServers/deniedMcpServers. Not
-      // feature-spread: KAIROS_CHANNELS is external:true, and the spread
-      // wrecks type inference for allowedChannelPlugins (the .passthrough()
-      // catch-all gives {} instead of the array type).
       channelsEnabled: z
         .boolean()
         .optional()
@@ -915,16 +967,6 @@ export const SettingsSchema = lazySchema(() =>
             "plugins may push inbound messages. Undefined falls back to the default. " +
             "Requires channelsEnabled: true."
         ),
-      ...(feature("KAIROS") || feature("KAIROS_BRIEF")
-        ? {
-            defaultView: z
-              .enum(["chat", "transcript"])
-              .optional()
-              .describe(
-                "Default transcript view: chat (SendUserMessage checkpoints only) or transcript (full)"
-              ),
-          }
-        : {}),
       prefersReducedMotion: z
         .boolean()
         .optional()
@@ -985,12 +1027,6 @@ export const SettingsSchema = lazySchema(() =>
                   .array(z.string())
                   .optional()
                   .describe("Rules for the auto mode classifier deny section"),
-                ...(process.env.USER_TYPE === "ant"
-                  ? {
-                      // Back-compat alias for ant users; external users use soft_deny
-                      deny: z.array(z.string()).optional(),
-                    }
-                  : {}),
                 environment: z
                   .array(z.string())
                   .optional()

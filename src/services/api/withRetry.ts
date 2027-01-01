@@ -1,4 +1,3 @@
-import { feature } from "bun:bundle";
 import type Anthropic from "@anthropic-ai/sdk";
 import {
   APIConnectionError,
@@ -35,17 +34,15 @@ import { isNonCustomOpusModel } from "../../utils/model/model.js";
 import { disableKeepAlive } from "../../utils/proxy.js";
 import { sleep } from "../../utils/sleep.js";
 import type { ThinkingConfig } from "../../utils/thinking.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../analytics/growthbook.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "../analytics/featureFlags.js";
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
 } from "../analytics/index.js";
-import {
-  checkMockRateLimitError,
-  isMockRateLimitError,
-} from "../rateLimitMocking.js";
+import { isMockRateLimitError } from "../rateLimitMocking.js";
 import { REPEATED_529_ERROR_MESSAGE } from "./errors.js";
 import { extractConnectionErrorDetails } from "./errorUtils.js";
+import { getMaxRetryAfterMs, parseRetryAfterMs } from "./streamTimeouts.js";
 
 const abortError = () => new APIUserAbortError();
 
@@ -78,7 +75,6 @@ const FOREGROUND_529_RETRY_SOURCES = new Set<QuerySource>([
   // type-only). bash_classifier is ant-only; feature-gate so the string
   // tree-shakes out of external builds (excluded-strings.txt).
   "auto_mode",
-  ...(feature("BASH_CLASSIFIER") ? (["bash_classifier"] as const) : []),
 ]);
 
 function shouldRetry529(querySource: QuerySource | undefined): boolean {
@@ -98,9 +94,7 @@ const PERSISTENT_RESET_CAP_MS = 6 * 60 * 60 * 1000;
 const HEARTBEAT_INTERVAL_MS = 30_000;
 
 function isPersistentRetryEnabled(): boolean {
-  return feature("UNATTENDED_RETRY")
-    ? isEnvTruthy(process.env.MAXIMO_SYNTAX_UNATTENDED_RETRY)
-    : false;
+  return false;
 }
 
 function isTransientCapacityError(error: unknown): boolean {
@@ -282,15 +276,6 @@ export async function* withRetry<T>(
 
     try {
       // Check for mock rate limits (used by /mock-limits command for Ant employees)
-      if (process.env.USER_TYPE === "ant") {
-        const mockError = checkMockRateLimitError(
-          retryContext.model,
-          wasFastModeActive
-        );
-        if (mockError) {
-          throw mockError;
-        }
-      }
 
       // Get a fresh client instance on first attempt or after authentication errors
       // - 401 for first-party API authentication failures
@@ -302,7 +287,7 @@ export async function* withRetry<T>(
       if (
         isStaleConnection &&
         getFeatureValue_CACHED_MAY_BE_STALE(
-          "tengu_disable_keepalive_on_econnreset",
+          "maximo_disable_keepalive_on_econnreset",
           false
         )
       ) {
@@ -403,7 +388,7 @@ export async function* withRetry<T>(
       // Non-foreground sources bail immediately on 529 — no retry amplification
       // during capacity cascades. User never sees these fail.
       if (is529Error(error) && !shouldRetry529(options.querySource)) {
-        logEvent("tengu_api_529_background_dropped", {
+        logEvent("maximo_api_529_background_dropped", {
           query_source:
             options.querySource as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         });
@@ -422,7 +407,7 @@ export async function* withRetry<T>(
         if (consecutive529Errors >= MAX_529_RETRIES) {
           // Check if fallback model is specified
           if (options.fallbackModel) {
-            logEvent("tengu_api_opus_fallback_triggered", {
+            logEvent("maximo_api_opus_fallback_triggered", {
               original_model:
                 options.model as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
               fallback_model:
@@ -442,7 +427,7 @@ export async function* withRetry<T>(
             !process.env.IS_SANDBOX &&
             !isPersistentRetryEnabled()
           ) {
-            logEvent("tengu_api_custom_529_overloaded_error", {});
+            logEvent("maximo_api_custom_529_overloaded_error", {});
             throw new CannotRetryError(
               new Error(REPEATED_529_ERROR_MESSAGE),
               retryContext
@@ -501,7 +486,7 @@ export async function* withRetry<T>(
           );
           retryContext.maxTokensOverride = adjustedMaxTokens;
 
-          logEvent("tengu_max_tokens_context_overflow_adjustment", {
+          logEvent("maximo_max_tokens_context_overflow_adjustment", {
             inputTokens,
             contextLimit,
             adjustedMaxTokens,
@@ -527,7 +512,8 @@ export async function* withRetry<T>(
             getRetryDelay(
               persistentAttempt,
               retryAfter,
-              PERSISTENT_MAX_BACKOFF_MS
+              PERSISTENT_MAX_BACKOFF_MS,
+              PERSISTENT_RESET_CAP_MS
             ),
             PERSISTENT_RESET_CAP_MS
           );
@@ -540,7 +526,8 @@ export async function* withRetry<T>(
           getRetryDelay(
             persistentAttempt,
             retryAfter,
-            PERSISTENT_MAX_BACKOFF_MS
+            PERSISTENT_MAX_BACKOFF_MS,
+            PERSISTENT_RESET_CAP_MS
           ),
           PERSISTENT_RESET_CAP_MS
         );
@@ -554,7 +541,7 @@ export async function* withRetry<T>(
       // In persistent mode the for-loop `attempt` is clamped at maxRetries+1;
       // use persistentAttempt for telemetry/yields so they show the true count.
       const reportedAttempt = persistent ? persistentAttempt : attempt;
-      logEvent("tengu_api_retry", {
+      logEvent("maximo_api_retry", {
         attempt: reportedAttempt,
         delayMs: delayMs,
         error: (error as APIError)
@@ -565,7 +552,7 @@ export async function* withRetry<T>(
 
       if (persistent) {
         if (delayMs > 60_000) {
-          logEvent("tengu_api_persistent_retry_wait", {
+          logEvent("maximo_api_persistent_retry_wait", {
             status: (error as APIError).status,
             delayMs,
             attempt: reportedAttempt,
@@ -620,13 +607,15 @@ function getRetryAfter(error: unknown): string | null {
 export function getRetryDelay(
   attempt: number,
   retryAfterHeader?: string | null,
-  maxDelayMs = 32000
+  maxDelayMs = 32000,
+  // A server's Retry-After is honoured up to this cap, so one bad header
+  // can't park an interactive session for hours. Persistent (unattended)
+  // mode passes its own, larger cap.
+  retryAfterCapMs: number = getMaxRetryAfterMs()
 ): number {
-  if (retryAfterHeader) {
-    const seconds = parseInt(retryAfterHeader, 10);
-    if (!isNaN(seconds)) {
-      return seconds * 1000;
-    }
+  const retryAfterMs = parseRetryAfterMs(retryAfterHeader);
+  if (retryAfterMs !== null) {
+    return Math.min(retryAfterMs, retryAfterCapMs);
   }
 
   const baseDelay = Math.min(
@@ -835,9 +824,7 @@ function shouldRetry(error: APIError): boolean {
   // For other status codes (401, 403, 400, 429, etc.), respect the header.
   if (shouldRetryHeader === "false") {
     const is5xxError = error.status !== undefined && error.status >= 500;
-    if (!(process.env.USER_TYPE === "ant" && is5xxError)) {
-      return false;
-    }
+    return false;
   }
 
   if (error instanceof APIConnectionError) {
@@ -894,14 +881,7 @@ const SHORT_RETRY_THRESHOLD_MS = 20 * 1000; // 20 seconds
 const MIN_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes
 
 function getRetryAfterMs(error: APIError): number | null {
-  const retryAfter = getRetryAfter(error);
-  if (retryAfter) {
-    const seconds = parseInt(retryAfter, 10);
-    if (!isNaN(seconds)) {
-      return seconds * 1000;
-    }
-  }
-  return null;
+  return parseRetryAfterMs(getRetryAfter(error));
 }
 
 function getRateLimitResetDelayMs(error: APIError): number | null {

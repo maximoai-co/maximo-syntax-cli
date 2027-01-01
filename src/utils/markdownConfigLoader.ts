@@ -1,4 +1,3 @@
-import { feature } from "bun:bundle";
 import { statSync } from "fs";
 import { lstat, readdir, readFile, realpath, stat } from "fs/promises";
 import memoize from "lodash-es/memoize.js";
@@ -32,7 +31,6 @@ export const MAXIMO_CONFIG_DIRECTORIES = [
   "output-styles",
   "skills",
   "workflows",
-  ...(feature("TEMPLATES") ? (["templates"] as const) : []),
 ] as const;
 
 export type MaximoConfigDirectory = (typeof MAXIMO_CONFIG_DIRECTORIES)[number];
@@ -233,7 +231,9 @@ function resolveStopBoundary(cwd: string): string | null {
  */
 export function getProjectDirsUpToHome(
   subdir: MaximoConfigDirectory,
-  cwd: string
+  cwd: string,
+  /** A10: the config folder to look in (another tool's, like ".claude"). */
+  configRoot: string = ".maximo"
 ): string[] {
   const home = resolve(homedir()).normalize("NFC");
   const gitRoot = resolveStopBoundary(cwd);
@@ -250,7 +250,7 @@ export function getProjectDirsUpToHome(
       break;
     }
 
-    const claudeSubdir = join(current, ".maximo", subdir);
+    const claudeSubdir = join(current, configRoot, subdir);
     // Filter to existing dirs. This is a perf filter (avoids spawning
     // ripgrep on non-existent dirs downstream) and the worktree fallback
     // in loadMarkdownFilesForSubdir relies on it. statSync + explicit error
@@ -413,7 +413,7 @@ export const loadMarkdownFilesForSubdir = memoize(
       );
     }
 
-    logEvent(`tengu_dir_search`, {
+    logEvent(`maximo_dir_search`, {
       durationMs: Date.now() - searchStartTime,
       managedFilesFound: managedFiles.length,
       userFilesFound: userFiles.length,
@@ -547,7 +547,7 @@ async function findMarkdownFilesNative(
  * @param dir Directory (eg. "~/.maximo/commands")
  * @returns Array of parsed markdown files with metadata
  */
-async function loadMarkdownFiles(dir: string): Promise<
+export async function loadMarkdownFiles(dir: string): Promise<
   {
     filePath: string;
     frontmatter: FrontmatterData;

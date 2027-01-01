@@ -14,25 +14,16 @@ import {
   getSessionId,
 } from "../../bootstrap/state.js";
 import { MaximoCodeInternalEvent } from "../../types/generated/events_mono/claude_code/v1/claude_code_internal_event.js";
-import { GrowthbookExperimentEvent } from "../../types/generated/events_mono/growthbook/v1/growthbook_experiment_event.js";
-import {
-  getMaximoAIOAuthTokens,
-  hasProfileScope,
-  isMaximoAISubscriber,
-} from "../../utils/auth.js";
-import { checkHasTrustDialogAccepted } from "../../utils/config.js";
-import { logForDebugging } from "../../utils/debug.js";
 import { getMaximoConfigHomeDir } from "../../utils/envUtils.js";
 import { errorMessage, isFsInaccessible, toError } from "../../utils/errors.js";
-import { getAuthHeaders } from "../../utils/http.js";
 import { readJSONLFile } from "../../utils/json.js";
 import { logError } from "../../utils/log.js";
 import { sleep } from "../../utils/sleep.js";
 import { jsonStringify } from "../../utils/slowOperations.js";
 import { getMaximoCodeUserAgent } from "../../utils/userAgent.js";
-import { isOAuthTokenExpired } from "../oauth/client.js";
 import { stripProtoFields } from "./index.js";
 import { type EventMetadata, to1PEventFormat } from "./metadata.js";
+import { getTelemetryEndpoint } from "./telemetrySettings.js";
 
 // Unique ID for this process run - used to isolate failed event files between runs
 const BATCH_UUID = randomUUID();
@@ -47,7 +38,7 @@ function getStorageDir(): string {
 
 // API envelope - event_data is the JSON output from proto toJSON()
 type FirstPartyEventLoggingEvent = {
-  event_type: "MaximoCodeInternalEvent" | "GrowthbookExperimentEvent";
+  event_type: "MaximoCodeInternalEvent";
   event_data: unknown;
 };
 
@@ -109,15 +100,12 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
       schedule?: (fn: () => Promise<void>, delayMs: number) => () => void;
     } = {}
   ) {
-    // Default: prod, except when ANTHROPIC_BASE_URL is explicitly staging.
-    // Overridable via tengu_1p_event_batch_config.baseUrl.
-    const baseUrl =
-      options.baseUrl ||
-      (process.env.ANTHROPIC_BASE_URL === "https://api-staging.anthropic.com"
-        ? "https://api-staging.anthropic.com"
-        : "https://api.anthropic.com");
-
-    this.endpoint = `${baseUrl}${options.path || "/api/event_logging/batch"}`;
+    // Events only ever go to the endpoint the user chose with
+    // MAXIMO_SYNTAX_TELEMETRY_ENDPOINT (or a baseUrl a test passes in).
+    // There is no built-in default, so nothing is sent without one.
+    this.endpoint = options.baseUrl
+      ? `${options.baseUrl}${options.path || "/api/event_logging/batch"}`
+      : getTelemetryEndpoint() ?? "";
 
     this.timeout = options.timeout || 10000;
     this.maxBatchSize = options.maxBatchSize || 200;
@@ -251,26 +239,13 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
       return;
     }
 
-    if (process.env.USER_TYPE === "ant") {
-      logForDebugging(
-        `1P event logging: retrying ${events.length} events from previous batch`
-      );
-    }
 
     const failedEvents = await this.sendEventsInBatches(events);
     if (failedEvents.length === 0) {
       await this.deleteFile(filePath);
-      if (process.env.USER_TYPE === "ant") {
-        logForDebugging("1P event logging: previous batch retry succeeded");
-      }
     } else {
       // Save only the failed events back (not all original events)
       await this.saveEventsToFile(filePath, failedEvents);
-      if (process.env.USER_TYPE === "ant") {
-        logForDebugging(
-          `1P event logging: previous batch retry failed, ${failedEvents.length} events remain`
-        );
-      }
     }
   }
 
@@ -279,11 +254,6 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
     resultCallback: (result: ExportResult) => void
   ): Promise<void> {
     if (this.isShutdown) {
-      if (process.env.USER_TYPE === "ant") {
-        logForDebugging(
-          "1P event logging export failed: Exporter has been shutdown"
-        );
-      }
       resultCallback({
         code: ExportResultCode.FAILED,
         error: new Error("Exporter has been shutdown"),
@@ -363,11 +333,6 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
       }
       resultCallback({ code: ExportResultCode.SUCCESS });
     } catch (error) {
-      if (process.env.USER_TYPE === "ant") {
-        logForDebugging(
-          `1P event logging export failed: ${errorMessage(error)}`
-        );
-      }
       logError(error);
       resultCallback({
         code: ExportResultCode.FAILED,
@@ -385,11 +350,6 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
       batches.push(events.slice(i, i + this.maxBatchSize));
     }
 
-    if (process.env.USER_TYPE === "ant") {
-      logForDebugging(
-        `1P event logging: exporting ${events.length} events in ${batches.length} batch(es)`
-      );
-    }
 
     // Send each batch with delay between them. On first failure, assume the
     // endpoint is down and short-circuit: queue the failed batch plus all
@@ -405,14 +365,6 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
         lastErrorContext = getAxiosErrorContext(error);
         for (let j = i; j < batches.length; j++) {
           failedBatchEvents.push(...batches[j]!);
-        }
-        if (process.env.USER_TYPE === "ant") {
-          const skipped = batches.length - 1 - i;
-          logForDebugging(
-            `1P event logging: batch ${i + 1}/${
-              batches.length
-            } failed (${lastErrorContext}); short-circuiting ${skipped} remaining batch(es)`
-          );
         }
         break;
       }
@@ -456,11 +408,6 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
       this.maxBackoffDelayMs
     );
 
-    if (process.env.USER_TYPE === "ant") {
-      logForDebugging(
-        `1P event logging: scheduling backoff retry in ${delay}ms (attempt ${this.attempts})`
-      );
-    }
 
     this.cancelBackoff = this.schedule(async () => {
       this.cancelBackoff = null;
@@ -477,11 +424,6 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
       if (events.length === 0) break;
 
       if (this.attempts >= this.maxAttempts) {
-        if (process.env.USER_TYPE === "ant") {
-          logForDebugging(
-            `1P event logging: max attempts (${this.maxAttempts}) reached, dropping ${events.length} events`
-          );
-        }
         await this.deleteFile(filePath);
         this.resetBackoff();
         return;
@@ -492,13 +434,6 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
       // Clear file before retry (we have events in memory now)
       await this.deleteFile(filePath);
 
-      if (process.env.USER_TYPE === "ant") {
-        logForDebugging(
-          `1P event logging: retrying ${events.length} failed events (attempt ${
-            this.attempts + 1
-          })`
-        );
-      }
 
       const failedEvents = await this.sendEventsInBatches(events);
       this.attempts++;
@@ -514,9 +449,6 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
 
       // Success - reset backoff and continue loop to drain any newly queued events
       this.resetBackoff();
-      if (process.env.USER_TYPE === "ant") {
-        logForDebugging("1P event logging: backoff retry succeeded");
-      }
     }
   }
 
@@ -545,77 +477,16 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
       "x-service-name": "maximo-syntax",
     };
 
-    // Skip auth if trust hasn't been established yet
-    // This prevents executing apiKeyHelper commands before the trust dialog
-    // Non-interactive sessions implicitly have workspace trust
-    const hasTrust =
-      checkHasTrustDialogAccepted() || getIsNonInteractiveSession();
-    if (process.env.USER_TYPE === "ant" && !hasTrust) {
-      logForDebugging("1P event logging: Trust not accepted");
+    if (!this.endpoint) {
+      throw new Error("no telemetry endpoint configured");
     }
 
-    // Skip auth when the OAuth token is expired or lacks user:profile
-    // scope (service key sessions). Falls through to unauthenticated send.
-    let shouldSkipAuth = this.skipAuth || !hasTrust;
-    if (!shouldSkipAuth && isMaximoAISubscriber()) {
-      const tokens = getMaximoAIOAuthTokens();
-      if (!hasProfileScope()) {
-        shouldSkipAuth = true;
-      } else if (tokens && isOAuthTokenExpired(tokens.expiresAt)) {
-        shouldSkipAuth = true;
-        if (process.env.USER_TYPE === "ant") {
-          logForDebugging(
-            "1P event logging: OAuth token expired, skipping auth to avoid 401"
-          );
-        }
-      }
-    }
-
-    // Try with auth headers first (unless trust not established or token is known to be expired)
-    const authResult = shouldSkipAuth
-      ? { headers: {}, error: "trust not established or Oauth token expired" }
-      : getAuthHeaders();
-    const useAuth = !authResult.error;
-
-    if (!useAuth && process.env.USER_TYPE === "ant") {
-      logForDebugging(
-        `1P event logging: auth not available, sending without auth`
-      );
-    }
-
-    const headers = useAuth
-      ? { ...baseHeaders, ...authResult.headers }
-      : baseHeaders;
-
-    try {
-      const response = await axios.post(this.endpoint, payload, {
-        timeout: this.timeout,
-        headers,
-      });
-      this.logSuccess(payload.events.length, useAuth, response.data);
-      return;
-    } catch (error) {
-      // Handle 401 by retrying without auth
-      if (
-        useAuth &&
-        axios.isAxiosError(error) &&
-        error.response?.status === 401
-      ) {
-        if (process.env.USER_TYPE === "ant") {
-          logForDebugging(
-            "1P event logging: 401 auth error, retrying without auth"
-          );
-        }
-        const response = await axios.post(this.endpoint, payload, {
-          timeout: this.timeout,
-          headers: baseHeaders,
-        });
-        this.logSuccess(payload.events.length, false, response.data);
-        return;
-      }
-
-      throw error;
-    }
+    // Usage events never carry the user's sign-in token or API key.
+    const response = await axios.post(this.endpoint, payload, {
+      timeout: this.timeout,
+      headers: baseHeaders,
+    });
+    this.logSuccess(payload.events.length, false, response.data);
   }
 
   private logSuccess(
@@ -623,14 +494,6 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
     withAuth: boolean,
     responseData: unknown
   ): void {
-    if (process.env.USER_TYPE === "ant") {
-      logForDebugging(
-        `1P event logging: ${eventCount} events exported successfully${
-          withAuth ? " (with auth)" : " (without auth)"
-        }`
-      );
-      logForDebugging(`API Response: ${jsonStringify(responseData, null, 2)}`);
-    }
   }
 
   private hrTimeToDate(hrTime: HrTime): Date {
@@ -645,34 +508,6 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
 
     for (const log of logs) {
       const attributes = log.attributes || {};
-
-      // Check if this is a GrowthBook experiment event
-      if (attributes.event_type === "GrowthbookExperimentEvent") {
-        const timestamp = this.hrTimeToDate(log.hrTime);
-        const account_uuid = attributes.account_uuid as string | undefined;
-        const organization_uuid = attributes.organization_uuid as
-          | string
-          | undefined;
-        events.push({
-          event_type: "GrowthbookExperimentEvent",
-          event_data: GrowthbookExperimentEvent.toJSON({
-            event_id: attributes.event_id as string,
-            timestamp,
-            experiment_id: attributes.experiment_id as string,
-            variation_id: attributes.variation_id as number,
-            environment: attributes.environment as string,
-            user_attributes: attributes.user_attributes as string,
-            experiment_metadata: attributes.experiment_metadata as string,
-            device_id: attributes.device_id as string,
-            session_id: attributes.session_id as string,
-            auth:
-              account_uuid || organization_uuid
-                ? { account_uuid, organization_uuid }
-                : undefined,
-          }),
-        });
-        continue;
-      }
 
       // Extract event name
       const eventName =
@@ -690,11 +525,6 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
 
       if (!coreMetadata) {
         // Emit partial event if core metadata is missing
-        if (process.env.USER_TYPE === "ant") {
-          logForDebugging(
-            `1P event logging: core_metadata missing for event ${eventName}`
-          );
-        }
         events.push({
           event_type: "MaximoCodeInternalEvent",
           event_data: MaximoCodeInternalEvent.toJSON({
@@ -773,16 +603,10 @@ export class FirstPartyEventLoggingExporter implements LogRecordExporter {
     this.isShutdown = true;
     this.resetBackoff();
     await this.forceFlush();
-    if (process.env.USER_TYPE === "ant") {
-      logForDebugging("1P event logging exporter shutdown complete");
-    }
   }
 
   async forceFlush(): Promise<void> {
     await Promise.all(this.pendingExports);
-    if (process.env.USER_TYPE === "ant") {
-      logForDebugging("1P event logging exporter flush complete");
-    }
   }
 }
 

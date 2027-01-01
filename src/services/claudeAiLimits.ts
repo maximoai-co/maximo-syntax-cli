@@ -189,7 +189,7 @@ export function emitStatusChange(limits: MaximoAILimits) {
     (limits.resetsAt ? limits.resetsAt - Date.now() / 1000 : 0) / (60 * 60)
   );
 
-  logEvent("tengu_maximoai_limits_status_changed", {
+  logEvent("maximo_maximoai_limits_status_changed", {
     status:
       limits.status as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     unifiedRateLimitFallbackAvailable: limits.unifiedRateLimitFallbackAvailable,

@@ -29,7 +29,7 @@ export type GitHubActionsMetadata = {
 
 /**
  * Core user data used as base for all analytics providers.
- * This is also the format used by GrowthBook.
+ * This is also the format feature flags are evaluated against.
  */
 export type CoreUserData = {
   deviceId: string
@@ -128,7 +128,7 @@ export const getCoreUserData = memoize(
 )
 
 /**
- * Get user data for GrowthBook (same as core data with analytics metadata).
+ * Get user data for feature flags (same as core data with analytics metadata).
  */
 export function getUserForGrowthBook(): CoreUserData {
   return getCoreUserData(true)
@@ -147,15 +147,6 @@ function getEmail(): string | undefined {
   }
 
   // Ant-only fallbacks below (no execSync)
-  if (process.env.USER_TYPE !== 'ant') {
-    return undefined
-  }
-
-  if (process.env.COO_CREATOR) {
-    return `${process.env.COO_CREATOR}@anthropic.com`
-  }
-
-  // If initUser() wasn't called, we return undefined instead of blocking
   return undefined
 }
 
@@ -167,15 +158,7 @@ async function getEmailAsync(): Promise<string | undefined> {
   }
 
   // Ant-only fallbacks below
-  if (process.env.USER_TYPE !== 'ant') {
-    return undefined
-  }
-
-  if (process.env.COO_CREATOR) {
-    return `${process.env.COO_CREATOR}@anthropic.com`
-  }
-
-  return getGitEmail()
+  return undefined
 }
 
 /**

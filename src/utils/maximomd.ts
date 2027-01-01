@@ -25,7 +25,6 @@
  * - Non-existent files are silently ignored
  */
 
-import { feature } from "bun:bundle";
 import ignore from "ignore";
 import memoize from "lodash-es/memoize.js";
 import { Lexer } from "marked";
@@ -47,7 +46,7 @@ import {
 } from "../bootstrap/state.js";
 import { truncateEntrypointContent } from "../memdir/memdir.js";
 import { getAutoMemEntrypoint, isAutoMemoryEnabled } from "../memdir/paths.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../services/analytics/growthbook.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "../services/analytics/featureFlags.js";
 import {
   getCurrentProjectConfig,
   getManagedMaximoRulesDir,
@@ -77,12 +76,6 @@ import { expandPath } from "./path.js";
 import { pathInWorkingPath } from "./permissions/filesystem.js";
 import { isSettingSourceEnabled } from "./settings/constants.js";
 import { getInitialSettings } from "./settings/settings.js";
-
-/* eslint-disable @typescript-eslint/no-require-imports */
-const teamMemPaths = feature("TEAMMEM")
-  ? (require("../memdir/teamMemPaths.js") as typeof import("../memdir/teamMemPaths.js"))
-  : null;
-/* eslint-enable @typescript-eslint/no-require-imports */
 
 let hasLoggedInitialLoad = false;
 
@@ -394,7 +387,7 @@ function parseMemoryFileContent(
 
   // Truncate MEMORY.md entrypoints to the line AND byte caps
   let finalContent = strippedContent;
-  if (type === "AutoMem" || type === "TeamMem") {
+  if (type === "AutoMem") {
     finalContent = truncateEntrypointContent(strippedContent).content;
   }
 
@@ -422,7 +415,7 @@ function handleMemoryFileReadError(error: unknown, filePath: string): void {
   // Log permission errors (EACCES) as they're actionable
   if (code === "EACCES") {
     // Don't log the full file path to avoid PII/security issues
-    logEvent("tengu_claude_md_permission_error", {
+    logEvent("maximo_claude_md_permission_error", {
       is_access_error: 1,
       has_home_dir: filePath.includes(getMaximoConfigHomeDir()) ? 1 : 0,
     });
@@ -813,7 +806,7 @@ export async function processMdRules({
     return result;
   } catch (error) {
     if (error instanceof Error && error.message.includes("EACCES")) {
-      logEvent("tengu_claude_rules_md_permission_error", {
+      logEvent("maximo_claude_rules_md_permission_error", {
         is_access_error: 1,
         has_home_dir: rulesDir.includes(getMaximoConfigHomeDir()) ? 1 : 0,
       });
@@ -1031,19 +1024,6 @@ export const getMemoryFiles = memoize(
     }
 
     // Team memory entrypoint - only if feature is on and file exists
-    if (feature("TEAMMEM") && teamMemPaths!.isTeamMemoryEnabled()) {
-      const { info: teamMemEntry } = await safelyReadMemoryFileAsync(
-        teamMemPaths!.getTeamMemEntrypoint(),
-        "TeamMem"
-      );
-      if (teamMemEntry) {
-        const normalizedPath = normalizePathForComparison(teamMemEntry.path);
-        if (!processedPaths.has(normalizedPath)) {
-          processedPaths.add(normalizedPath);
-          result.push(teamMemEntry);
-        }
-      }
-    }
 
     const totalContentLength = result.reduce(
       (sum, f) => sum + f.content.length,
@@ -1063,7 +1043,7 @@ export const getMemoryFiles = memoize(
 
     if (!hasLoggedInitialLoad) {
       hasLoggedInitialLoad = true;
-      logEvent("tengu_maximomd__initial_load", {
+      logEvent("maximo_maximomd__initial_load", {
         file_count: result.length,
         total_content_length: totalContentLength,
         user_count: typeCounts["User"] ?? 0,
@@ -1071,9 +1051,6 @@ export const getMemoryFiles = memoize(
         local_count: typeCounts["Local"] ?? 0,
         managed_count: typeCounts["Managed"] ?? 0,
         automem_count: typeCounts["AutoMem"] ?? 0,
-        ...(feature("TEAMMEM")
-          ? { teammem_count: typeCounts["TeamMem"] ?? 0 }
-          : {}),
         duration_ms: Date.now() - startTime,
       });
     }
@@ -1173,7 +1150,7 @@ export function getLargeMemoryFiles(files: MemoryFileInfo[]): MemoryFileInfo[] {
 }
 
 /**
- * When tengu_moth_copse is on, the findRelevantMemories prefetch surfaces
+ * When maximo_moth_copse is on, the findRelevantMemories prefetch surfaces
  * memory files via attachments, so the MEMORY.md index is no longer injected
  * into the system prompt. Callsites that care about "what's actually in
  * context" (context builder, /context viz) should filter through this.
@@ -1182,11 +1159,11 @@ export function filterInjectedMemoryFiles(
   files: MemoryFileInfo[]
 ): MemoryFileInfo[] {
   const skipMemoryIndex = getFeatureValue_CACHED_MAY_BE_STALE(
-    "tengu_moth_copse",
+    "maximo_moth_copse",
     false
   );
   if (!skipMemoryIndex) return files;
-  return files.filter((f) => f.type !== "AutoMem" && f.type !== "TeamMem");
+  return files.filter((f) => f.type !== "AutoMem");
 }
 
 export const getMaximoMds = (
@@ -1195,7 +1172,7 @@ export const getMaximoMds = (
 ): string => {
   const memories: string[] = [];
   const skipProjectLevel = getFeatureValue_CACHED_MAY_BE_STALE(
-    "tengu_paper_halyard",
+    "maximo_paper_halyard",
     false
   );
 
@@ -1209,20 +1186,12 @@ export const getMaximoMds = (
           ? " (project instructions, checked into the codebase)"
           : file.type === "Local"
           ? " (user's private project instructions, not checked in)"
-          : feature("TEAMMEM") && file.type === "TeamMem"
-          ? " (shared team memory, synced across the organization)"
-          : file.type === "AutoMem"
+          : (file.type === "AutoMem"
           ? " (user's auto-memory, persists across conversations)"
-          : " (user's private global instructions for all projects)";
+          : " (user's private global instructions for all projects)");
 
       const content = file.content.trim();
-      if (feature("TEAMMEM") && file.type === "TeamMem") {
-        memories.push(
-          `Contents of ${file.path}${description}:\n\n<team-memory-content source="shared">\n${content}\n</team-memory-content>`
-        );
-      } else {
-        memories.push(`Contents of ${file.path}${description}:\n\n${content}`);
-      }
+      memories.push(`Contents of ${file.path}${description}:\n\n${content}`);
     }
   }
 

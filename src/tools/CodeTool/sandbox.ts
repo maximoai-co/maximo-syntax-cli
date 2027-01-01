@@ -44,7 +44,10 @@ export function splitForReturn(code: string): { head: string; tail: string | nul
     if (/^[}\])]/.test(tail)) continue
     const src = `(async () => {\n${head}\nreturn (${tail}\n);\n})`
     try {
+      // Some runtimes (Bun 1.3) compile vm.Script lazily, so a bad tail only
+      // fails when it runs. new Function must parse its body now.
       new vm.Script(src)
+      new Function(src)
       return { head, tail }
     } catch {
       // keep widening

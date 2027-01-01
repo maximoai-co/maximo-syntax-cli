@@ -107,6 +107,16 @@ import {
   isResultSuccessful,
   normalizeMessage,
 } from "./utils/queryHelpers.js";
+import { getAgentUsageByName } from "./utils/agentUsage.js";
+import { isAgentStreamEventProgress } from "./tools/AgentTool/agentStreamText.js";
+
+/** A9: `agentUsage` on the result, only when a sub-agent ran. */
+function agentUsageField(): {
+  agentUsage?: ReturnType<typeof getAgentUsageByName>;
+} {
+  const agentUsage = getAgentUsageByName();
+  return Object.keys(agentUsage).length > 0 ? { agentUsage } : {};
+}
 
 // Dead code elimination: conditional import for coordinator mode
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -118,14 +128,13 @@ const getCoordinatorUserContext: (
   : () => ({});
 /* eslint-enable @typescript-eslint/no-require-imports */
 
-// Dead code elimination: conditional import for snip compaction
-/* eslint-disable @typescript-eslint/no-require-imports */
-const snipModule = feature("HISTORY_SNIP")
-  ? (require("./services/compact/snipCompact.js") as typeof import("./services/compact/snipCompact.js"))
-  : null;
-const snipProjection = feature("HISTORY_SNIP")
-  ? (require("./services/compact/snipProjection.js") as typeof import("./services/compact/snipProjection.js"))
-  : null;
+/** A14: the coordinator prompt when orchestrator mode is on, else null. */
+function getCoordinatorSystemPromptIfActive(): string[] | null {
+  if (!feature("COORDINATOR_MODE")) return null;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const mod = require("./coordinator/coordinatorMode.js") as typeof import("./coordinator/coordinatorMode.js");
+  return mod.isCoordinatorMode() ? [mod.getCoordinatorSystemPrompt()] : null;
+}
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 export type QueryEngineConfig = {
@@ -191,7 +200,7 @@ export class QueryEngine {
   private hasHandledOrphanedPermission = false;
   private readFileState: FileStateCache;
   // Turn-scoped skill discovery tracking (feeds was_discovered on
-  // tengu_skill_tool_invocation). Must persist across the two
+  // maximo_skill_tool_invocation). Must persist across the two
   // processUserInputContext rebuilds inside submitMessage, but is cleared
   // at the start of each submitMessage to avoid unbounded growth across
   // many turns in SDK mode.
@@ -340,8 +349,14 @@ export class QueryEngine {
         ? await loadMemoryPrompt()
         : null;
 
+    // A14: in orchestrator (coordinator) mode print mode uses the
+    // coordinator prompt too, as the terminal UI does.
+    const basePrompt =
+      customPrompt !== undefined
+        ? [customPrompt]
+        : getCoordinatorSystemPromptIfActive() ?? defaultSystemPrompt;
     const systemPrompt = asSystemPrompt([
-      ...(customPrompt !== undefined ? [customPrompt] : defaultSystemPrompt),
+      ...basePrompt,
       ...(memoryMechanicsPrompt ? [memoryMechanicsPrompt] : []),
       ...(appendSystemPrompt ? [appendSystemPrompt] : []),
     ]);
@@ -649,6 +664,7 @@ export class QueryEngine {
         total_cost_usd: getTotalCost(),
         usage: this.totalUsage,
         modelUsage: getModelUsage(),
+        ...agentUsageField(),
         permission_denials: this.permissionDenials,
         fast_mode_state: getFastModeState(
           mainLoopModel,
@@ -795,6 +811,21 @@ export class QueryEngine {
           }
           break;
         case "progress":
+          // A9: a sub-agent's streamed text. Never stored; passed on as a
+          // stream_event tagged with the Agent call when partial messages
+          // are on.
+          if (isAgentStreamEventProgress(message.data)) {
+            if (includePartialMessages) {
+              yield {
+                type: "stream_event" as const,
+                event: message.data.event as never,
+                session_id: getSessionId(),
+                parent_tool_use_id: message.parentToolUseID ?? null,
+                uuid: randomUUID(),
+              };
+            }
+            break;
+          }
           this.mutableMessages.push(message);
           // Record inline so the dedup loop in the next ask() call sees it
           // as already-recorded. Without this, deferred progress interleaves
@@ -888,6 +919,7 @@ export class QueryEngine {
               total_cost_usd: getTotalCost(),
               usage: this.totalUsage,
               modelUsage: getModelUsage(),
+              ...agentUsageField(),
               permission_denials: this.permissionDenials,
               fast_mode_state: getFastModeState(
                 mainLoopModel,
@@ -1035,6 +1067,7 @@ export class QueryEngine {
           total_cost_usd: getTotalCost(),
           usage: this.totalUsage,
           modelUsage: getModelUsage(),
+          ...agentUsageField(),
           permission_denials: this.permissionDenials,
           fast_mode_state: getFastModeState(
             mainLoopModel,
@@ -1078,6 +1111,7 @@ export class QueryEngine {
             total_cost_usd: getTotalCost(),
             usage: this.totalUsage,
             modelUsage: getModelUsage(),
+            ...agentUsageField(),
             permission_denials: this.permissionDenials,
             fast_mode_state: getFastModeState(
               mainLoopModel,
@@ -1137,6 +1171,7 @@ export class QueryEngine {
         total_cost_usd: getTotalCost(),
         usage: this.totalUsage,
         modelUsage: getModelUsage(),
+        ...agentUsageField(),
         permission_denials: this.permissionDenials,
         fast_mode_state: getFastModeState(
           mainLoopModel,
@@ -1190,6 +1225,7 @@ export class QueryEngine {
       total_cost_usd: getTotalCost(),
       usage: this.totalUsage,
       modelUsage: getModelUsage(),
+      ...agentUsageField(),
       permission_denials: this.permissionDenials,
       structured_output: structuredOutputFromTool,
       fast_mode_state: getFastModeState(
@@ -1323,15 +1359,6 @@ export async function* ask({
     setSDKStatus,
     abortController,
     orphanedPermission,
-    ...(feature("HISTORY_SNIP")
-      ? {
-          snipReplay: (yielded: Message, store: Message[]) => {
-            if (!snipProjection!.isSnipBoundaryMessage(yielded))
-              return undefined;
-            return snipModule!.snipCompactIfNeeded(store, { force: true });
-          },
-        }
-      : {}),
   });
 
   try {

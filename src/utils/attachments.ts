@@ -46,7 +46,6 @@ import {
 } from "./maximomd.js";
 import { dirname, parse, relative, resolve } from "path";
 import { getCwd } from "src/utils/cwd.js";
-import { getViewedTeammateTask } from "../state/selectors.js";
 import { logError } from "./log.js";
 import { logAntError } from "./debug.js";
 import { isENOENT, toError } from "./errors.js";
@@ -85,24 +84,9 @@ import { getProjectRoot } from "../bootstrap/state.js";
 import { formatCommandsWithinBudget } from "../tools/SkillTool/prompt.js";
 import { getContextWindowForModel } from "./context.js";
 import type { DiscoverySignal } from "../services/skillSearch/signals.js";
-// Conditional require for DCE. All skill-search string literals that would
-// otherwise leak into external builds live inside these modules. The only
-// surfaces in THIS file are: the maybe() call (gated via spread below) and
-// the skill_listing suppression check (uses the same skillSearchModules null
-// check). The type-only DiscoverySignal import above is erased at compile time.
-/* eslint-disable @typescript-eslint/no-require-imports */
-const skillSearchModules = feature("EXPERIMENTAL_SKILL_SEARCH")
-  ? {
-      featureCheck:
-        require("../services/skillSearch/featureCheck.js") as typeof import("../services/skillSearch/featureCheck.js"),
-      prefetch:
-        require("../services/skillSearch/prefetch.js") as typeof import("../services/skillSearch/prefetch.js"),
-    }
-  : null;
 const autoModeStateModule = feature("TRANSCRIPT_CLASSIFIER")
   ? (require("./permissions/autoModeState.js") as typeof import("./permissions/autoModeState.js"))
   : null;
-/* eslint-enable @typescript-eslint/no-require-imports */
 import {
   MAX_LINES_TO_READ,
   FILE_READ_TOOL_NAME,
@@ -139,24 +123,7 @@ import {
 import { getTaskOutputPath } from "./task/diskOutput.js";
 import { drainPendingMessages } from "../tasks/LocalAgentTask/LocalAgentTask.js";
 import type { TaskType, TaskStatus } from "../Task.js";
-import {
-  getOriginalCwd,
-  getSessionId,
-  getSdkBetas,
-  getTotalCostUSD,
-  getTotalOutputTokens,
-  getCurrentTurnTokenBudget,
-  getTurnOutputTokens,
-  hasExitedPlanModeInSession,
-  setHasExitedPlanMode,
-  needsPlanModeExitAttachment,
-  setNeedsPlanModeExitAttachment,
-  needsAutoModeExitAttachment,
-  setNeedsAutoModeExitAttachment,
-  getLastEmittedDate,
-  setLastEmittedDate,
-  getKairosActive,
-} from "../bootstrap/state.js";
+import { getOriginalCwd, getSessionId, getSdkBetas, getTotalCostUSD, hasExitedPlanModeInSession, setHasExitedPlanMode, needsPlanModeExitAttachment, setNeedsPlanModeExitAttachment, needsAutoModeExitAttachment, setNeedsAutoModeExitAttachment, getLastEmittedDate, setLastEmittedDate } from "../bootstrap/state.js";
 import type { QuerySource } from "../constants/querySource.js";
 import {
   getDeferredToolsDelta,
@@ -195,17 +162,6 @@ import {
 import { isHumanTurn } from "./messagePredicates.js";
 import { isEnvTruthy, getMaximoConfigHomeDir } from "./envUtils.js";
 import { feature } from "bun:bundle";
-/* eslint-disable @typescript-eslint/no-require-imports */
-const BRIEF_TOOL_NAME: string | null =
-  feature("KAIROS") || feature("KAIROS_BRIEF")
-    ? (
-        require("../tools/BriefTool/prompt.js") as typeof import("../tools/BriefTool/prompt.js")
-      ).BRIEF_TOOL_NAME
-    : null;
-const sessionTranscriptModule = feature("KAIROS")
-  ? (require("../services/sessionTranscript/sessionTranscript.js") as typeof import("../services/sessionTranscript/sessionTranscript.js"))
-  : null;
-/* eslint-enable @typescript-eslint/no-require-imports */
 import { hasUltrathinkKeyword, isUltrathinkEnabled } from "./thinking.js";
 import {
   tokenCountFromLastAPIResponse,
@@ -215,7 +171,7 @@ import {
   getEffectiveContextWindowSize,
   isAutoCompactEnabled,
 } from "../services/compact/autoCompact.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../services/analytics/growthbook.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "../services/analytics/featureFlags.js";
 import {
   hasInstructionsLoadedHook,
   executeInstructionsLoadedHooks,
@@ -232,23 +188,7 @@ import { findRelevantMemories } from "../memdir/findRelevantMemories.js";
 import { memoryAge, memoryFreshnessText } from "../memdir/memoryAge.js";
 import { getAutoMemPath, isAutoMemoryEnabled } from "../memdir/paths.js";
 import { getAgentMemoryDir } from "../tools/AgentTool/agentMemory.js";
-import {
-  readUnreadMessages,
-  markMessagesAsReadByPredicate,
-  isShutdownApproved,
-  isStructuredProtocolMessage,
-  isIdleNotification,
-} from "./teammateMailbox.js";
-import {
-  getAgentName,
-  getAgentId,
-  getTeamName,
-  isTeamLead,
-} from "./teammate.js";
-import { isInProcessTeammate } from "./teammateContext.js";
-import { removeTeammateFromTeamFile } from "./swarm/teamHelpers.js";
-import { unassignTeammateTasks } from "./tasks.js";
-import { getCompanionIntroAttachment } from "../buddy/prompt.js";
+import { getAgentName, getAgentId, getTeamName } from "./teammate.js";
 
 export const TODO_REMINDER_CONFIG = {
   TURNS_SINCE_WRITE: 10,
@@ -785,31 +725,6 @@ export async function getAttachments(
             )
           )
         ),
-        // Skill discovery on turn 0 (user input as signal). Inter-turn
-        // discovery runs via startSkillDiscoveryPrefetch in query.ts,
-        // gated on write-pivot detection — see skillSearch/prefetch.ts.
-        // feature() here lets DCE drop the 'skill_discovery' string (and the
-        // function it calls) from external builds.
-        //
-        // skipSkillDiscovery gates out the SKILL.md-expansion path
-        // (getMessagesForPromptSlashCommand). When a skill is invoked, its
-        // SKILL.md content is passed as `input` here to extract @-mentions —
-        // but that content is NOT user intent and must not trigger discovery.
-        // Without this gate, a 110KB SKILL.md fires ~3.3s of chunked AKI
-        // queries on every skill invocation (session 13a9afae).
-        ...(feature("EXPERIMENTAL_SKILL_SEARCH") &&
-        skillSearchModules &&
-        !options?.skipSkillDiscovery
-          ? [
-              maybe("skill_discovery", () =>
-                skillSearchModules.prefetch.getTurnZeroSkillDiscovery(
-                  input,
-                  messages ?? [],
-                  context
-                )
-              ),
-            ]
-          : []),
       ]
     : [];
 
@@ -860,13 +775,6 @@ export async function getAttachments(
         )
       )
     ),
-    ...(feature("BUDDY")
-      ? [
-          maybe("companion_intro", () =>
-            Promise.resolve(getCompanionIntroAttachment(messages))
-          ),
-        ]
-      : []),
     maybe("changed_files", () => getChangedFiles(context)),
     maybe("nested_memory", () => getNestedMemoryAttachments(context)),
     // relevant_memories moved to async prefetch (startRelevantMemoryPrefetch)
@@ -918,25 +826,6 @@ export async function getAttachments(
     maybe("critical_system_reminder", () =>
       Promise.resolve(getCriticalSystemReminderAttachment(toolUseContext))
     ),
-    ...(feature("COMPACTION_REMINDERS")
-      ? [
-          maybe("compaction_reminder", () =>
-            Promise.resolve(
-              getCompactionReminderAttachment(
-                messages ?? [],
-                toolUseContext.options.mainLoopModel
-              )
-            )
-          ),
-        ]
-      : []),
-    ...(feature("HISTORY_SNIP")
-      ? [
-          maybe("context_efficiency", () =>
-            Promise.resolve(getContextEfficiencyAttachment(messages ?? []))
-          ),
-        ]
-      : []),
   ];
 
   // Attachments which are semantically only for the main conversation or don't have concurrency-safe implementations
@@ -1014,7 +903,7 @@ async function maybe<A>(label: string, f: () => Promise<A[]>): Promise<A[]> {
         .reduce((total, attachment) => {
           return total + jsonStringify(attachment).length;
         }, 0);
-      logEvent("tengu_attachment_compute_duration", {
+      logEvent("maximo_attachment_compute_duration", {
         label,
         duration_ms: duration,
         attachment_size_bytes: attachmentSizeBytes,
@@ -1026,7 +915,7 @@ async function maybe<A>(label: string, f: () => Promise<A[]>): Promise<A[]> {
     const duration = Date.now() - startTime;
     // Log only 5% of events to reduce volume
     if (Math.random() < 0.05) {
-      logEvent("tengu_attachment_compute_duration", {
+      logEvent("maximo_attachment_compute_duration", {
         label,
         duration_ms: duration,
         error: true,
@@ -1428,11 +1317,6 @@ export function getDateChangeAttachments(
   // the /dream skill (1–5am local) finds it even if no compaction fires
   // today. Fire-and-forget; writeSessionTranscriptSegment buckets by
   // message timestamp so a multi-day gap flushes each day correctly.
-  if (feature("KAIROS")) {
-    if (getKairosActive() && messages !== undefined) {
-      sessionTranscriptModule?.flushOnDateChange(messages, currentDate);
-    }
-  }
 
   return [{ type: "date_change", newDate: currentDate }];
 }
@@ -1441,7 +1325,7 @@ function getUltrathinkEffortAttachment(input: string | null): Attachment[] {
   if (!isUltrathinkEnabled() || !input || !hasUltrathinkKeyword(input)) {
     return [];
   }
-  logEvent("tengu_ultrathink", {});
+  logEvent("maximo_ultrathink", {});
   return [{ type: "ultrathink_effort", level: "high" }];
 }
 
@@ -1456,7 +1340,7 @@ export function getDeferredToolsDeltaAttachment(
   // These three checks mirror the sync parts of isToolSearchEnabled —
   // the attachment text says "available via ToolSearch", so ToolSearch
   // has to actually be in the request. The async auto-threshold check
-  // is not replicated (would double-fire tengu_tool_search_mode_decision);
+  // is not replicated (would double-fire maximo_tool_search_mode_decision);
   // in tst-auto below-threshold the attachment can fire while ToolSearch
   // is filtered out, but that's a narrow case and the tools announced
   // are directly callable anyway.
@@ -1816,7 +1700,7 @@ async function getNestedMemoryAttachmentsForFile(
     );
 
     const skipProjectLevel = getFeatureValue_CACHED_MAY_BE_STALE(
-      "tengu_paper_halyard",
+      "maximo_paper_halyard",
       false
     );
 
@@ -1926,7 +1810,7 @@ async function processAtMentionedFiles(
                 );
               }
               const stdout = names.join("\n");
-              logEvent("tengu_at_mention_extracting_directory_success", {});
+              logEvent("maximo_at_mention_extracting_directory_success", {});
 
               return {
                 type: "directory" as const,
@@ -1945,8 +1829,8 @@ async function processAtMentionedFiles(
         return await generateFileAttachment(
           absoluteFilename,
           toolUseContext,
-          "tengu_at_mention_extracting_filename_success",
-          "tengu_at_mention_extracting_filename_error",
+          "maximo_at_mention_extracting_filename_success",
+          "maximo_at_mention_extracting_filename_error",
           "at-mention",
           {
             offset: lineStart,
@@ -1954,7 +1838,7 @@ async function processAtMentionedFiles(
           }
         );
       } catch {
-        logEvent("tengu_at_mention_extracting_filename_error", {});
+        logEvent("maximo_at_mention_extracting_filename_error", {});
       }
     })
   );
@@ -1973,11 +1857,11 @@ function processAgentMentions(
     const agentDef = agents.find((def) => def.agentType === agentType);
 
     if (!agentDef) {
-      logEvent("tengu_at_mention_agent_not_found", {});
+      logEvent("maximo_at_mention_agent_not_found", {});
       return null;
     }
 
-    logEvent("tengu_at_mention_agent_success", {});
+    logEvent("maximo_at_mention_agent_success", {});
 
     return {
       type: "agent_mention" as const,
@@ -2006,14 +1890,14 @@ async function processMcpResourceAttachments(
         const uri = uriParts.join(":"); // Rejoin in case URI contains colons
 
         if (!serverName || !uri) {
-          logEvent("tengu_at_mention_mcp_resource_error", {});
+          logEvent("maximo_at_mention_mcp_resource_error", {});
           return null;
         }
 
         // Find the MCP client
         const client = mcpClients.find((c) => c.name === serverName);
         if (!client || client.type !== "connected") {
-          logEvent("tengu_at_mention_mcp_resource_error", {});
+          logEvent("maximo_at_mention_mcp_resource_error", {});
           return null;
         }
 
@@ -2022,7 +1906,7 @@ async function processMcpResourceAttachments(
           toolUseContext.options.mcpResources?.[serverName] || [];
         const resourceInfo = serverResources.find((r) => r.uri === uri);
         if (!resourceInfo) {
-          logEvent("tengu_at_mention_mcp_resource_error", {});
+          logEvent("maximo_at_mention_mcp_resource_error", {});
           return null;
         }
 
@@ -2031,7 +1915,7 @@ async function processMcpResourceAttachments(
             uri,
           });
 
-          logEvent("tengu_at_mention_mcp_resource_success", {});
+          logEvent("maximo_at_mention_mcp_resource_success", {});
 
           return {
             type: "mcp_resource" as const,
@@ -2042,12 +1926,12 @@ async function processMcpResourceAttachments(
             content: result,
           };
         } catch (error) {
-          logEvent("tengu_at_mention_mcp_resource_error", {});
+          logEvent("maximo_at_mention_mcp_resource_error", {});
           logError(error);
           return null;
         }
       } catch {
-        logEvent("tengu_at_mention_mcp_resource_error", {});
+        logEvent("maximo_at_mention_mcp_resource_error", {});
         return null;
       }
     })
@@ -2130,7 +2014,7 @@ export async function getChangedFiles(
             };
           } catch (compressionError) {
             logError(compressionError);
-            logEvent("tengu_watched_file_compression_failed", {
+            logEvent("maximo_watched_file_compression_failed", {
               file: normalizedPath,
             } as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS);
             return null;
@@ -2366,7 +2250,7 @@ export function startRelevantMemoryPrefetch(
 ): MemoryPrefetch | undefined {
   if (
     !isAutoMemoryEnabled() ||
-    !getFeatureValue_CACHED_MAY_BE_STALE("tengu_moth_copse", false)
+    !getFeatureValue_CACHED_MAY_BE_STALE("maximo_moth_copse", false)
   ) {
     return undefined;
   }
@@ -2413,7 +2297,7 @@ export function startRelevantMemoryPrefetch(
     consumedOnIteration: -1,
     [Symbol.dispose]() {
       controller.abort();
-      logEvent("tengu_memdir_prefetch_collected", {
+      logEvent("maximo_memdir_prefetch_collected", {
         hidden_by_first_iteration:
           handle.settledAt !== null && handle.consumedOnIteration === 0,
         consumed_on_iteration: handle.consumedOnIteration,
@@ -2696,12 +2580,6 @@ async function getSkillListingAttachments(
   // MCP are small and intent-signaled; user/project/plugin skills go through
   // discovery. feature() first for DCE — the property-access string leaks
   // otherwise even with ?. on null.
-  if (
-    feature("EXPERIMENTAL_SKILL_SEARCH") &&
-    skillSearchModules?.featureCheck.isSkillSearchEnabled()
-  ) {
-    allCommands = filterToBundledAndMcp(allCommands);
-  }
 
   const agentKey = toolUseContext.agentId ?? "";
   let sent = sentSkillNames.get(agentKey);
@@ -2971,7 +2849,7 @@ export async function* getAttachmentMessages(
     return;
   }
 
-  logEvent("tengu_attachments", {
+  logEvent("maximo_attachments", {
     attachment_types: attachments.map(
       (_) => _.type
     ) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -3012,7 +2890,7 @@ export async function tryGetPDFReference(
     const effectivePageCount =
       pageCount ?? Math.ceil(stats.size / (100 * 1024));
     if (effectivePageCount > PDF_AT_MENTION_INLINE_THRESHOLD) {
-      logEvent("tengu_pdf_reference_attachment", {
+      logEvent("maximo_pdf_reference_attachment", {
         pageCount: effectivePageCount,
         fileSize: stats.size,
         hadPdfinfo: pageCount !== null,
@@ -3068,7 +2946,7 @@ export async function generateFileAttachment(
     if (!isPDFExtension(ext)) {
       try {
         const stats = await getFsImplementation().stat(filename);
-        logEvent("tengu_attachment_file_too_large", {
+        logEvent("maximo_attachment_file_too_large", {
           size_bytes: stats.size,
           mode,
         } as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS);
@@ -3295,14 +3173,6 @@ async function getTodoReminderAttachments(
   // becomes a side channel — nudging the model about it conflicts with the
   // brief workflow. The tool itself stays available; this only gates the
   // "you haven't used it in a while" nag.
-  if (
-    BRIEF_TOOL_NAME &&
-    toolUseContext.options.tools.some((t) =>
-      toolMatchesName(t, BRIEF_TOOL_NAME)
-    )
-  ) {
-    return [];
-  }
 
   // Skip if no messages provided
   if (!messages || messages.length === 0) {
@@ -3397,22 +3267,11 @@ async function getTaskReminderAttachments(
   }
 
   // Skip for ant users
-  if (process.env.USER_TYPE === "ant") {
-    return [];
-  }
 
   // When SendUserMessage is in the toolkit, it's the primary communication
   // channel and the model is always told to use it (#20467). TaskUpdate
   // becomes a side channel — nudging the model about it conflicts with the
   // brief workflow. The tool itself stays available; this only gates the nag.
-  if (
-    BRIEF_TOOL_NAME &&
-    toolUseContext.options.tools.some((t) =>
-      toolMatchesName(t, BRIEF_TOOL_NAME)
-    )
-  ) {
-    return [];
-  }
 
   // Skip if TaskUpdate tool is not available
   if (
@@ -3555,250 +3414,7 @@ async function getTeammateMailboxAttachments(
   if (!isAgentSwarmsEnabled()) {
     return [];
   }
-  if (process.env.USER_TYPE !== "ant") {
-    return [];
-  }
-
-  // Get AppState early to check for team lead status
-  const appState = toolUseContext.getAppState();
-
-  // Use agent name from helper (checks AsyncLocalStorage, then dynamicTeamContext)
-  const envAgentName = getAgentName();
-
-  // Get team name (checks AsyncLocalStorage, dynamicTeamContext, then AppState)
-  const teamName = getTeamName(appState.teamContext);
-
-  // Check if we're the team lead (uses shared logic from swarm utils)
-  const teamLeadStatus = isTeamLead(appState.teamContext);
-
-  // Check if viewing a teammate's transcript (for in-process teammates)
-  const viewedTeammate = getViewedTeammateTask(appState);
-
-  // Resolve agent name based on who we're VIEWING:
-  // - If viewing a teammate, use THEIR name (to read from their mailbox)
-  // - Otherwise use env var if set, or leader's name if we're the team lead
-  let agentName = viewedTeammate?.identity.agentName ?? envAgentName;
-  if (!agentName && teamLeadStatus && appState.teamContext) {
-    const leadAgentId = appState.teamContext.leadAgentId;
-    // Look up the lead's name from agents map (not the UUID)
-    agentName =
-      appState.teamContext.teammates[leadAgentId]?.name || "team-lead";
-  }
-
-  logForDebugging(
-    `[SwarmMailbox] getTeammateMailboxAttachments called: envAgentName=${envAgentName}, isTeamLead=${teamLeadStatus}, resolved agentName=${agentName}, teamName=${teamName}`
-  );
-
-  // Only check inbox if running as an agent in a swarm or team lead
-  if (!agentName) {
-    logForDebugging(
-      `[SwarmMailbox] Not checking inbox - not in a swarm or team lead`
-    );
-    return [];
-  }
-
-  logForDebugging(
-    `[SwarmMailbox] Checking inbox for agent="${agentName}" team="${
-      teamName || "default"
-    }"`
-  );
-
-  // Check mailbox for unread messages (routes to in-process or file-based)
-  // Filter out structured protocol messages (permission requests/responses, shutdown
-  // messages, etc.) — these must be left unread for useInboxPoller to route to their
-  // proper handlers (workerPermissions queue, sandbox queue, etc.). Without filtering,
-  // attachment generation races with InboxPoller: whichever reads first marks all
-  // messages as read, and if attachments wins, protocol messages get bundled as raw
-  // LLM context text instead of being routed to their UI handlers.
-  const allUnreadMessages = await readUnreadMessages(agentName, teamName);
-  const unreadMessages = allUnreadMessages.filter(
-    (m) => !isStructuredProtocolMessage(m.text)
-  );
-  logForDebugging(
-    `[MailboxBridge] Found ${
-      allUnreadMessages.length
-    } unread message(s) for "${agentName}" (${
-      allUnreadMessages.length - unreadMessages.length
-    } structured protocol messages filtered out)`
-  );
-
-  // Also check AppState.inbox for pending messages (queued mid-turn by useInboxPoller)
-  // IMPORTANT: appState.inbox contains messages FROM teammates TO the leader.
-  // Only show these when viewing the leader's transcript (not a teammate's).
-  // When viewing a teammate, their messages come from the file-based mailbox above.
-  // In-process teammates share AppState with the leader — appState.inbox contains
-  // the LEADER's queued messages, not the teammate's. Skip it to prevent leakage
-  // (including self-echo from broadcasts). Teammates receive messages exclusively
-  // through their file-based mailbox + waitForNextPromptOrShutdown.
-  // Note: viewedTeammate was already computed above for agentName resolution
-  const pendingInboxMessages =
-    viewedTeammate || isInProcessTeammate()
-      ? [] // Viewing teammate or running as in-process teammate - don't show leader's inbox
-      : appState.inbox.messages.filter((m) => m.status === "pending");
-  logForDebugging(
-    `[SwarmMailbox] Found ${pendingInboxMessages.length} pending message(s) in AppState.inbox`
-  );
-
-  // Combine both sources of messages WITH DEDUPLICATION
-  // The same message could exist in both file mailbox and AppState.inbox due to race conditions:
-  // 1. getTeammateMailboxAttachments reads file -> finds message M
-  // 2. InboxPoller reads same file -> queues M in AppState.inbox
-  // 3. getTeammateMailboxAttachments reads AppState -> finds M again
-  // We deduplicate using from+timestamp+text prefix as the key
-  const seen = new Set<string>();
-  let allMessages: Array<{
-    from: string;
-    text: string;
-    timestamp: string;
-    color?: string;
-    summary?: string;
-  }> = [];
-
-  for (const m of [...unreadMessages, ...pendingInboxMessages]) {
-    const key = `${m.from}|${m.timestamp}|${m.text.slice(0, 100)}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      allMessages.push({
-        from: m.from,
-        text: m.text,
-        timestamp: m.timestamp,
-        color: m.color,
-        summary: m.summary,
-      });
-    }
-  }
-
-  // Collapse multiple idle notifications per agent — keep only the latest.
-  // Single pass to parse, then filter without re-parsing.
-  const idleAgentByIndex = new Map<number, string>();
-  const latestIdleByAgent = new Map<string, number>();
-  for (let i = 0; i < allMessages.length; i++) {
-    const idle = isIdleNotification(allMessages[i]!.text);
-    if (idle) {
-      idleAgentByIndex.set(i, idle.from);
-      latestIdleByAgent.set(idle.from, i);
-    }
-  }
-  if (idleAgentByIndex.size > latestIdleByAgent.size) {
-    const beforeCount = allMessages.length;
-    allMessages = allMessages.filter((_m, i) => {
-      const agent = idleAgentByIndex.get(i);
-      if (agent === undefined) return true;
-      return latestIdleByAgent.get(agent) === i;
-    });
-    logForDebugging(
-      `[SwarmMailbox] Collapsed ${
-        beforeCount - allMessages.length
-      } duplicate idle notification(s)`
-    );
-  }
-
-  if (allMessages.length === 0) {
-    logForDebugging(`[SwarmMailbox] No messages to deliver, returning empty`);
-    return [];
-  }
-
-  logForDebugging(
-    `[SwarmMailbox] Returning ${allMessages.length} message(s) as attachment for "${agentName}" (${unreadMessages.length} from file, ${pendingInboxMessages.length} from AppState, after dedup)`
-  );
-
-  // Build the attachment BEFORE marking messages as processed
-  // This prevents message loss if any operation below fails
-  const attachment: Attachment[] = [
-    {
-      type: "teammate_mailbox",
-      messages: allMessages,
-    },
-  ];
-
-  // Mark only non-structured mailbox messages as read after attachment is built.
-  // Structured protocol messages stay unread for useInboxPoller to handle.
-  if (unreadMessages.length > 0) {
-    await markMessagesAsReadByPredicate(
-      agentName,
-      (m) => !isStructuredProtocolMessage(m.text),
-      teamName
-    );
-    logForDebugging(
-      `[MailboxBridge] marked ${
-        unreadMessages.length
-      } non-structured message(s) as read for agent="${agentName}" team="${
-        teamName || "default"
-      }"`
-    );
-  }
-
-  // Process shutdown_approved messages - remove teammates from team file
-  // This mirrors what useInboxPoller does in interactive mode (lines 546-606)
-  // In -p mode, useInboxPoller doesn't run, so we must handle this here
-  if (teamLeadStatus && teamName) {
-    for (const m of allMessages) {
-      const shutdownApproval = isShutdownApproved(m.text);
-      if (shutdownApproval) {
-        const teammateToRemove = shutdownApproval.from;
-        logForDebugging(
-          `[SwarmMailbox] Processing shutdown_approved from ${teammateToRemove}`
-        );
-
-        // Find the teammate ID by name
-        const teammateId = appState.teamContext?.teammates
-          ? Object.entries(appState.teamContext.teammates).find(
-              ([, t]) => t.name === teammateToRemove
-            )?.[0]
-          : undefined;
-
-        if (teammateId) {
-          // Remove from team file
-          removeTeammateFromTeamFile(teamName, {
-            agentId: teammateId,
-            name: teammateToRemove,
-          });
-          logForDebugging(
-            `[SwarmMailbox] Removed ${teammateToRemove} from team file`
-          );
-
-          // Unassign tasks owned by this teammate
-          await unassignTeammateTasks(
-            teamName,
-            teammateId,
-            teammateToRemove,
-            "shutdown"
-          );
-
-          // Remove from teamContext in AppState
-          toolUseContext.setAppState((prev) => {
-            if (!prev.teamContext?.teammates) return prev;
-            if (!(teammateId in prev.teamContext.teammates)) return prev;
-            const { [teammateId]: _, ...remainingTeammates } =
-              prev.teamContext.teammates;
-            return {
-              ...prev,
-              teamContext: {
-                ...prev.teamContext,
-                teammates: remainingTeammates,
-              },
-            };
-          });
-        }
-      }
-    }
-  }
-
-  // Mark AppState inbox messages as processed LAST, after attachment is built
-  // This ensures messages aren't lost if earlier operations fail
-  if (pendingInboxMessages.length > 0) {
-    const pendingIds = new Set(pendingInboxMessages.map((m) => m.id));
-    toolUseContext.setAppState((prev) => ({
-      ...prev,
-      inbox: {
-        messages: prev.inbox.messages.map((m) =>
-          pendingIds.has(m.id) ? { ...m, status: "processed" as const } : m
-        ),
-      },
-    }));
-  }
-
-  return attachment;
+  return [];
 }
 
 /**
@@ -3859,20 +3475,6 @@ function getTokenUsageAttachment(
 }
 
 function getOutputTokenUsageAttachment(): Attachment[] {
-  if (feature("TOKEN_BUDGET")) {
-    const budget = getCurrentTurnTokenBudget();
-    if (budget === null || budget <= 0) {
-      return [];
-    }
-    return [
-      {
-        type: "output_token_usage",
-        turn: getTurnOutputTokens(),
-        session: getTotalOutputTokens(),
-        budget,
-      },
-    ];
-  }
   return [];
 }
 
@@ -3928,44 +3530,14 @@ async function getVerifyPlanReminderAttachment(
   messages: Message[] | undefined,
   toolUseContext: ToolUseContext
 ): Promise<Attachment[]> {
-  if (
-    process.env.USER_TYPE !== "ant" ||
-    !isEnvTruthy(process.env.MAXIMO_SYNTAX_VERIFY_PLAN)
-  ) {
-    return [];
-  }
-
-  const appState = toolUseContext.getAppState();
-  const pending = appState.pendingPlanVerification;
-
-  // Only remind if plan exists and verification not started or completed
-  if (
-    !pending ||
-    pending.verificationStarted ||
-    pending.verificationCompleted
-  ) {
-    return [];
-  }
-
-  // Only remind every N turns
-  if (messages && messages.length > 0) {
-    const turnCount = getVerifyPlanReminderTurnCount(messages);
-    if (
-      turnCount === 0 ||
-      turnCount % VERIFY_PLAN_REMINDER_CONFIG.TURNS_BETWEEN_REMINDERS !== 0
-    ) {
-      return [];
-    }
-  }
-
-  return [{ type: "verify_plan_reminder" }];
+  return [];
 }
 
 export function getCompactionReminderAttachment(
   messages: Message[],
   model: string
 ): Attachment[] {
-  if (!getFeatureValue_CACHED_MAY_BE_STALE("tengu_marble_fox", false)) {
+  if (!getFeatureValue_CACHED_MAY_BE_STALE("maximo_marble_fox", false)) {
     return [];
   }
 
@@ -3996,23 +3568,7 @@ export function getCompactionReminderAttachment(
 export function getContextEfficiencyAttachment(
   messages: Message[]
 ): Attachment[] {
-  if (!feature("HISTORY_SNIP")) {
-    return [];
-  }
-  // Gate must match SnipTool.isEnabled() — don't nudge toward a tool that
-  // isn't in the tool list. Lazy require keeps this file snip-string-free.
-  const { isSnipRuntimeEnabled, shouldNudgeForSnips } =
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    require("../services/compact/snipCompact.js") as typeof import("../services/compact/snipCompact.js");
-  if (!isSnipRuntimeEnabled()) {
-    return [];
-  }
-
-  if (!shouldNudgeForSnips(messages)) {
-    return [];
-  }
-
-  return [{ type: "context_efficiency" }];
+  return [];
 }
 
 function isFileReadDenied(

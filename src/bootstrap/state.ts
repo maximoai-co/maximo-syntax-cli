@@ -159,8 +159,6 @@ type State = {
   needsPlanModeExitAttachment: boolean;
   // Track if we need to show the auto mode exit attachment (one-time notification)
   needsAutoModeExitAttachment: boolean;
-  // Track if LSP plugin recommendation has been shown this session (only show once)
-  lspRecommendationShownThisSession: boolean;
   // SDK init event state - jsonSchema for structured output
   initJsonSchema: Record<string, unknown> | null;
   // Registered hooks - SDK callbacks and plugin native hooks
@@ -247,7 +245,7 @@ type State = {
   // Read at shutdown to send cache eviction hints to inference.
   lastMainRequestId: string | undefined;
   // Timestamp (Date.now()) of the last successful API call completion.
-  // Used to compute timeSinceLastApiCallMs in tengu_api_success for
+  // Used to compute timeSinceLastApiCallMs in maximo_api_success for
   // correlating cache misses with idle time (cache TTL is ~5min).
   lastApiCompletionTimestamp: number | null;
   // Set to true after compaction (auto or manual /compact). Consumed by
@@ -370,7 +368,6 @@ function getInitialState(): State {
     // Track if we need to show the auto mode exit attachment
     needsAutoModeExitAttachment: false,
     // Track if LSP plugin recommendation has been shown this session
-    lspRecommendationShownThisSession: false,
     // SDK init event state
     initJsonSchema: null,
     registeredHooks: null,
@@ -388,12 +385,6 @@ function getInitialState(): State {
     mainThreadAgentType: undefined,
     // Remote mode
     isRemoteMode: false,
-    ...(process.env.USER_TYPE === "ant"
-      ? {
-          replBridgeActive: false,
-        }
-      : {}),
-    // Direct connect server URL
     directConnectServerUrl: undefined,
     // System prompt section cache state
     systemPromptSectionCache: new Map(),
@@ -1398,15 +1389,6 @@ export function handleAutoModeTransition(
   }
 }
 
-// LSP plugin recommendation session tracking
-export function hasShownLspRecommendationThisSession(): boolean {
-  return STATE.lspRecommendationShownThisSession;
-}
-
-export function setLspRecommendationShownThisSession(value: boolean): void {
-  STATE.lspRecommendationShownThisSession = value;
-}
-
 // SDK init event state
 export function setInitJsonSchema(schema: Record<string, unknown>): void {
   STATE.initJsonSchema = schema;
@@ -1567,23 +1549,7 @@ const MAX_SLOW_OPERATIONS = 10;
 const SLOW_OPERATION_TTL_MS = 10000;
 
 export function addSlowOperation(operation: string, durationMs: number): void {
-  if (process.env.USER_TYPE !== "ant") return;
-  // Skip tracking for editor sessions (user editing a prompt file in $EDITOR)
-  // These are intentionally slow since the user is drafting text
-  if (operation.includes("exec") && operation.includes("maximo-prompt-")) {
-    return;
-  }
-  const now = Date.now();
-  // Remove stale operations
-  STATE.slowOperations = STATE.slowOperations.filter(
-    (op) => now - op.timestamp < SLOW_OPERATION_TTL_MS
-  );
-  // Add new operation
-  STATE.slowOperations.push({ operation, durationMs, timestamp: now });
-  // Keep only the most recent operations
-  if (STATE.slowOperations.length > MAX_SLOW_OPERATIONS) {
-    STATE.slowOperations = STATE.slowOperations.slice(-MAX_SLOW_OPERATIONS);
-  }
+  return;
 }
 
 const EMPTY_SLOW_OPERATIONS: ReadonlyArray<{

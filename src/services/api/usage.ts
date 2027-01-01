@@ -4,7 +4,7 @@ import {
   getMaximoAIOAuthTokens,
   hasProfileScope,
   isMaximoAISubscriber,
-  getAnthropicApiKey,
+  getApiKey,
 } from "../../utils/auth.js";
 import { getAuthHeaders } from "../../utils/http.js";
 import { getMaximoCodeUserAgent } from "../../utils/userAgent.js";
@@ -15,6 +15,7 @@ import {
 } from "../oauth/client.js";
 import { getGlobalConfig } from "../../utils/config.js";
 import { isEnvTruthy } from "../../utils/envUtils.js";
+import { MODEL_LIST_TIMEOUT_MS } from "./streamTimeouts.js";
 
 /**
  * Get the correct base API URL for usage endpoints.
@@ -62,7 +63,7 @@ function hasMaximoApiKey(): boolean {
     baseUrl: process.env.OPENAI_BASE_URL || getGlobalConfig().openAIBaseUrl,
     hasApiKey: !!process.env.OPENAI_API_KEY,
     hasMaximoApiKey: !!getGlobalConfig().maximoApiKey,
-    hasAnthropicKey: !!getAnthropicApiKey(),
+    hasAnthropicKey: !!getApiKey(),
   });
 
   if (isEnvTruthy(process.env.MAXIMO_SYNTAX_USE_OPENAI)) {
@@ -82,7 +83,7 @@ function hasMaximoApiKey(): boolean {
   }
 
   // Check for Anthropic API key (could be Maximo key for OpenAI mode)
-  if (getAnthropicApiKey()) {
+  if (getApiKey()) {
     console.log("[Usage] Found Anthropic API key");
     return true;
   }
@@ -121,7 +122,7 @@ function getUsageApiKey(): string | null {
   }
 
   // Fall back to Anthropic API key
-  const anthropicKey = getAnthropicApiKey();
+  const anthropicKey = getApiKey();
   console.log("[Usage] Falling back to Anthropic API key:", !!anthropicKey);
   return anthropicKey;
 }
@@ -247,6 +248,7 @@ async function fetchMyTabulonCodingPlanUsage(): Promise<Utilization> {
       Authorization: `Bearer ${provider.apiKey}`,
       "User-Agent": getMaximoCodeUserAgent(),
     },
+    signal: AbortSignal.timeout(MODEL_LIST_TIMEOUT_MS),
   });
   const data = (await response.json().catch(() => null)) as
     | MyTabulonCodingUsage

@@ -11,6 +11,10 @@ import {
   installGlobalPackage,
 } from "../../utils/autoUpdater.js";
 import { getCurrentInstallationType } from "../../utils/doctorDiagnostic.js";
+import { isCompiledBinary } from "../../utils/bundledMode.js";
+import { gte } from "../../utils/semver.js";
+import { getInitialSettings } from "../../utils/settings/settings.js";
+import { NATIVE_RELEASES_URL } from "../../utils/updatePolicy.js";
 
 type UpdateState =
   | { type: "checking" }
@@ -28,6 +32,14 @@ function UpdateUI({ onDone }: { onDone: LocalJSXCommandOnDone }) {
   useEffect(() => {
     (async () => {
       try {
+        // A native single-file build is replaced by downloading the new file.
+        if (isCompiledBinary()) {
+          setState({
+            type: "externally-managed",
+            detail: `This is a native build. Download the new one for your system from ${NATIVE_RELEASES_URL}`,
+          });
+          return;
+        }
         const installationType = await getCurrentInstallationType();
 
         // Don't clobber installations managed by the native updater or an OS
@@ -56,18 +68,19 @@ function UpdateUI({ onDone }: { onDone: LocalJSXCommandOnDone }) {
           return;
         }
 
-        const latest = await getLatestVersion("latest");
+        const channel = getInitialSettings()?.autoUpdatesChannel ?? "latest";
+        const latest = await getLatestVersion(channel);
         const currentVersion = getCurrentRealVersion();
-        if (latest && latest === currentVersion) {
+        if (latest && gte(currentVersion, latest)) {
           setState({ type: "already-latest", version: latest });
           return;
         }
 
         setState({ type: "updating" });
-        logEvent("tengu_update_command_started", {});
-        // Runs `npm install -g @maximoai/maximo-syntax-cli` (latest dist-tag) from
-        // the user's home dir, so it always pulls the newest published version.
-        const result = await installGlobalPackage();
+        logEvent("maximo_update_command_started", {});
+        // Installs the exact version found on the chosen channel (latest by
+        // default, or next), from the user's home dir.
+        const result = await installGlobalPackage(latest);
 
         if (result === "success") {
           setState({ type: "success", version: latest ?? currentVersion });

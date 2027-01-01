@@ -21,6 +21,7 @@ import {
   APIError,
 } from "@anthropic-ai/sdk";
 import { atlasDefaultEffort } from "../../utils/atlasEffort.js";
+import { resolveProviderQualifiedModel } from "../../utils/model/modelProviders.js";
 import {
   codexStreamToAnthropic,
   collectCodexCompletedResponse,
@@ -40,6 +41,7 @@ import {
 } from "./openaiUsage.js";
 import { createHash } from "crypto";
 import { getSessionId } from "../../bootstrap/state.js";
+import { readWithTimeouts } from "./streamTimeouts.js";
 
 /**
  * Maximo Syntax 0.2.0: request settings that cut cost and time on Maximo and
@@ -611,12 +613,14 @@ async function* openaiStreamToAnthropic(
 
   const reader = response.body?.getReader();
   if (!reader) return;
+  // Fails instead of hanging when the server stops sending (streamTimeouts.ts).
+  const read = readWithTimeouts(reader);
 
   const decoder = new TextDecoder();
   let buffer = "";
 
   while (true) {
-    const { done, value } = await reader.read();
+    const { done, value } = await read();
     if (done) break;
 
     buffer += decoder.decode(value, { stream: true });
@@ -1055,7 +1059,18 @@ class OpenAIShimMessages {
     const self = this;
 
     const promise = (async () => {
-      const request = resolveProviderRequest({ model: params.model });
+      // A5: `provider:model` goes to that provider's endpoint, with its key.
+      const qualified = resolveProviderQualifiedModel(params.model);
+      const request: ShimRequest = qualified
+        ? {
+            ...resolveProviderRequest({
+              model: qualified.model,
+              baseUrl: qualified.endpoint.baseUrl,
+            }),
+            transport: "chat_completions",
+            apiKey: qualified.endpoint.apiKey ?? "",
+          }
+        : resolveProviderRequest({ model: params.model });
       const requestControl = createRequestControl(options?.signal, self.timeout);
       const bufferVisionResponse =
         params.stream === true &&
@@ -1129,7 +1144,7 @@ class OpenAIShimMessages {
   }
 
   private async _doRequest(
-    request: ReturnType<typeof resolveProviderRequest>,
+    request: ShimRequest,
     params: ShimCreateParams,
     options?: { signal?: AbortSignal; headers?: Record<string, string> }
   ): Promise<Response> {
@@ -1165,7 +1180,7 @@ class OpenAIShimMessages {
   }
 
   private async _doOpenAIRequest(
-    request: ReturnType<typeof resolveProviderRequest>,
+    request: ShimRequest,
     params: ShimCreateParams,
     options?: { signal?: AbortSignal; headers?: Record<string, string> }
   ): Promise<Response> {
@@ -1236,13 +1251,27 @@ class OpenAIShimMessages {
       }
     }
 
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-      ...this.defaultHeaders,
-      ...(options?.headers ?? {}),
-    };
+    // A5: a named provider gets no headers meant for the main endpoint
+    // (its sign-in, custom headers or session id), only its own key below.
+    const headers: Record<string, string> =
+      request.apiKey !== undefined
+        ? {
+            "Content-Type": "application/json",
+            ...(this.defaultHeaders["User-Agent"]
+              ? { "User-Agent": this.defaultHeaders["User-Agent"] }
+              : {}),
+          }
+        : {
+            "Content-Type": "application/json",
+            ...this.defaultHeaders,
+            ...(options?.headers ?? {}),
+          };
 
-    const apiKey = process.env.OPENAI_API_KEY ?? "";
+    // A named provider uses its own key (possibly none), never the main one.
+    const apiKey =
+      request.apiKey !== undefined
+        ? request.apiKey
+        : process.env.OPENAI_API_KEY ?? "";
     if (apiKey) {
       headers.Authorization = `Bearer ${apiKey}`;
     }
@@ -1418,6 +1447,11 @@ function createRequestControl(
 
   return { signal: controller.signal, controller, dispose };
 }
+
+/** A resolved request, with the key of a named provider (A5) when there is one. */
+type ShimRequest = ReturnType<typeof resolveProviderRequest> & {
+  apiKey?: string;
+};
 
 export function createOpenAIShimClient(options: {
   defaultHeaders?: Record<string, string>;

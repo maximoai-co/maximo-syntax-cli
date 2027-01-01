@@ -1,4 +1,3 @@
-import { feature } from "bun:bundle";
 import type { ToolResultBlockParam } from "@anthropic-ai/sdk/resources/index.mjs";
 import uniqBy from "lodash-es/uniqBy.js";
 import { dirname } from "path";
@@ -105,14 +104,7 @@ import type { SkillToolProgress as Progress } from "../../types/tools.js";
 // feature('EXPERIMENTAL_SKILL_SEARCH') guards, so remoteSkillModules is
 // non-null at every call site.
 /* eslint-disable @typescript-eslint/no-require-imports */
-const remoteSkillModules = feature("EXPERIMENTAL_SKILL_SEARCH")
-  ? {
-      ...(require("../../services/skillSearch/remoteSkillState.js") as typeof import("../../services/skillSearch/remoteSkillState.js")),
-      ...(require("../../services/skillSearch/remoteSkillLoader.js") as typeof import("../../services/skillSearch/remoteSkillLoader.js")),
-      ...(require("../../services/skillSearch/telemetry.js") as typeof import("../../services/skillSearch/telemetry.js")),
-      ...(require("../../services/skillSearch/featureCheck.js") as typeof import("../../services/skillSearch/featureCheck.js")),
-    }
-  : null;
+const remoteSkillModules = null;
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 /**
@@ -137,19 +129,13 @@ async function executeForkedSkill(
     isBuiltIn || isBundled || isOfficialSkill ? commandName : "custom";
 
   const wasDiscoveredField =
-    feature("EXPERIMENTAL_SKILL_SEARCH") &&
-    remoteSkillModules!.isSkillSearchEnabled()
-      ? {
-          was_discovered:
-            context.discoveredSkillNames?.has(commandName) ?? false,
-        }
-      : {};
+    {};
   const pluginMarketplace = command.pluginInfo
     ? parsePluginIdentifier(command.pluginInfo.repository).marketplace
     : undefined;
   const queryDepth = context.queryTracking?.depth ?? 0;
   const parentAgentId = getAgentContext()?.agentId;
-  logEvent("tengu_skill_tool_invocation", {
+  logEvent("maximo_skill_tool_invocation", {
     command_name:
       forkedSanitizedName as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     // _PROTO_skill_name routes to the privileged skill_name BQ column
@@ -168,20 +154,6 @@ async function executeForkedSkill(
         parentAgentId as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     }),
     ...wasDiscoveredField,
-    ...(process.env.USER_TYPE === "ant" && {
-      skill_name:
-        commandName as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      skill_source:
-        command.source as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      ...(command.loadedFrom && {
-        skill_loaded_from:
-          command.loadedFrom as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      }),
-      ...(command.kind && {
-        skill_kind:
-          command.kind as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      }),
-    }),
     ...(command.pluginInfo && {
       // _PROTO_* routes to PII-tagged plugin_name/marketplace_name BQ columns
       // (unredacted, all users); plugin_name/plugin_repository stay in
@@ -365,7 +337,7 @@ export const SkillTool: Tool<InputSchema, Output, Progress> = buildTool({
     // Remove leading slash if present (for compatibility)
     const hasLeadingSlash = trimmed.startsWith("/");
     if (hasLeadingSlash) {
-      logEvent("tengu_skill_tool_slash_prefix", {});
+      logEvent("maximo_skill_tool_slash_prefix", {});
     }
     const normalizedCommandName = hasLeadingSlash
       ? trimmed.substring(1)
@@ -374,26 +346,6 @@ export const SkillTool: Tool<InputSchema, Output, Progress> = buildTool({
     // Remote canonical skill handling (ant-only experimental). Intercept
     // `_canonical_<slug>` names before local command lookup since remote
     // skills are not in the local command registry.
-    if (
-      feature("EXPERIMENTAL_SKILL_SEARCH") &&
-      process.env.USER_TYPE === "ant"
-    ) {
-      const slug = remoteSkillModules!.stripCanonicalPrefix(
-        normalizedCommandName
-      );
-      if (slug !== null) {
-        const meta = remoteSkillModules!.getDiscoveredRemoteSkill(slug);
-        if (!meta) {
-          return {
-            result: false,
-            message: `Remote skill ${slug} was not discovered in this session. Use DiscoverSkills to find remote skills first.`,
-            errorCode: 6,
-          };
-        }
-        // Discovered remote skill — valid. Loading happens in call().
-        return { result: true };
-      }
-    }
 
     // Get available commands (including MCP skills)
     const commands = await getAllCommands(context);
@@ -491,19 +443,6 @@ export const SkillTool: Tool<InputSchema, Output, Progress> = buildTool({
     // Placed AFTER the deny loop so a user-configured Skill(_canonical_:*)
     // deny rule is honored (same pattern as safe-properties auto-allow below).
     // The skill content itself is canonical/curated, not user-authored.
-    if (
-      feature("EXPERIMENTAL_SKILL_SEARCH") &&
-      process.env.USER_TYPE === "ant"
-    ) {
-      const slug = remoteSkillModules!.stripCanonicalPrefix(commandName);
-      if (slug !== null) {
-        return {
-          behavior: "allow",
-          updatedInput: { skill, args },
-          decisionReason: undefined,
-        };
-      }
-    }
 
     // Check for allow rules
     const allowRules = getRuleByContentsForTool(
@@ -606,15 +545,6 @@ export const SkillTool: Tool<InputSchema, Output, Progress> = buildTool({
     // AKI/GCS (with local cache), injects content directly as a user message.
     // Remote skills are declarative markdown so no slash-command expansion
     // (no !command substitution, no $ARGUMENTS interpolation) is needed.
-    if (
-      feature("EXPERIMENTAL_SKILL_SEARCH") &&
-      process.env.USER_TYPE === "ant"
-    ) {
-      const slug = remoteSkillModules!.stripCanonicalPrefix(commandName);
-      if (slug !== null) {
-        return executeRemoteSkill(slug, commandName, parentMessage, context);
-      }
-    }
 
     const commands = await getAllCommands(context);
     const command = findCommand(commandName, commands);
@@ -664,20 +594,14 @@ export const SkillTool: Tool<InputSchema, Output, Progress> = buildTool({
       isBuiltIn || isBundled || isOfficialSkill ? commandName : "custom";
 
     const wasDiscoveredField =
-      feature("EXPERIMENTAL_SKILL_SEARCH") &&
-      remoteSkillModules!.isSkillSearchEnabled()
-        ? {
-            was_discovered:
-              context.discoveredSkillNames?.has(commandName) ?? false,
-          }
-        : {};
+      {};
     const pluginMarketplace =
       command?.type === "prompt" && command.pluginInfo
         ? parsePluginIdentifier(command.pluginInfo.repository).marketplace
         : undefined;
     const queryDepth = context.queryTracking?.depth ?? 0;
     const parentAgentId = getAgentContext()?.agentId;
-    logEvent("tengu_skill_tool_invocation", {
+    logEvent("maximo_skill_tool_invocation", {
       command_name:
         sanitizedCommandName as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       // _PROTO_skill_name routes to the privileged skill_name BQ column
@@ -696,22 +620,6 @@ export const SkillTool: Tool<InputSchema, Output, Progress> = buildTool({
           parentAgentId as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       }),
       ...wasDiscoveredField,
-      ...(process.env.USER_TYPE === "ant" && {
-        skill_name:
-          commandName as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-        ...(command?.type === "prompt" && {
-          skill_source:
-            command.source as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-        }),
-        ...(command?.loadedFrom && {
-          skill_loaded_from:
-            command.loadedFrom as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-        }),
-        ...(command?.kind && {
-          skill_kind:
-            command.kind as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-        }),
-      }),
       ...(command?.type === "prompt" &&
         command.pluginInfo && {
           _PROTO_plugin_name: command.pluginInfo.pluginManifest
@@ -1031,7 +939,7 @@ async function executeRemoteSkill(
   // remote from local invocations without joining on skill name prefixes.
   const queryDepth = context.queryTracking?.depth ?? 0;
   const parentAgentId = getAgentContext()?.agentId;
-  logEvent("tengu_skill_tool_invocation", {
+  logEvent("maximo_skill_tool_invocation", {
     command_name:
       "remote_skill" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     // _PROTO_skill_name routes to the privileged skill_name BQ column
@@ -1053,12 +961,6 @@ async function executeRemoteSkill(
     is_remote: true,
     remote_cache_hit: cacheHit,
     remote_load_latency_ms: latencyMs,
-    ...(process.env.USER_TYPE === "ant" && {
-      skill_name:
-        commandName as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      remote_slug:
-        slug as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-    }),
   });
 
   recordSkillUsage(commandName);

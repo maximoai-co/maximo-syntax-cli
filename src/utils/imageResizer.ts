@@ -11,6 +11,7 @@ import {
 import { logEvent } from '../services/analytics/index.js'
 import {
   getImageProcessor,
+  isImageResizeAvailable,
   type SharpFunction,
   type SharpInstance,
 } from '../tools/FileReadTool/imageProcessor.js'
@@ -180,14 +181,25 @@ export async function maybeResizeAndDownsampleImageBuffer(
   }
 
   // The API already accepts and resizes valid images within its encoded-size
-  // limit. Avoid invoking optional native processors for this common path;
-  // release builds intentionally stub those modules, and a missing processor
-  // must not prevent a valid image from reaching a vision model.
+  // limit. Send such an image as it is when it is already small enough, or
+  // when no image processor is installed (sharp is optional): a missing
+  // processor must not prevent a valid image from reaching a vision model.
+  // When sharp is available, shrink oversized images first, which cuts
+  // upload size and image tokens.
   const base64SizeBeforeProcessing = Math.ceil((originalSize * 4) / 3)
-  if (base64SizeBeforeProcessing <= API_IMAGE_MAX_BASE64_SIZE) {
+  const headerDimensions = detectImageDimensionsFromBuffer(imageBuffer)
+  const alreadySmall =
+    headerDimensions !== null &&
+    headerDimensions.width <= IMAGE_MAX_WIDTH &&
+    headerDimensions.height <= IMAGE_MAX_HEIGHT &&
+    originalSize <= IMAGE_TARGET_RAW_SIZE
+  if (
+    base64SizeBeforeProcessing <= API_IMAGE_MAX_BASE64_SIZE &&
+    (alreadySmall || !(await isImageResizeAvailable()))
+  ) {
     const detected = detectImageFormatFromBuffer(imageBuffer)
     const detectedFormat = detected.slice(6)
-    const dimensions = detectImageDimensionsFromBuffer(imageBuffer)
+    const dimensions = headerDimensions
     return {
       buffer: imageBuffer,
       mediaType: detectedFormat === 'jpg' ? 'jpeg' : detectedFormat,
@@ -409,7 +421,7 @@ export async function maybeResizeAndDownsampleImageBuffer(
     logError(error as Error)
     const errorType = classifyImageError(error)
     const errorMsg = errorMessage(error)
-    logEvent('tengu_image_resize_failed', {
+    logEvent('maximo_image_resize_failed', {
       original_size_bytes: originalSize,
       error_type: errorType,
       error_message_hash: hashString(errorMsg),
@@ -440,7 +452,7 @@ export async function maybeResizeAndDownsampleImageBuffer(
     // dimensions exceed the client-side quality hint; the vision provider can
     // resize it server-side. Rejecting it here makes valid Read results fail.
     if (base64Size <= API_IMAGE_MAX_BASE64_SIZE) {
-      logEvent('tengu_image_resize_fallback', {
+      logEvent('maximo_image_resize_fallback', {
         original_size_bytes: originalSize,
         base64_size_bytes: base64Size,
         error_type: errorType,
@@ -589,7 +601,7 @@ export async function compressImageBuffer(
     logError(error as Error)
     const errorType = classifyImageError(error)
     const errorMsg = errorMessage(error)
-    logEvent('tengu_image_compress_failed', {
+    logEvent('maximo_image_compress_failed', {
       original_size_bytes: imageBuffer.length,
       max_bytes: maxBytes,
       error_type: errorType,

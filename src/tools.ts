@@ -16,46 +16,6 @@ import { CodeTool, isCodeModeEnabled } from "./tools/CodeTool/CodeTool.js";
 import { LearnTool } from "./tools/LearnTool/LearnTool.js";
 import { BrowserTool } from "./tools/BrowserTool/BrowserTool.js";
 import { isLessonsEnabled } from "./services/lessons/lessons.js";
-// Dead code elimination: conditional import for ant-only tools
-/* eslint-disable custom-rules/no-process-env-top-level, @typescript-eslint/no-require-imports */
-const REPLTool =
-  process.env.USER_TYPE === "ant"
-    ? require("./tools/REPLTool/REPLTool.js").REPLTool
-    : null;
-const SuggestBackgroundPRTool =
-  process.env.USER_TYPE === "ant"
-    ? require("./tools/SuggestBackgroundPRTool/SuggestBackgroundPRTool.js")
-        .SuggestBackgroundPRTool
-    : null;
-const SleepTool =
-  feature("PROACTIVE") || feature("KAIROS")
-    ? require("./tools/SleepTool/SleepTool.js").SleepTool
-    : null;
-const cronTools = feature("AGENT_TRIGGERS")
-  ? [
-      require("./tools/ScheduleCronTool/CronCreateTool.js").CronCreateTool,
-      require("./tools/ScheduleCronTool/CronDeleteTool.js").CronDeleteTool,
-      require("./tools/ScheduleCronTool/CronListTool.js").CronListTool,
-    ]
-  : [];
-const RemoteTriggerTool = feature("AGENT_TRIGGERS_REMOTE")
-  ? require("./tools/RemoteTriggerTool/RemoteTriggerTool.js").RemoteTriggerTool
-  : null;
-const MonitorTool = feature("MONITOR_TOOL")
-  ? require("./tools/MonitorTool/MonitorTool.js").MonitorTool
-  : null;
-const SendUserFileTool = feature("KAIROS")
-  ? require("./tools/SendUserFileTool/SendUserFileTool.js").SendUserFileTool
-  : null;
-const PushNotificationTool =
-  feature("KAIROS") || feature("KAIROS_PUSH_NOTIFICATION")
-    ? require("./tools/PushNotificationTool/PushNotificationTool.js")
-        .PushNotificationTool
-    : null;
-const SubscribePRTool = feature("KAIROS_GITHUB_WEBHOOKS")
-  ? require("./tools/SubscribePRTool/SubscribePRTool.js").SubscribePRTool
-  : null;
-/* eslint-enable custom-rules/no-process-env-top-level, @typescript-eslint/no-require-imports */
 import { TaskOutputTool } from "./tools/TaskOutputTool/TaskOutputTool.js";
 import { WebSearchTool } from "./tools/WebSearchTool/WebSearchTool.js";
 import { ImageGenerationTool } from "./tools/ImageGenerationTool/ImageGenerationTool.js";
@@ -63,7 +23,6 @@ import { TodoWriteTool } from "./tools/TodoWriteTool/TodoWriteTool.js";
 import { ExitPlanModeV2Tool } from "./tools/ExitPlanModeTool/ExitPlanModeV2Tool.js";
 import { TestingPermissionTool } from "./tools/testing/TestingPermissionTool.js";
 import { GrepTool } from "./tools/GrepTool/GrepTool.js";
-import { TungstenTool } from "./tools/TungstenTool/TungstenTool.js";
 // Lazy require to break circular dependency: tools.ts -> TeamCreateTool/TeamDeleteTool -> ... -> tools.ts
 /* eslint-disable @typescript-eslint/no-require-imports */
 const getTeamCreateTool = () =>
@@ -84,7 +43,6 @@ import { ToolSearchTool } from "./tools/ToolSearchTool/ToolSearchTool.js";
 import { EnterPlanModeTool } from "./tools/EnterPlanModeTool/EnterPlanModeTool.js";
 import { EnterWorktreeTool } from "./tools/EnterWorktreeTool/EnterWorktreeTool.js";
 import { ExitWorktreeTool } from "./tools/ExitWorktreeTool/ExitWorktreeTool.js";
-import { ConfigTool } from "./tools/ConfigTool/ConfigTool.js";
 import { TaskCreateTool } from "./tools/TaskCreateTool/TaskCreateTool.js";
 import { TaskGetTool } from "./tools/TaskGetTool/TaskGetTool.js";
 import { TaskUpdateTool } from "./tools/TaskUpdateTool/TaskUpdateTool.js";
@@ -108,35 +66,8 @@ export {
   COORDINATOR_MODE_ALLOWED_TOOLS,
 } from "./constants/tools.js";
 import { feature } from "bun:bundle";
-// Dead code elimination: conditional import for OVERFLOW_TEST_TOOL
-/* eslint-disable custom-rules/no-process-env-top-level, @typescript-eslint/no-require-imports */
-const OverflowTestTool = feature("OVERFLOW_TEST_TOOL")
-  ? require("./tools/OverflowTestTool/OverflowTestTool.js").OverflowTestTool
-  : null;
-const CtxInspectTool = feature("CONTEXT_COLLAPSE")
-  ? require("./tools/CtxInspectTool/CtxInspectTool.js").CtxInspectTool
-  : null;
-const TerminalCaptureTool = feature("TERMINAL_PANEL")
-  ? require("./tools/TerminalCaptureTool/TerminalCaptureTool.js")
-      .TerminalCaptureTool
-  : null;
-const WebBrowserTool = feature("WEB_BROWSER_TOOL")
-  ? require("./tools/WebBrowserTool/WebBrowserTool.js").WebBrowserTool
-  : null;
 const coordinatorModeModule = feature("COORDINATOR_MODE")
   ? (require("./coordinator/coordinatorMode.js") as typeof import("./coordinator/coordinatorMode.js"))
-  : null;
-const SnipTool = feature("HISTORY_SNIP")
-  ? require("./tools/SnipTool/SnipTool.js").SnipTool
-  : null;
-const ListPeersTool = feature("UDS_INBOX")
-  ? require("./tools/ListPeersTool/ListPeersTool.js").ListPeersTool
-  : null;
-const WorkflowTool = feature("WORKFLOW_SCRIPTS")
-  ? (() => {
-      require("./tools/WorkflowTool/bundled/index.js").initBundledWorkflows();
-      return require("./tools/WorkflowTool/WorkflowTool.js").WorkflowTool;
-    })()
   : null;
 /* eslint-enable custom-rules/no-process-env-top-level, @typescript-eslint/no-require-imports */
 import type { ToolPermissionContext } from "./Tool.js";
@@ -225,36 +156,18 @@ export function getAllBaseTools(): Tools {
     ...(isLessonsEnabled() ? [LearnTool] : []),
     SkillTool,
     EnterPlanModeTool,
-    ...(process.env.USER_TYPE === "ant" ? [ConfigTool] : []),
-    ...(process.env.USER_TYPE === "ant" ? [TungstenTool] : []),
-    ...(SuggestBackgroundPRTool ? [SuggestBackgroundPRTool] : []),
-    ...(WebBrowserTool ? [WebBrowserTool] : []),
     ...(isTodoV2Enabled()
       ? [TaskCreateTool, TaskGetTool, TaskUpdateTool, TaskListTool]
       : []),
-    ...(OverflowTestTool ? [OverflowTestTool] : []),
-    ...(CtxInspectTool ? [CtxInspectTool] : []),
-    ...(TerminalCaptureTool ? [TerminalCaptureTool] : []),
     ...(isEnvTruthy(process.env.ENABLE_LSP_TOOL) ? [LSPTool] : []),
     ...(isWorktreeModeEnabled() ? [EnterWorktreeTool, ExitWorktreeTool] : []),
     getSendMessageTool(),
-    ...(ListPeersTool ? [ListPeersTool] : []),
     ...(isAgentSwarmsEnabled()
       ? [getTeamCreateTool(), getTeamDeleteTool()]
       : []),
     ...(VerifyPlanExecutionTool ? [VerifyPlanExecutionTool] : []),
-    ...(process.env.USER_TYPE === "ant" && REPLTool ? [REPLTool] : []),
-    ...(WorkflowTool ? [WorkflowTool] : []),
-    ...(SleepTool ? [SleepTool] : []),
-    ...cronTools,
-    ...(RemoteTriggerTool ? [RemoteTriggerTool] : []),
-    ...(MonitorTool ? [MonitorTool] : []),
     BriefTool,
-    ...(SendUserFileTool ? [SendUserFileTool] : []),
-    ...(PushNotificationTool ? [PushNotificationTool] : []),
-    ...(SubscribePRTool ? [SubscribePRTool] : []),
     ...(getPowerShellTool() ? [getPowerShellTool()] : []),
-    ...(SnipTool ? [SnipTool] : []),
     ...(process.env.NODE_ENV === "test" ? [TestingPermissionTool] : []),
     ListMcpResourcesTool,
     ReadMcpResourceTool,
@@ -285,19 +198,6 @@ export function filterToolsByDenyRules<
 export const getTools = (permissionContext: ToolPermissionContext): Tools => {
   // Simple mode: only Bash, Read, and Edit tools
   if (isEnvTruthy(process.env.MAXIMO_SYNTAX_SIMPLE)) {
-    // --bare + REPL mode: REPL wraps Bash/Read/Edit/etc inside the VM, so
-    // return REPL instead of the raw primitives. Matches the non-bare path
-    // below which also hides REPL_ONLY_TOOLS when REPL is enabled.
-    if (isReplModeEnabled() && REPLTool) {
-      const replSimple: Tool[] = [REPLTool];
-      if (
-        feature("COORDINATOR_MODE") &&
-        coordinatorModeModule?.isCoordinatorMode()
-      ) {
-        replSimple.push(TaskStopTool, getSendMessageTool());
-      }
-      return filterToolsByDenyRules(replSimple, permissionContext);
-    }
     const simpleTools: Tool[] = [BashTool, FileReadTool, FileEditTool];
     // When coordinator mode is also active, include AgentTool and TaskStopTool
     // so the coordinator gets Task+TaskStop (via useMergedTools filtering) and

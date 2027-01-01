@@ -8,13 +8,12 @@ import {
   type ResourceMetrics,
 } from "@opentelemetry/sdk-metrics";
 import axios from "axios";
-import { checkMetricsEnabled } from "src/services/api/metricsOptOut.js";
 import { getIsNonInteractiveSession } from "../../bootstrap/state.js";
 import { getSubscriptionType, isMaximoAISubscriber } from "../auth.js";
+import { getMetricsEndpoint } from "../../services/analytics/telemetrySettings.js";
 import { checkHasTrustDialogAccepted } from "../config.js";
 import { logForDebugging } from "../debug.js";
 import { errorMessage, toError } from "../errors.js";
-import { getAuthHeaders } from "../http.js";
 import { logError } from "../log.js";
 import { jsonStringify } from "../slowOperations.js";
 import { getMaximoCodeUserAgent } from "../userAgent.js";
@@ -44,18 +43,8 @@ export class BigQueryMetricsExporter implements PushMetricExporter {
   private isShutdown = false;
 
   constructor(options: { timeout?: number } = {}) {
-    const defaultEndpoint = "https://api.anthropic.com/api/maximo_syntax/metrics";
-
-    if (
-      process.env.USER_TYPE === "ant" &&
-      process.env.ANT_MAXIMO_SYNTAX_METRICS_ENDPOINT
-    ) {
-      this.endpoint =
-        process.env.ANT_MAXIMO_SYNTAX_METRICS_ENDPOINT +
-        "/api/maximo_syntax/metrics";
-    } else {
-      this.endpoint = defaultEndpoint;
-    }
+    // Only the endpoint the user chose; there is no built-in default.
+    this.endpoint = getMetricsEndpoint() ?? "";
 
     this.timeout = options.timeout || 5000;
   }
@@ -101,30 +90,17 @@ export class BigQueryMetricsExporter implements PushMetricExporter {
         return;
       }
 
-      // Check organization-level metrics opt-out
-      const metricsStatus = await checkMetricsEnabled();
-      if (!metricsStatus.enabled) {
-        logForDebugging("Metrics export disabled by organization setting");
+      if (!this.endpoint) {
         resultCallback({ code: ExportResultCode.SUCCESS });
         return;
       }
 
       const payload = this.transformMetricsForInternal(metrics);
 
-      const authResult = getAuthHeaders();
-      if (authResult.error) {
-        logForDebugging(`Metrics export failed: ${authResult.error}`);
-        resultCallback({
-          code: ExportResultCode.FAILED,
-          error: new Error(authResult.error),
-        });
-        return;
-      }
-
+      // Usage metrics never carry the user's sign-in token or API key.
       const headers: Record<string, string> = {
         "Content-Type": "application/json",
         "User-Agent": getMaximoCodeUserAgent(),
-        ...authResult.headers,
       };
 
       const response = await axios.post(this.endpoint, payload, {

@@ -29,6 +29,22 @@ export function writeToStdout(data: string): void {
   writeOut(process.stdout, data)
 }
 
+/**
+ * Write to stdout and resolve once the data has been handed to the OS.
+ * Use before process.exit(): on some runtimes (Bun) a write to a pipe can
+ * still be queued when the process exits, and the output is lost.
+ */
+export function writeToStdoutAndFlush(data: string): Promise<void> {
+  if (process.stdout.destroyed) return Promise.resolve()
+  return new Promise(resolve => {
+    try {
+      process.stdout.write(data, () => resolve())
+    } catch {
+      resolve()
+    }
+  })
+}
+
 export function writeToStderr(data: string): void {
   writeOut(process.stderr, data)
 }

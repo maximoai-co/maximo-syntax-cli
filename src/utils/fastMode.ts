@@ -1,6 +1,6 @@
 import axios from "axios";
 import { getOauthConfig, OAUTH_BETA_HEADER } from "src/constants/oauth.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "src/services/analytics/growthbook.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "src/services/analytics/featureFlags.js";
 import {
   getIsNonInteractiveSession,
   getKairosActive,
@@ -11,7 +11,7 @@ import {
   logEvent,
 } from "../services/analytics/index.js";
 import {
-  getAnthropicApiKey,
+  getApiKey,
   getMaximoAIOAuthTokens,
   handleOAuth401Error,
   hasProfileScope,
@@ -82,7 +82,7 @@ export function getFastModeUnavailableReason(): string | null {
   }
 
   const statigReason = getFeatureValue_CACHED_MAY_BE_STALE(
-    "tengu_penguins_off",
+    "maximo_penguins_off",
     null
   );
   // Statsig reason has priority over other reasons.
@@ -95,9 +95,9 @@ export function getFastModeUnavailableReason(): string | null {
   // longer necessary, but we keep this option behind a flag just in case.
   if (
     !isInBundledMode() &&
-    getFeatureValue_CACHED_MAY_BE_STALE("tengu_marble_sandcastle", false)
+    getFeatureValue_CACHED_MAY_BE_STALE("maximo_marble_sandcastle", false)
   ) {
-    return "Fast mode requires the native binary · Install from: https://maximo.com/product/claude-code";
+    return "Fast mode requires the native binary · Install from: https://maximoai.co/syntax/";
   }
 
   // Not available in the SDK unless explicitly opted in via --settings.
@@ -226,7 +226,7 @@ export function triggerFastModeCooldown(
       cooldownDurationMs / 1000
     )}s`
   );
-  logEvent("tengu_fast_mode_fallback_triggered", {
+  logEvent("maximo_fast_mode_fallback_triggered", {
     cooldown_duration_ms: cooldownDurationMs,
     cooldown_reason:
       reason as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -299,7 +299,7 @@ export function handleFastModeOverageRejection(reason: string | null): void {
   logForDebugging(
     `Fast mode overage rejection: ${reason ?? "unknown"} — ${message}`
   );
-  logEvent("tengu_fast_mode_overage_rejected", {
+  logEvent("maximo_fast_mode_overage_rejected", {
     overage_disabled_reason: (reason ??
       "unknown") as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   });
@@ -400,7 +400,7 @@ export function resolveFastModeStatusFromCache(): void {
   if (orgStatus.status !== "pending") {
     return;
   }
-  const isAnt = process.env.USER_TYPE === "ant";
+  const isAnt = false;
   const cachedEnabled = getGlobalConfig().penguinModeOrgEnabled === true;
   orgStatus =
     isAnt || cachedEnabled
@@ -428,11 +428,11 @@ export async function prefetchFastModeStatus(): Promise<void> {
   // Service key OAuth sessions lack user:profile scope → endpoint 403s.
   // Resolve orgStatus from cache and bail before burning the throttle window.
   // API key auth is unaffected.
-  const apiKey = getAnthropicApiKey();
+  const apiKey = getApiKey();
   const hasUsableOAuth =
     getMaximoAIOAuthTokens()?.accessToken && hasProfileScope();
   if (!hasUsableOAuth && !apiKey) {
-    const isAnt = process.env.USER_TYPE === "ant";
+    const isAnt = false;
     const cachedEnabled = getGlobalConfig().penguinModeOrgEnabled === true;
     orgStatus =
       isAnt || cachedEnabled
@@ -519,7 +519,7 @@ export async function prefetchFastModeStatus(): Promise<void> {
       // On failure: ants default to enabled (don't block internal users).
       // External users: fall back to the cached penguinModeOrgEnabled value;
       // if no positive cache, disable with network_error reason.
-      const isAnt = process.env.USER_TYPE === "ant";
+      const isAnt = false;
       const cachedEnabled = getGlobalConfig().penguinModeOrgEnabled === true;
       orgStatus =
         isAnt || cachedEnabled
@@ -533,7 +533,7 @@ export async function prefetchFastModeStatus(): Promise<void> {
         }: ${err}`,
         { level: "error" }
       );
-      logEvent("tengu_org_penguin_mode_fetch_failed", {});
+      logEvent("maximo_org_penguin_mode_fetch_failed", {});
     } finally {
       inflightPrefetch = null;
     }

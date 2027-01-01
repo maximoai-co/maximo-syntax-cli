@@ -1,4 +1,3 @@
-import { feature } from "bun:bundle";
 import type {
   Base64ImageSource,
   ContentBlockParam,
@@ -48,6 +47,7 @@ import {
   maybeResizeAndDownsampleImageBlock,
 } from "../imageResizer.js";
 import { storeImages } from "../imageStore.js";
+import { isEnvTruthy } from "../envUtils.js";
 import {
   createCommandInputMessage,
   createSystemMessage,
@@ -56,10 +56,6 @@ import {
 import { queryCheckpoint } from "../queryProfiler.js";
 import { parseSlashCommand } from "../slashCommandParsing.js";
 import { parseSkillMentions } from "../../skills/skillMentions.js";
-import {
-  hasUltraplanKeyword,
-  replaceUltraplanKeyword,
-} from "../ultraplan/keyword.js";
 import { processTextPrompt } from "./processTextPrompt.js";
 export type ProcessUserInputContext = ToolUseContext & LocalJSXCommandContext;
 
@@ -366,12 +362,17 @@ async function processUserInputBase(
     ? await storeImages(pastedContents)
     : new Map<number, string>();
 
-  // Preserve pasted images byte-for-byte. Clipboard and drag/drop attachments
-  // must reach the model exactly as the user supplied them.
+  // Preserve pasted images byte-for-byte by default. Clipboard and drag/drop
+  // attachments reach the model exactly as the user supplied them, unless
+  // MAXIMO_SYNTAX_RESIZE_PASTED_IMAGES=1 asks for oversized ones to be shrunk
+  // like tool images (needs the optional sharp package; otherwise unchanged).
+  const resizePasted = isEnvTruthy(
+    process.env.MAXIMO_SYNTAX_RESIZE_PASTED_IMAGES
+  );
   queryCheckpoint("query_pasted_image_processing_start");
   const imageProcessingResults = await Promise.all(
     imageContents.map(async (pastedImage) => {
-      const imageBlock: ImageBlockParam = {
+      let imageBlock: ImageBlockParam = {
         type: "image",
         source: {
           type: "base64",
@@ -380,6 +381,14 @@ async function processUserInputBase(
           data: pastedImage.content,
         },
       };
+      if (resizePasted) {
+        try {
+          imageBlock = (await maybeResizeAndDownsampleImageBlock(imageBlock))
+            .block;
+        } catch {
+          // Keep the original bytes if resizing fails.
+        }
+      }
       return {
         imageBlock,
         originalDimensions: pastedImage.dimensions,
@@ -458,33 +467,6 @@ async function processUserInputBase(
   // Runs before attachment extraction so this path matches the slash-command
   // path below (no await between setUserInputOnProcessing and setAppState —
   // React batches both into one render, no flash).
-  if (
-    feature("ULTRAPLAN") &&
-    mode === "prompt" &&
-    !context.options.isNonInteractiveSession &&
-    inputString !== null &&
-    !effectiveSkipSlash &&
-    !inputString.startsWith("/") &&
-    !context.getAppState().ultraplanSessionUrl &&
-    !context.getAppState().ultraplanLaunching &&
-    hasUltraplanKeyword(preExpansionInput ?? inputString)
-  ) {
-    logEvent("tengu_ultraplan_keyword", {});
-    const rewritten = replaceUltraplanKeyword(inputString).trim();
-    const { processSlashCommand } = await import("./processSlashCommand.js");
-    const slashResult = await processSlashCommand(
-      `/ultraplan ${rewritten}`,
-      precedingInputBlocks,
-      imageContentBlocks,
-      [],
-      context,
-      setToolJSX,
-      uuid,
-      isAlreadyProcessing,
-      canUseTool
-    );
-    return addImageMetadataMessage(slashResult, imageMetadataTexts);
-  }
 
   // For slash commands, attachments will be extracted within getMessagesForSlashCommand
   const shouldExtractAttachments =
@@ -644,7 +626,7 @@ async function processUserInputBase(
         trimmedInput.startsWith(agentMentionString) && !isSubagentOnly;
 
       // Log whenever users use @agent-<name> syntax
-      logEvent("tengu_subagent_at_mention", {
+      logEvent("maximo_subagent_at_mention", {
         is_subagent_only: isSubagentOnly,
         is_prefix: isPrefix,
       });

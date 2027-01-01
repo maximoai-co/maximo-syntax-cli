@@ -1,4 +1,13 @@
-import { feature } from "bun:bundle";
+import { warnAgentFile } from "./agentFileWarnings.js";
+import {
+  type AgentThinkingSetting,
+  parseAgentThinking,
+} from "./agentThinking.js";
+import {
+  loadOtherToolAgentFiles,
+  nameForOtherToolAgent,
+  type OtherToolProvider,
+} from "./agentCompatibility.js";
 import memoize from "lodash-es/memoize.js";
 import { basename } from "path";
 import type { SettingSource } from "src/utils/settings/constants.js";
@@ -47,10 +56,6 @@ import {
   setAgentColor,
 } from "./agentColorManager.js";
 import { type AgentMemoryScope, loadAgentMemoryPrompt } from "./agentMemory.js";
-import {
-  checkAgentMemorySnapshot,
-  initializeFromSnapshot,
-} from "./agentMemorySnapshot.js";
 import { getBuiltInAgents } from "./builtInAgents.js";
 
 // Type for MCP server specification in agent definitions
@@ -83,17 +88,20 @@ const AgentJsonSchema = lazySchema(() =>
       .transform((m) => (m.toLowerCase() === "inherit" ? "inherit" : m))
       .optional(),
     effort: z.union([z.enum(EFFORT_LEVELS), z.number().int()]).optional(),
+    // A12: true/false or a thinking budget in tokens.
+    thinking: z.union([z.boolean(), z.number().int().min(1024)]).optional(),
     permissionMode: z.enum(PERMISSION_MODES).optional(),
     mcpServers: z.array(AgentMcpServerSpecSchema()).optional(),
     hooks: HooksSchema().optional(),
     maxTurns: z.number().int().positive().optional(),
+    timeoutMinutes: z.number().positive().optional(),
+    maxTokens: z.number().int().positive().optional(),
+    maxCostUSD: z.number().positive().optional(),
     skills: z.array(z.string()).optional(),
     initialPrompt: z.string().optional(),
     memory: z.enum(["user", "project", "local"]).optional(),
     background: z.boolean().optional(),
-    isolation: (process.env.USER_TYPE === "ant"
-      ? z.enum(["worktree", "remote"])
-      : z.enum(["worktree"])
+    isolation: (z.enum(["worktree"])
     ).optional(),
   })
 );
@@ -114,8 +122,14 @@ export type BaseAgentDefinition = {
   color?: AgentColorName;
   model?: string;
   effort?: EffortValue;
+  // A12: thinking for this agent (default off). A number is a token budget.
+  thinking?: AgentThinkingSetting;
   permissionMode?: PermissionMode;
   maxTurns?: number; // Maximum number of agentic turns before stopping
+  // A2: optional budgets; the run stops (outcome partial_budget) at the first one crossed.
+  timeoutMinutes?: number;
+  maxTokens?: number;
+  maxCostUSD?: number;
   filename?: string; // Original filename without .md extension (for user/project/managed agents)
   baseDir?: string;
   criticalSystemReminder_EXPERIMENTAL?: string; // Short message re-injected at every user turn
@@ -128,7 +142,7 @@ export type BaseAgentDefinition = {
   /** Omit MAXIMO.md hierarchy from the agent's userContext. Read-only agents
    * (Explore, Plan) don't need commit/PR/lint guidelines — the main agent has
    * full MAXIMO.md and interprets their output. Saves ~5-15 Gtok/week across
-   * 34M+ Explore spawns. Kill-switch: tengu_slim_subagent_maximomd. */
+   * 34M+ Explore spawns. Kill-switch: maximo_slim_subagent_maximomd. */
   omitMaximoMd?: boolean;
 };
 
@@ -148,6 +162,8 @@ export type CustomAgentDefinition = BaseAgentDefinition & {
   source: SettingSource;
   filename?: string;
   baseDir?: string;
+  /** A10: set when the file came from another tool's folder. */
+  otherToolProvider?: OtherToolProvider;
 };
 
 // Plugin agents - similar to custom but with plugin metadata, prompt stored via closure
@@ -256,45 +272,6 @@ export function filterAgentsByMcpRequirements(
   );
 }
 
-/**
- * Check for and initialize agent memory from project snapshots.
- * For agents with memory enabled, copies snapshot to local if no local memory exists.
- * For agents with newer snapshots, logs a debug message (user prompt TODO).
- */
-async function initializeAgentMemorySnapshots(
-  agents: CustomAgentDefinition[]
-): Promise<void> {
-  await Promise.all(
-    agents.map(async (agent) => {
-      if (agent.memory !== "user") return;
-      const result = await checkAgentMemorySnapshot(
-        agent.agentType,
-        agent.memory
-      );
-      switch (result.action) {
-        case "initialize":
-          logForDebugging(
-            `Initializing ${agent.agentType} memory from project snapshot`
-          );
-          await initializeFromSnapshot(
-            agent.agentType,
-            agent.memory,
-            result.snapshotTimestamp!
-          );
-          break;
-        case "prompt-update":
-          agent.pendingSnapshotUpdate = {
-            snapshotTimestamp: result.snapshotTimestamp!,
-          };
-          logForDebugging(
-            `Newer snapshot available for ${agent.agentType} memory (snapshot: ${result.snapshotTimestamp})`
-          );
-          break;
-      }
-    })
-  );
-}
-
 export const getAgentDefinitionsWithOverrides = memoize(
   async (cwd: string): Promise<AgentDefinitionsResult> => {
     // Simple mode: skip custom agents, only return built-ins
@@ -328,10 +305,11 @@ export const getAgentDefinitionsWithOverrides = memoize(
             }
             const errorMsg = getParseError(frontmatter);
             failedFiles.push({ path: filePath, error: errorMsg });
+            warnAgentFile(filePath, `was not loaded: ${errorMsg}`);
             logForDebugging(
               `Failed to parse agent from ${filePath}: ${errorMsg}`
             );
-            logEvent("tengu_agent_parse_error", {
+            logEvent("maximo_agent_parse_error", {
               error:
                 errorMsg as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
               location:
@@ -347,21 +325,58 @@ export const getAgentDefinitionsWithOverrides = memoize(
       // loadPluginAgents is memoized and takes no args, so it's independent.
       // Join both so neither becomes a floating promise if the other throws.
       let pluginAgentsPromise = loadPluginAgents();
-      if (feature("AGENT_MEMORY_SNAPSHOT") && isAutoMemoryEnabled()) {
-        const [pluginAgents_] = await Promise.all([
-          pluginAgentsPromise,
-          initializeAgentMemorySnapshots(customAgents),
-        ]);
-        pluginAgentsPromise = Promise.resolve(pluginAgents_);
-      }
       const pluginAgents = await pluginAgentsPromise;
 
       const builtInAgents = getBuiltInAgents();
+
+      // A10: agents from other tools' folders, under names Maximo's own
+      // agents don't use.
+      const otherToolAgents: CustomAgentDefinition[] = [];
+      const taken = new Set<string>(
+        [...builtInAgents, ...pluginAgents, ...customAgents].map(
+          (a) => a.agentType
+        )
+      );
+      for (const file of await loadOtherToolAgentFiles(cwd)) {
+        const parsed = parseAgentFromMarkdown(
+          file.filePath,
+          file.baseDir,
+          file.frontmatter,
+          file.content,
+          file.source
+        );
+        if (!parsed) {
+          if (file.frontmatter["name"]) {
+            const error = getParseError(file.frontmatter);
+            failedFiles.push({ path: file.filePath, error });
+            warnAgentFile(file.filePath, `was not loaded: ${error}`);
+          }
+          continue;
+        }
+        const name = nameForOtherToolAgent(
+          parsed.agentType,
+          file.provider,
+          taken
+        );
+        if (!name) {
+          logForDebugging(
+            `Skipping agent ${parsed.agentType} from ${file.filePath}: a more specific ${file.provider} agent has that name`
+          );
+          continue;
+        }
+        taken.add(name);
+        otherToolAgents.push({
+          ...parsed,
+          agentType: name,
+          otherToolProvider: file.provider,
+        } as CustomAgentDefinition);
+      }
 
       const allAgentsList: AgentDefinition[] = [
         ...builtInAgents,
         ...pluginAgents,
         ...customAgents,
+        ...otherToolAgents,
       ];
 
       const activeAgents = getActiveAgentsFromList(allAgentsList);
@@ -491,6 +506,7 @@ export function parseAgentFromJson(
       source,
       ...(parsed.model ? { model: parsed.model } : {}),
       ...(parsed.effort !== undefined ? { effort: parsed.effort } : {}),
+      ...(parsed.thinking !== undefined ? { thinking: parsed.thinking } : {}),
       ...(parsed.permissionMode
         ? { permissionMode: parsed.permissionMode }
         : {}),
@@ -499,6 +515,9 @@ export function parseAgentFromJson(
         : {}),
       ...(parsed.hooks ? { hooks: parsed.hooks } : {}),
       ...(parsed.maxTurns !== undefined ? { maxTurns: parsed.maxTurns } : {}),
+      ...(parsed.timeoutMinutes !== undefined ? { timeoutMinutes: parsed.timeoutMinutes } : {}),
+      ...(parsed.maxTokens !== undefined ? { maxTokens: parsed.maxTokens } : {}),
+      ...(parsed.maxCostUSD !== undefined ? { maxCostUSD: parsed.maxCostUSD } : {}),
       ...(parsed.skills && parsed.skills.length > 0
         ? { skills: parsed.skills }
         : {}),
@@ -557,8 +576,7 @@ export function parseAgentFromMarkdown(
       return null;
     }
     if (!whenToUse || typeof whenToUse !== "string") {
-      logForDebugging(
-        `Agent file ${filePath} is missing required 'description' in frontmatter`
+      logForDebugging(`Agent file ${filePath} is missing required 'description' in frontmatter`
       );
       return null;
     }
@@ -584,8 +602,7 @@ export function parseAgentFromMarkdown(
       backgroundRaw !== true &&
       backgroundRaw !== false
     ) {
-      logForDebugging(
-        `Agent file ${filePath} has invalid background value '${backgroundRaw}'. Must be 'true', 'false', or omitted.`
+      warnAgentFile(filePath, `has invalid background value '${backgroundRaw}'. Must be 'true', 'false', or omitted.`
       );
     }
 
@@ -604,8 +621,7 @@ export function parseAgentFromMarkdown(
       if (VALID_MEMORY_SCOPES.includes(memoryRaw as AgentMemoryScope)) {
         memory = memoryRaw as AgentMemoryScope;
       } else {
-        logForDebugging(
-          `Agent file ${filePath} has invalid memory value '${memoryRaw}'. Valid options: ${VALID_MEMORY_SCOPES.join(
+        warnAgentFile(filePath, `has invalid memory value '${memoryRaw}'. Valid options: ${VALID_MEMORY_SCOPES.join(
             ", "
           )}`
         );
@@ -615,15 +631,14 @@ export function parseAgentFromMarkdown(
     // Parse isolation mode. 'remote' is ant-only; external builds reject it at parse time.
     type IsolationMode = "worktree" | "remote";
     const VALID_ISOLATION_MODES: readonly IsolationMode[] =
-      process.env.USER_TYPE === "ant" ? ["worktree", "remote"] : ["worktree"];
+      ["worktree"];
     const isolationRaw = frontmatter["isolation"] as string | undefined;
     let isolation: IsolationMode | undefined;
     if (isolationRaw !== undefined) {
       if (VALID_ISOLATION_MODES.includes(isolationRaw as IsolationMode)) {
         isolation = isolationRaw as IsolationMode;
       } else {
-        logForDebugging(
-          `Agent file ${filePath} has invalid isolation value '${isolationRaw}'. Valid options: ${VALID_ISOLATION_MODES.join(
+        warnAgentFile(filePath, `has invalid isolation value '${isolationRaw}'. Valid options: ${VALID_ISOLATION_MODES.join(
             ", "
           )}`
         );
@@ -636,10 +651,27 @@ export function parseAgentFromMarkdown(
       effortRaw !== undefined ? parseEffortValue(effortRaw) : undefined;
 
     if (effortRaw !== undefined && parsedEffort === undefined) {
-      logForDebugging(
-        `Agent file ${filePath} has invalid effort '${effortRaw}'. Valid options: ${EFFORT_LEVELS.join(
+      warnAgentFile(filePath, `has invalid effort '${effortRaw}'. Valid options: ${EFFORT_LEVELS.join(
           ", "
         )} or an integer`
+      );
+    }
+
+    // A12: optional thinking (true/false or a budget in tokens).
+    const thinkingRaw = frontmatter["thinking"];
+    const parsedThinking =
+      thinkingRaw !== undefined && thinkingRaw !== null && thinkingRaw !== ""
+        ? parseAgentThinking(thinkingRaw)
+        : undefined;
+    if (
+      thinkingRaw !== undefined &&
+      thinkingRaw !== null &&
+      thinkingRaw !== "" &&
+      parsedThinking === undefined
+    ) {
+      warnAgentFile(
+        filePath,
+        `has invalid thinking '${thinkingRaw}'. Use true, false or a token budget of at least 1024.`
       );
     }
 
@@ -652,20 +684,35 @@ export function parseAgentFromMarkdown(
       (PERMISSION_MODES as readonly string[]).includes(permissionModeRaw);
 
     if (permissionModeRaw && !isValidPermissionMode) {
-      const errorMsg = `Agent file ${filePath} has invalid permissionMode '${permissionModeRaw}'. Valid options: ${PERMISSION_MODES.join(
-        ", "
-      )}`;
-      logForDebugging(errorMsg);
+      warnAgentFile(
+        filePath,
+        `has invalid permissionMode '${permissionModeRaw}'. Valid options: ${PERMISSION_MODES.join(
+          ", "
+        )}`
+      );
     }
 
     // Parse maxTurns from frontmatter
     const maxTurnsRaw = frontmatter["maxTurns"];
     const maxTurns = parsePositiveIntFromFrontmatter(maxTurnsRaw);
     if (maxTurnsRaw !== undefined && maxTurns === undefined) {
-      logForDebugging(
-        `Agent file ${filePath} has invalid maxTurns '${maxTurnsRaw}'. Must be a positive integer.`
+      warnAgentFile(filePath, `has invalid maxTurns '${maxTurnsRaw}'. Must be a positive integer.`
       );
     }
+
+    // A2: optional budgets (positive numbers; tokens are whole numbers).
+    const budgetField = (key: string, int: boolean): number | undefined => {
+      const raw = frontmatter[key];
+      if (raw === undefined || raw === null || raw === "") return undefined;
+      const n = typeof raw === "number" ? raw : Number(String(raw).trim());
+      if (Number.isFinite(n) && n > 0 && (!int || Number.isInteger(n))) return n;
+      warnAgentFile(filePath, `has invalid ${key} '${raw}'. Must be a positive ${int ? "integer" : "number"}.`
+      );
+      return undefined;
+    };
+    const timeoutMinutes = budgetField("timeoutMinutes", false);
+    const maxTokens = budgetField("maxTokens", true);
+    const maxCostUSD = budgetField("maxCostUSD", false);
 
     // Extract filename without extension
     const filename = basename(filePath, ".md");
@@ -713,8 +760,7 @@ export function parseAgentFromMarkdown(
           if (result.success) {
             return result.data;
           }
-          logForDebugging(
-            `Agent file ${filePath} has invalid mcpServers item: ${jsonStringify(
+          warnAgentFile(filePath, `has invalid mcpServers item: ${jsonStringify(
               item
             )}. Error: ${result.error.message}`
           );
@@ -727,6 +773,12 @@ export function parseAgentFromMarkdown(
     const hooks = parseHooksFromFrontmatter(frontmatter, agentType);
 
     const systemPrompt = content.trim();
+    if (!systemPrompt) {
+      warnAgentFile(
+        filePath,
+        "has an empty prompt (write the agent's instructions below the frontmatter)"
+      );
+    }
     const agentDef: CustomAgentDefinition = {
       baseDir,
       agentType: agentType,
@@ -753,10 +805,14 @@ export function parseAgentFromMarkdown(
         : {}),
       ...(model !== undefined ? { model } : {}),
       ...(parsedEffort !== undefined ? { effort: parsedEffort } : {}),
+      ...(parsedThinking !== undefined ? { thinking: parsedThinking } : {}),
       ...(isValidPermissionMode
         ? { permissionMode: permissionModeRaw as PermissionMode }
         : {}),
       ...(maxTurns !== undefined ? { maxTurns } : {}),
+      ...(timeoutMinutes !== undefined ? { timeoutMinutes } : {}),
+      ...(maxTokens !== undefined ? { maxTokens } : {}),
+      ...(maxCostUSD !== undefined ? { maxCostUSD } : {}),
       ...(background ? { background } : {}),
       ...(memory ? { memory } : {}),
       ...(isolation ? { isolation } : {}),

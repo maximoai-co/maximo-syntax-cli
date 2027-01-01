@@ -71,14 +71,14 @@ import { errorMessage, getErrnoCode } from '../../utils/errors.js'
 import {
   getDynamicConfig_CACHED_MAY_BE_STALE,
   getFeatureValue_CACHED_MAY_BE_STALE,
-} from '../analytics/growthbook.js'
+} from '../analytics/featureFlags.js'
 
 /**
  * Check if session memory feature is enabled.
  * Uses cached gate value - returns immediately without blocking.
  */
 function isSessionMemoryGateEnabled(): boolean {
-  return getFeatureValue_CACHED_MAY_BE_STALE('tengu_session_memory', false)
+  return getFeatureValue_CACHED_MAY_BE_STALE('maximo_session_memory', false)
 }
 
 /**
@@ -87,7 +87,7 @@ function isSessionMemoryGateEnabled(): boolean {
  */
 function getSessionMemoryRemoteConfig(): Partial<SessionMemoryConfig> {
   return getDynamicConfig_CACHED_MAY_BE_STALE<Partial<SessionMemoryConfig>>(
-    'tengu_sm_config',
+    'maximo_sm_config',
     {},
   )
 }
@@ -225,7 +225,7 @@ async function setupSessionMemoryFile(
     currentMemory = output.file.content
   }
 
-  logEvent('tengu_session_memory_file_read', {
+  logEvent('maximo_session_memory_file_read', {
     content_length: currentMemory.length,
   })
 
@@ -283,10 +283,6 @@ const extractSessionMemory = sequential(async function (
   // Check gate lazily when hook runs (cached, non-blocking)
   if (!isSessionMemoryGateEnabled()) {
     // Log gate failure once per session (ant-only)
-    if (process.env.USER_TYPE === 'ant' && !hasLoggedGateFailure) {
-      hasLoggedGateFailure = true
-      logEvent('tengu_session_memory_gate_disabled', {})
-    }
     return
   }
 
@@ -329,7 +325,7 @@ const extractSessionMemory = sequential(async function (
   const lastMessage = messages[messages.length - 1]
   const usage = lastMessage ? getTokenUsage(lastMessage) : undefined
   const config = getSessionMemoryConfig()
-  logEvent('tengu_session_memory_extraction', {
+  logEvent('maximo_session_memory_extraction', {
     input_tokens: usage?.input_tokens,
     output_tokens: usage?.output_tokens,
     cache_read_input_tokens: usage?.cache_read_input_tokens ?? undefined,
@@ -360,11 +356,6 @@ export function initSessionMemory(): void {
   const autoCompactEnabled = isAutoCompactEnabled()
 
   // Log initialization state (ant-only to avoid noise in external logs)
-  if (process.env.USER_TYPE === 'ant') {
-    logEvent('tengu_session_memory_init', {
-      auto_compact_enabled: autoCompactEnabled,
-    })
-  }
 
   if (!autoCompactEnabled) {
     return
@@ -433,7 +424,7 @@ export async function manuallyExtractSessionMemory(
     })
 
     // Log manual extraction event
-    logEvent('tengu_session_memory_manual_extraction', {})
+    logEvent('maximo_session_memory_manual_extraction', {})
 
     // Record the context size at extraction for tracking minimumTokensBetweenUpdate
     recordExtractionTokenCount(tokenCountWithEstimation(messages))

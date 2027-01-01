@@ -11,6 +11,7 @@
  * Same idea as Codex's `exec` code mode, Claude Code's Code Mode, Prime
  * Agent's RLM REPL and Cloudflare's Code Mode.
  */
+import { createChildAbortController } from '../../utils/abortController.js'
 import { readFile, stat } from 'fs/promises'
 import { z } from 'zod/v4'
 import type { Base64ImageSource, ImageBlockParam, TextBlockParam, ToolUseBlock } from '@anthropic-ai/sdk/resources/index.mjs'
@@ -470,15 +471,31 @@ export const CodeTool = buildTool({
   async call({ code, timeout_ms }, toolUseContext, canUseTool, parentMessage, onProgress) {
     const started = Date.now()
     const parentId = (toolUseContext.toolUseId ?? `code_${started.toString(36)}`).replace(/[^A-Za-z0-9_-]/g, '')
-    const host = new ScriptHost(toolUseContext, canUseTool, parentMessage, parentId, onProgress as StepProgress | undefined)
+    // A2: nested calls run under a child of the turn's abort signal. When the
+    // script ends (a timeout above all), calls it left running, such as a
+    // sub-agent it never awaited, are stopped instead of running on unseen.
+    // Background agents keep their own signal and are not affected.
+    const scriptAbort = createChildAbortController(toolUseContext.abortController)
+    const host = new ScriptHost(
+      { ...toolUseContext, abortController: scriptAbort },
+      canUseTool,
+      parentMessage,
+      parentId,
+      onProgress as StepProgress | undefined,
+    )
     const sessionKey = `${getSessionId()}:${toolUseContext.agentId ?? 'main'}`
-    const result = await runScript({
-      sessionKey,
-      code,
-      timeoutMs: Math.min(timeout_ms ?? DEFAULT_CODE_TIMEOUT_MS, MAX_CODE_TIMEOUT_MS),
-      signal: toolUseContext.abortController.signal,
-      bridge: (op, args) => host.handle(op, args),
-    })
+    let result: Awaited<ReturnType<typeof runScript>>
+    try {
+      result = await runScript({
+        sessionKey,
+        code,
+        timeoutMs: Math.min(timeout_ms ?? DEFAULT_CODE_TIMEOUT_MS, MAX_CODE_TIMEOUT_MS),
+        signal: toolUseContext.abortController.signal,
+        bridge: (op, args) => host.handle(op, args),
+      })
+    } finally {
+      if (!scriptAbort.signal.aborted) scriptAbort.abort()
+    }
     return {
       data: {
         ok: !result.error,

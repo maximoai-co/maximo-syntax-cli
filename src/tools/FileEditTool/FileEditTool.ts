@@ -1,6 +1,6 @@
 import { dirname, isAbsolute, sep } from "path";
 import { logEvent } from "src/services/analytics/index.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/growthbook.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/featureFlags.js";
 import { diagnosticTracker } from "../../services/diagnosticTracking.js";
 import { clearDeliveredDiagnosticsForFile } from "../../services/lsp/LSPDiagnosticRegistry.js";
 import { getLspServerManager } from "../../services/lsp/manager.js";
@@ -534,7 +534,7 @@ export const FileEditTool = buildTool({
 
     // 7. Log events
     if (absoluteFilePath.endsWith(`${sep}MAXIMO.md`)) {
-      logEvent("tengu_write_maximomd", {});
+      logEvent("maximo_write_maximomd", {});
     }
     countLinesChanged(patch);
 
@@ -544,7 +544,7 @@ export const FileEditTool = buildTool({
       filePath: absoluteFilePath,
     });
 
-    logEvent("tengu_edit_string_lengths", {
+    logEvent("maximo_edit_string_lengths", {
       oldStringBytes: Buffer.byteLength(old_string, "utf8"),
       newStringBytes: Buffer.byteLength(new_string, "utf8"),
       replaceAll: replace_all,
@@ -553,12 +553,12 @@ export const FileEditTool = buildTool({
     let gitDiff: ToolUseDiff | undefined;
     if (
       isEnvTruthy(process.env.MAXIMO_SYNTAX_REMOTE) &&
-      getFeatureValue_CACHED_MAY_BE_STALE("tengu_quartz_lantern", false)
+      getFeatureValue_CACHED_MAY_BE_STALE("maximo_quartz_lantern", false)
     ) {
       const startTime = Date.now();
       const diff = await fetchSingleFileGitDiff(absoluteFilePath);
       if (diff) gitDiff = diff;
-      logEvent("tengu_tool_use_diff_computed", {
+      logEvent("maximo_tool_use_diff_computed", {
         isEditTool: true,
         durationMs: Date.now() - startTime,
         hasDiff: !!diff,

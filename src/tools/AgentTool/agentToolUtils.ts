@@ -1,4 +1,14 @@
 import { feature } from 'bun:bundle'
+import {
+  type AgentOutcome,
+  countAgentTurns,
+  estimateAgentCostUSD,
+  sumAgentUsage,
+  takeMaxTurnsReached,
+  textLength,
+} from './agentOutcome.js'
+import { takeBudgetStop } from './agentLimits.js'
+import { handBackLongText } from './agentResultFile.js'
 import { z } from 'zod/v4'
 import { clearInvokedSkillsForAgent } from '../../bootstrap/state.js'
 import {
@@ -6,6 +16,7 @@ import {
   ASYNC_AGENT_ALLOWED_TOOLS,
   CUSTOM_AGENT_DISALLOWED_TOOLS,
   IN_PROCESS_TEAMMATE_ALLOWED_TOOLS,
+  SHARED_TASK_LIST_TOOLS,
 } from '../../constants/tools.js'
 import { startAgentSummarization } from '../../services/AgentSummary/agentSummary.js'
 import {
@@ -39,7 +50,7 @@ import { asAgentId } from '../../types/ids.js'
 import type { Message as MessageType } from '../../types/message.js'
 import { isAgentSwarmsEnabled } from '../../utils/agentSwarmsEnabled.js'
 import { logForDebugging } from '../../utils/debug.js'
-import { isInProtectedNamespace } from '../../utils/envUtils.js'
+import { isEnvTruthy, isInProtectedNamespace } from '../../utils/envUtils.js'
 import { AbortError, errorMessage } from '../../utils/errors.js'
 import type { CacheSafeParams } from '../../utils/forkedAgent.js'
 import { lazySchema } from '../../utils/lazySchema.js'
@@ -72,15 +83,21 @@ export function filterToolsForAgent({
   isBuiltIn,
   isAsync = false,
   permissionMode,
+  allowAgentTool = false,
 }: {
   tools: Tools
   isBuiltIn: boolean
   isAsync?: boolean
   permissionMode?: PermissionMode
+  /** A13: the agent is shallow enough to start agents of its own. */
+  allowAgentTool?: boolean
 }): Tools {
   return tools.filter(tool => {
     // Allow MCP tools for all agents
     if (tool.name.startsWith('mcp__')) {
+      return true
+    }
+    if (allowAgentTool && toolMatchesName(tool, AGENT_TOOL_NAME)) {
       return true
     }
     // Allow ExitPlanMode for agents in plan mode (e.g., in-process teammates)
@@ -96,6 +113,13 @@ export function filterToolsForAgent({
     }
     if (!isBuiltIn && CUSTOM_AGENT_DISALLOWED_TOOLS.has(tool.name)) {
       return false
+    }
+    // A14: orchestrator workers share the coordinator's task list.
+    if (
+      isEnvTruthy(process.env.MAXIMO_SYNTAX_COORDINATOR_MODE) &&
+      SHARED_TASK_LIST_TOOLS.includes(tool.name)
+    ) {
+      return true
     }
     if (isAsync && !ASYNC_AGENT_ALLOWED_TOOLS.has(tool.name)) {
       if (isAgentSwarmsEnabled() && isInProcessTeammate()) {
@@ -127,6 +151,7 @@ export function resolveAgentTools(
   availableTools: Tools,
   isAsync = false,
   isMainThread = false,
+  allowAgentTool = false,
 ): ResolvedAgentTools {
   const {
     tools: agentTools,
@@ -144,6 +169,7 @@ export function resolveAgentTools(
         isBuiltIn: source === 'built-in',
         isAsync,
         permissionMode,
+        allowAgentTool,
       })
 
   // Create a set of disallowed tool names for quick lookup
@@ -195,7 +221,7 @@ export function resolveAgentTools(
       }
       // For sub-agents, Agent is excluded by filterToolsForAgent — mark the spec
       // valid for allowedAgentTypes tracking but skip tool resolution.
-      if (!isMainThread) {
+      if (!isMainThread && !allowAgentTool) {
         validTools.push(toolSpec)
         continue
       }
@@ -235,6 +261,29 @@ export const agentToolResultSchema = lazySchema(() =>
     totalToolUseCount: z.number(),
     totalDurationMs: z.number(),
     totalTokens: z.number(),
+    // A1 (optional so older persisted results still parse).
+    outcome: z
+      .enum(['completed', 'partial_max_turns', 'partial_budget', 'error', 'cancelled'])
+      .optional(),
+    // A2: which budget stopped the run (with outcome partial_budget).
+    budgetStop: z
+      .object({ kind: z.enum(['time', 'tokens', 'cost']), limit: z.number() })
+      .optional(),
+    turns: z.number().optional(),
+    maxTurns: z.number().optional(),
+    // A6: where a long report was saved, and its full length.
+    resultFile: z.string().optional(),
+    resultChars: z.number().optional(),
+    totalUsage: z
+      .object({
+        input_tokens: z.number(),
+        output_tokens: z.number(),
+        cache_read_input_tokens: z.number(),
+        cache_creation_input_tokens: z.number(),
+        total_tokens: z.number(),
+      })
+      .optional(),
+    costUSD: z.number().optional(),
     usage: z.object({
       input_tokens: z.number(),
       output_tokens: z.number(),
@@ -284,6 +333,8 @@ export function finalizeAgentTool(
     agentType: string
     isAsync: boolean
   },
+  /** How the run ended when the caller knows better (an error after output). */
+  endedWith?: AgentOutcome,
 ): AgentToolResult {
   const {
     prompt,
@@ -318,14 +369,29 @@ export function finalizeAgentTool(
 
   const totalTokens = getTokenCountFromUsage(lastAssistantMessage.message.usage)
   const totalToolUseCount = countToolUses(agentMessages)
+  const maxTurnsHit = takeMaxTurnsReached(agentId)
+  const budgetStop = takeBudgetStop(agentId)
+  const outcome: AgentOutcome =
+    endedWith ??
+    (budgetStop !== undefined
+      ? 'partial_budget'
+      : maxTurnsHit !== undefined
+        ? 'partial_max_turns'
+        : 'completed')
+  const turns = countAgentTurns(agentMessages)
+  const totalUsage = sumAgentUsage(agentMessages)
+  const costUSD = estimateAgentCostUSD(agentMessages, resolvedAgentModel)
 
-  logEvent('tengu_agent_tool_completed', {
+  logEvent('maximo_agent_tool_completed', {
     agent_type:
       agentType as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     model:
       resolvedAgentModel as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     prompt_char_count: prompt.length,
-    response_char_count: content.length,
+    response_char_count: textLength(content),
+    outcome:
+      outcome as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+    turns,
     assistant_message_count: agentMessages.length,
     total_tool_uses: totalToolUseCount,
     duration_ms: Date.now() - startTime,
@@ -337,7 +403,7 @@ export function finalizeAgentTool(
   // Signal to inference that this subagent's cache chain can be evicted.
   const lastRequestId = lastAssistantMessage.requestId
   if (lastRequestId) {
-    logEvent('tengu_cache_eviction_hint', {
+    logEvent('maximo_cache_eviction_hint', {
       scope:
         'subagent_end' as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       last_request_id:
@@ -345,13 +411,29 @@ export function finalizeAgentTool(
     })
   }
 
+  // A6: a long report is saved to a file; the parent gets an excerpt and the path.
+  const fullText = content.map((b: { text: string }) => b.text).join('\n')
+  const handedBack = handBackLongText(fullText, agentId)
+  const returnedContent = handedBack.resultFile
+    ? [{ type: 'text' as const, text: handedBack.text }]
+    : content
+
   return {
     agentId,
     agentType,
-    content,
+    content: returnedContent,
+    ...(handedBack.resultFile
+      ? { resultFile: handedBack.resultFile, resultChars: handedBack.resultChars }
+      : {}),
     totalDurationMs: Date.now() - startTime,
     totalTokens,
     totalToolUseCount,
+    outcome,
+    turns,
+    ...(maxTurnsHit !== undefined ? { maxTurns: maxTurnsHit } : {}),
+    ...(budgetStop !== undefined ? { budgetStop } : {}),
+    totalUsage,
+    costUSD,
     usage: lastAssistantMessage.message.usage,
   }
 }
@@ -428,7 +510,7 @@ export async function classifyHandoffIfNeeded({
       : classifierResult.shouldBlock
         ? 'blocked'
         : 'allowed'
-    logEvent('tengu_auto_mode_decision', {
+    logEvent('maximo_auto_mode_decision', {
       decision:
         handoffDecision as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       toolName:
@@ -628,10 +710,16 @@ export async function runAsyncAgentLifecycle({
       setAppState: rootSetAppState,
       finalMessage,
       usage: {
-        totalTokens: getTokenCountFromTracker(tracker),
+        // Same measure as a foreground agent's result (A1).
+        totalTokens: agentResult.totalTokens,
         toolUses: agentResult.totalToolUseCount,
         durationMs: agentResult.totalDurationMs,
+        turns: agentResult.turns,
+        costUSD: agentResult.costUSD,
       },
+      outcome: agentResult.outcome,
+      maxTurns: agentResult.maxTurns,
+      budgetStop: agentResult.budgetStop,
       toolUseId: toolUseContext.toolUseId,
       ...worktreeResult,
     })
@@ -643,7 +731,7 @@ export async function runAsyncAgentLifecycle({
       // must fire unconditionally. Transition status BEFORE worktree cleanup
       // so TaskOutput unblocks even if git hangs (gh-20236).
       killAsyncAgent(taskId, rootSetAppState)
-      logEvent('tengu_agent_tool_terminated', {
+      logEvent('maximo_agent_tool_terminated', {
         agent_type:
           metadata.agentType as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         model:
@@ -655,7 +743,9 @@ export async function runAsyncAgentLifecycle({
           'user_kill_async' as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       })
       const worktreeResult = await getWorktreeResult()
-      const partialResult = extractPartialResult(agentMessages)
+      const partial = extractPartialResult(agentMessages)
+      const partialResult =
+        partial !== undefined ? handBackLongText(partial, taskId).text : partial
       enqueueAgentNotification({
         taskId,
         description,

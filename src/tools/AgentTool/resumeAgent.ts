@@ -8,6 +8,7 @@ import { registerAsyncAgent } from '../../tasks/LocalAgentTask/LocalAgentTask.js
 import { assembleToolPool } from '../../tools.js'
 import { asAgentId } from '../../types/ids.js'
 import { runWithAgentContext } from '../../utils/agentContext.js'
+import { getCurrentAgentDepth } from './agentNesting.js'
 import { runWithCwdOverride } from '../../utils/cwd.js'
 import { logForDebugging } from '../../utils/debug.js'
 import {
@@ -19,6 +20,7 @@ import {
 import { getAgentModel } from '../../utils/model/agent.js'
 import { getQuerySourceForAgent } from '../../utils/promptCategory.js'
 import {
+  flushSessionStorage,
   getAgentTranscript,
   readAgentMetadata,
 } from '../../utils/sessionStorage.js'
@@ -60,6 +62,9 @@ export async function resumeAgentBackground({
     toolUseContext.setAppStateForTasks ?? toolUseContext.setAppState
   const permissionMode = appState.toolPermissionContext.mode
 
+  // A7: the agent may have finished a moment ago; write its transcript out
+  // before reading it back, or continuing it right away finds nothing.
+  await flushSessionStorage().catch(() => {})
   const [transcript, meta] = await Promise.all([
     getAgentTranscript(asAgentId(agentId)),
     readAgentMetadata(asAgentId(agentId)),
@@ -172,6 +177,8 @@ export async function resumeAgentBackground({
     toolUseContext,
     canUseTool,
     isAsync: true,
+    // A2: a continued agent is held to the same limits as a new one.
+    applyAgentLimits: true,
     querySource: getQuerySourceForAgent(
       selectedAgent.agentType,
       isBuiltInAgent(selectedAgent),
@@ -222,6 +229,8 @@ export async function resumeAgentBackground({
     invokingRequestId,
     invocationKind: 'resume' as const,
     invocationEmitted: false,
+    // A13: one level below whoever continues it.
+    depth: getCurrentAgentDepth() + 1,
   }
 
   const wrapWithCwd = <T>(fn: () => T): T =>

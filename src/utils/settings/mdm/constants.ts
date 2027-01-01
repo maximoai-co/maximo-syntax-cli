@@ -5,8 +5,7 @@
  * Both mdmRawRead.ts and mdmSettings.ts import from here to avoid duplication.
  */
 
-import { homedir, userInfo } from "os";
-import { join } from "path";
+import { userInfo } from "os";
 
 /** macOS preference domain for Maximo Syntax MDM profiles. */
 export const MACOS_PREFERENCE_DOMAIN = "com.maximoai.maximo-syntax";
@@ -71,17 +70,6 @@ export function getMacOSPlistPaths(): Array<{ path: string; label: string }> {
   });
 
   // Allow user-writable preferences for local MDM testing in ant builds only.
-  if (process.env.USER_TYPE === "ant") {
-    paths.push({
-      path: join(
-        homedir(),
-        "Library",
-        "Preferences",
-        `${MACOS_PREFERENCE_DOMAIN}.plist`
-      ),
-      label: "user preferences (ant-only)",
-    });
-  }
 
   return paths;
 }

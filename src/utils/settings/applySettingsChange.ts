@@ -1,13 +1,7 @@
 import type { AppState } from '../../state/AppState.js'
 import { logForDebugging } from '../debug.js'
 import { updateHooksConfigSnapshot } from '../hooks/hooksConfigSnapshot.js'
-import {
-  createDisabledBypassPermissionsContext,
-  findOverlyBroadBashPermissions,
-  isBypassPermissionsModeDisabled,
-  removeDangerousPermissions,
-  transitionPlanAutoMode,
-} from '../permissions/permissionSetup.js'
+import { createDisabledBypassPermissionsContext, isBypassPermissionsModeDisabled, transitionPlanAutoMode } from '../permissions/permissionSetup.js'
 import { syncPermissionRulesFromDisk } from '../permissions/permissions.js'
 import { loadAllPermissionRulesFromDisk } from '../permissions/permissionsLoader.js'
 import type { SettingSource } from './constants.js'
@@ -48,15 +42,6 @@ export function applySettingsChange(
     )
 
     // Ant-only: re-strip overly broad Bash allow rules after settings sync
-    if (
-      process.env.USER_TYPE === 'ant' &&
-      process.env.MAXIMO_SYNTAX_ENTRYPOINT !== 'local-agent'
-    ) {
-      const overlyBroad = findOverlyBroadBashPermissions(updatedRules, [])
-      if (overlyBroad.length > 0) {
-        newContext = removeDangerousPermissions(newContext, overlyBroad)
-      }
-    }
 
     if (
       newContext.isBypassPermissionsModeAvailable &&

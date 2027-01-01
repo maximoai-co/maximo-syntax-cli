@@ -1,6 +1,5 @@
 /* eslint-disable custom-rules/no-process-exit */
 
-import { feature } from "bun:bundle";
 import chalk from "chalk";
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -28,7 +27,6 @@ import { clearMemoryFileCaches } from "./utils/maximomd.js";
 import { getCurrentProjectConfig, getGlobalConfig } from "./utils/config.js";
 import { logForDiagnosticsNoPII } from "./utils/diagLogs.js";
 import { env } from "./utils/env.js";
-import { envDynamic } from "./utils/envDynamic.js";
 import { isBareMode, isEnvTruthy } from "./utils/envUtils.js";
 import { errorMessage } from "./utils/errors.js";
 import { findCanonicalGitRoot, findGitRoot, getIsGit } from "./utils/git.js";
@@ -92,13 +90,6 @@ export async function setup(
     // --messaging-socket-path is passed. Awaited so the server is bound
     // and $MAXIMO_SYNTAX_MESSAGING_SOCKET is exported before any hook
     // (SessionStart in particular) can spawn and snapshot process.env.
-    if (feature("UDS_INBOX")) {
-      const m = await import("./utils/udsMessaging.js");
-      await m.startUdsMessaging(
-        messagingSocketPath ?? m.getDefaultUdsSocketPath(),
-        { isExplicit: messagingSocketPath !== undefined }
-      );
-    }
   }
 
   // Teammate snapshot — SIMPLE-only gate (no escape hatch, swarm not used in bare)
@@ -245,7 +236,7 @@ export async function setup(
       process.exit(1);
     }
 
-    logEvent("tengu_worktree_created", { tmux_enabled: tmuxEnabled });
+    logEvent("maximo_worktree_created", { tmux_enabled: tmuxEnabled });
 
     // Create tmux session for the worktree if enabled
     if (tmuxEnabled && tmuxSessionName) {
@@ -296,13 +287,6 @@ export async function setup(
   // raced ahead and memoized an empty bundledSkills list.
   if (!isBareMode()) {
     initSessionMemory(); // Synchronous - registers hook, gate check happens lazily
-    if (feature("CONTEXT_COLLAPSE")) {
-      /* eslint-disable @typescript-eslint/no-require-imports */
-      (
-        require("./services/contextCollapse/index.js") as typeof import("./services/contextCollapse/index.js")
-      ).initContextCollapse();
-      /* eslint-enable @typescript-eslint/no-require-imports */
-    }
   }
   void lockCurrentVersion(); // Lock current version to prevent deletion by other processes
   logForDiagnosticsNoPII("info", "setup_background_jobs_launched");
@@ -336,41 +320,11 @@ export async function setup(
   // bookkeeping for commit attribution + usage metrics — scripted calls don't
   // commit code, and the 49ms attribution hook stat check (measured) is pure
   // overhead. NOT an early-return: the --dangerously-skip-permissions safety
-  // gate, tengu_started beacon, and apiKeyHelper prefetch below must still run.
+  // gate, maximo_started beacon, and apiKeyHelper prefetch below must still run.
   if (!isBareMode()) {
-    if (process.env.USER_TYPE === "ant") {
-      // Prime repo classification cache for auto-undercover mode. Default is
-      // undercover ON until proven internal; if this resolves to internal, clear
-      // the prompt cache so the next turn picks up the OFF state.
-      void import("./utils/commitAttribution.js").then(async (m) => {
-        if (await m.isInternalModelRepo()) {
-          const { clearSystemPromptSections } = await import(
-            "./constants/systemPromptSections.js"
-          );
-          clearSystemPromptSections();
-        }
-      });
-    }
-    if (feature("COMMIT_ATTRIBUTION")) {
-      // Dynamic import to enable dead code elimination (module contains excluded strings).
-      // Defer to next tick so the git subprocess spawn runs after first render
-      // rather than during the setup() microtask window.
-      setImmediate(() => {
-        void import("./utils/attributionHooks.js").then(
-          ({ registerAttributionHooks }) => {
-            registerAttributionHooks(); // Register attribution tracking hooks (ant-only feature)
-          }
-        );
-      });
-    }
     void import("./utils/sessionFileAccessHooks.js").then((m) =>
       m.registerSessionFileAccessHooks()
     ); // Register session file access analytics hooks
-    if (feature("TEAMMEM")) {
-      void import("./services/teamMemorySync/watcher.js").then((m) =>
-        m.startTeamMemoryWatcher()
-      ); // Start team memory sync watcher
-    }
   }
   initSinks(); // Attach error log + analytics sinks and drain queued events
 
@@ -379,7 +333,7 @@ export async function setup(
   // inc-3694 (P0 CHANGELOG crash) threw at checkForReleaseNotes below; every
   // event after this point was dead. This beacon is the earliest reliable
   // "process started" signal for release health monitoring.
-  logEvent("tengu_started", {});
+  logEvent("maximo_started", {});
 
   void prefetchApiKeyFromApiKeyHelperIfSafe(getIsNonInteractiveSession()); // Prefetch safely - only executes if trust already confirmed
   profileCheckpoint("setup_after_prefetch");
@@ -388,8 +342,12 @@ export async function setup(
   // --bare / SIMPLE: skip — release notes are interactive-UI display data,
   // and getRecentActivity() reads up to 10 session JSONL files.
   if (!isBareMode()) {
-    await checkForReleaseNotes(getGlobalConfig().lastReleaseNotesSeen);
-    await getRecentActivity();
+    // Independent reads (release-notes cache, recent session files), so run
+    // them together instead of one after the other.
+    await Promise.all([
+      checkForReleaseNotes(getGlobalConfig().lastReleaseNotesSeen),
+      getRecentActivity(),
+    ]);
   }
 
   // If permission mode is set to bypass, verify we're in a safe environment
@@ -413,45 +371,19 @@ export async function setup(
       process.exit(1);
     }
 
-    if (
-      process.env.USER_TYPE === "ant" &&
-      // Skip for Desktop's local agent mode — same trust model as CCR/BYOC
-      // (trusted Anthropic-managed launcher intentionally pre-approving everything).
-      // Precedent: permissionSetup.ts:861, applySettingsChange.ts:55 (PR #19116)
-      process.env.MAXIMO_SYNTAX_ENTRYPOINT !== "local-agent" &&
-      // Same for CCD (Maximo Syntax in Desktop) — apps#29127 passes the flag
-      // unconditionally to unlock mid-session bypass switching
-      process.env.MAXIMO_SYNTAX_ENTRYPOINT !== "maximo-desktop"
-    ) {
-      // Only await if permission mode is set to bypass
-      const [isDocker, hasInternet] = await Promise.all([
-        envDynamic.getIsDocker(),
-        env.hasInternetAccess(),
-      ]);
-      const isBubblewrap = envDynamic.getIsBubblewrapSandbox();
-      const isSandbox = process.env.IS_SANDBOX === "1";
-      const isSandboxed = isDocker || isBubblewrap || isSandbox;
-      if (!isSandboxed || hasInternet) {
-        // biome-ignore lint/suspicious/noConsole:: intentional console output
-        console.error(
-          `--dangerously-skip-permissions can only be used in Docker/sandbox containers with no internet access but got Docker: ${isDocker}, Bubblewrap: ${isBubblewrap}, IS_SANDBOX: ${isSandbox}, hasInternet: ${hasInternet}`
-        );
-        process.exit(1);
-      }
-    }
   }
 
   if (process.env.NODE_ENV === "test") {
     return;
   }
 
-  // Log tengu_exit event from the last session?
+  // Log maximo_exit event from the last session?
   const projectConfig = getCurrentProjectConfig();
   if (
     projectConfig.lastCost !== undefined &&
     projectConfig.lastDuration !== undefined
   ) {
-    logEvent("tengu_exit", {
+    logEvent("maximo_exit", {
       last_session_cost: projectConfig.lastCost,
       last_session_api_duration: projectConfig.lastAPIDuration,
       last_session_tool_duration: projectConfig.lastToolDuration,

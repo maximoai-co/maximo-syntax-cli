@@ -14,20 +14,12 @@ import type {
   Message,
   UserMessage,
 } from "src/types/message.js";
-import {
-  getAnthropicApiKeyWithSource,
-  getMaximoAIOAuthTokens,
-  getOauthAccountInfo,
-  isMaximoAISubscriber,
-} from "src/utils/auth.js";
+import { getApiKeyWithSource, getMaximoAIOAuthTokens, isMaximoAISubscriber } from "src/utils/auth.js";
 import {
   createAssistantAPIErrorMessage,
   NO_RESPONSE_REQUESTED,
 } from "src/utils/messages.js";
-import {
-  getDefaultMainLoopModelSetting,
-  isNonCustomOpusModel,
-} from "src/utils/model/model.js";
+import { isNonCustomOpusModel } from "src/utils/model/model.js";
 import { getModelStrings } from "src/utils/model/modelStrings.js";
 import { getAPIProvider } from "src/utils/model/providers.js";
 import { getIsNonInteractiveSession } from "../../bootstrap/state.js";
@@ -365,7 +357,7 @@ function logToolUseToolResultMismatch(
     }
 
     // Log to Statsig
-    logEvent("tengu_tool_use_tool_result_mismatch_error", {
+    logEvent("maximo_tool_use_tool_result_mismatch_error", {
       toolUseId:
         toolUseId as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       normalizedSequence: normalizedSeq.join(
@@ -557,7 +549,7 @@ export function getAssistantMessageFromError(
     return createAssistantAPIErrorMessage({
       content: `${API_ERROR_MESSAGE_PREFIX}: Request rejected (429) · ${
         detail ||
-        "this may be a temporary capacity issue — check status.anthropic.com"
+        "this may be a temporary capacity issue at your model provider; try again shortly"
       }`,
       error: "rate_limit",
     });
@@ -690,16 +682,7 @@ export function getAssistantMessageFromError(
       }
     }
 
-    if (process.env.USER_TYPE === "ant") {
-      const baseMessage = `API Error: 400 ${error.message}\n\nRun /share and post the JSON file to ${MACRO.FEEDBACK_CHANNEL}.`;
-      const rewindInstruction = getIsNonInteractiveSession()
-        ? ""
-        : " Then, use /rewind to recover the conversation.";
-      return createAssistantAPIErrorMessage({
-        content: baseMessage + rewindInstruction,
-        error: "invalid_request",
-      });
-    } else {
+    {
       const baseMessage = "API Error: 400 due to tool use concurrency issues.";
       const rewindInstruction = getIsNonInteractiveSession()
         ? ""
@@ -716,7 +699,7 @@ export function getAssistantMessageFromError(
     error.status === 400 &&
     error.message.includes("unexpected `tool_use_id` found in `tool_result`")
   ) {
-    logEvent("tengu_unexpected_tool_result", {});
+    logEvent("maximo_unexpected_tool_result", {});
   }
 
   // Duplicate tool_use IDs (CC-1212). ensureToolResultPairing strips these
@@ -727,7 +710,7 @@ export function getAssistantMessageFromError(
     error.status === 400 &&
     error.message.includes("`tool_use` ids must be unique")
   ) {
-    logEvent("tengu_duplicate_tool_use_id", {});
+    logEvent("maximo_duplicate_tool_use_id", {});
     const rewindInstruction = getIsNonInteractiveSession()
       ? ""
       : " Run /rewind to recover the conversation.";
@@ -756,24 +739,6 @@ export function getAssistantMessageFromError(
   // Check for invalid model name error for Ant users. Maximo Syntax may be
   // defaulting to a custom internal-only model for Ants, and there might be
   // Ants using new or unknown org IDs that haven't been gated in.
-  if (
-    process.env.USER_TYPE === "ant" &&
-    !process.env.ANTHROPIC_MODEL &&
-    error instanceof Error &&
-    error.message.toLowerCase().includes("invalid model name")
-  ) {
-    // Get organization ID from config - only use OAuth account data when actively using OAuth
-    const orgId = getOauthAccountInfo()?.organizationUuid;
-    const baseMsg = `[ANT-ONLY] Your org isn't gated into the \`${model}\` model. Either run \`claude\` with \`ANTHROPIC_MODEL=${getDefaultMainLoopModelSetting()}\``;
-    const msg = orgId
-      ? `${baseMsg} or share your orgId (${orgId}) in ${MACRO.FEEDBACK_CHANNEL} for help getting access.`
-      : `${baseMsg} or reach out in ${MACRO.FEEDBACK_CHANNEL} for help getting access.`;
-
-    return createAssistantAPIErrorMessage({
-      content: msg,
-      error: "invalid_request",
-    });
-  }
 
   if (
     error instanceof Error &&
@@ -793,8 +758,8 @@ export function getAssistantMessageFromError(
     error.status === 400 &&
     error.message.toLowerCase().includes("organization has been disabled")
   ) {
-    const { source } = getAnthropicApiKeyWithSource();
-    // getAnthropicApiKeyWithSource conflates the env var with FD-passed keys
+    const { source } = getApiKeyWithSource();
+    // getApiKeyWithSource conflates the env var with FD-passed keys
     // under the same source value, and in CCR mode OAuth stays active despite
     // the env var. The three guards ensure we only blame the env var when it's
     // actually set and actually on the wire.
@@ -829,7 +794,7 @@ export function getAssistantMessageFromError(
     }
 
     // Check if the API key is from an external source
-    const { source } = getAnthropicApiKeyWithSource();
+    const { source } = getApiKeyWithSource();
     const isExternalSource =
       source === "ANTHROPIC_API_KEY" || source === "apiKeyHelper";
 
@@ -1195,7 +1160,7 @@ export function getErrorMessageIfRefusal(
     return;
   }
 
-  logEvent("tengu_refusal_api_response", {});
+  logEvent("maximo_refusal_api_response", {});
 
   const baseMessage = getIsNonInteractiveSession()
     ? `${API_ERROR_MESSAGE_PREFIX}: Maximo Syntax is unable to respond to this request, which appears to violate the active provider's usage policy. Try rephrasing the request or attempting a different approach.`

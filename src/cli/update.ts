@@ -1,4 +1,6 @@
 import chalk from "chalk";
+import { NATIVE_RELEASES_URL, npmTagForChannel } from "../utils/updatePolicy.js";
+import { isCompiledBinary } from "../utils/bundledMode.js";
 import { logEvent } from "src/services/analytics/index.js";
 import {
   getCurrentRealVersion,
@@ -29,7 +31,7 @@ import { gte } from "src/utils/semver.js";
 import { getInitialSettings } from "src/utils/settings/settings.js";
 
 export async function update() {
-  logEvent("tengu_update_check", {});
+  logEvent("maximo_update_check", {});
   // MACRO.VERSION is the internal compatibility version (99.0.0 in open
   // builds), not the real package version — use the real one for comparison
   // and display so "up to date" checks against npm/GCS are correct.
@@ -40,6 +42,25 @@ export async function update() {
   writeToStdout(`Checking for updates to ${channel} version...\n`);
 
   logForDebugging("update: Starting update check");
+
+  // A native single-file build is replaced by downloading the new file, not
+  // through npm. Say whether there is one and where to get it.
+  if (isCompiledBinary()) {
+    const latest = await getLatestVersion(channel);
+    if (!latest) {
+      process.stderr.write("Failed to check for updates\n");
+      await gracefulShutdown(1);
+      return;
+    }
+    if (gte(currentVersion, latest)) {
+      writeToStdout(chalk.green(`Maximo Syntax is up to date (${currentVersion})`) + "\n");
+    } else {
+      writeToStdout(`New version available: ${latest} (current: ${currentVersion})\n`);
+      writeToStdout(`This is a native build. Download the new one for your system from:\n  ${NATIVE_RELEASES_URL}\n`);
+    }
+    await gracefulShutdown(0);
+    return;
+  }
 
   // Run diagnostic to detect potential issues
   logForDebugging("update: Running diagnostic");
@@ -143,7 +164,7 @@ export async function update() {
         writeToStdout("\n");
         writeToStdout("To update, run:\n");
         writeToStdout(
-          chalk.bold("  winget upgrade Anthropic.MaximoCode") + "\n"
+          chalk.bold('  winget upgrade "Maximo Syntax"') + "\n"
         );
       } else {
         writeToStdout("Maximo is up to date!\n");
@@ -271,7 +292,7 @@ export async function update() {
 
   logForDebugging("update: Checking npm registry for latest version");
   logForDebugging(`update: Package URL: ${MACRO.PACKAGE_URL}`);
-  const npmTag = channel === "stable" ? "stable" : "latest";
+  const npmTag = npmTagForChannel(channel);
   const npmCommand = `npm view ${MACRO.PACKAGE_URL}@${npmTag} version`;
   logForDebugging(`update: Running: ${npmCommand}`);
   const latestVersion = await getLatestVersion(channel);

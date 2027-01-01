@@ -37,11 +37,7 @@ import {
   toolMatchesName,
 } from "../../Tool.js";
 import type { AgentDefinition } from "../../tools/AgentTool/loadAgentsDir.js";
-import {
-  type ConnectorTextBlock,
-  type ConnectorTextDelta,
-  isConnectorTextBlock,
-} from "../../types/connectorText.js";
+import { type ConnectorTextBlock, type ConnectorTextDelta } from "../../types/connectorText.js";
 import type {
   AssistantMessage,
   Message,
@@ -94,7 +90,7 @@ import {
   type SystemPrompt,
 } from "../../utils/systemPromptType.js";
 import { tokenCountFromLastAPIResponse } from "../../utils/tokens.js";
-import { getDynamicConfig_BLOCKS_ON_INIT } from "../analytics/growthbook.js";
+import { getDynamicConfig_BLOCKS_ON_INIT } from "../analytics/featureFlags.js";
 import {
   currentLimits,
   extractQuotaStatusFromError,
@@ -114,23 +110,7 @@ import {
   APIError,
   APIUserAbortError,
 } from "@anthropic-ai/sdk/error";
-import {
-  getAfkModeHeaderLatched,
-  getCacheEditingHeaderLatched,
-  getFastModeHeaderLatched,
-  getLastApiCompletionTimestamp,
-  getPromptCache1hAllowlist,
-  getPromptCache1hEligible,
-  getSessionId,
-  getThinkingClearLatched,
-  setAfkModeHeaderLatched,
-  setCacheEditingHeaderLatched,
-  setFastModeHeaderLatched,
-  setLastMainRequestId,
-  setPromptCache1hAllowlist,
-  setPromptCache1hEligible,
-  setThinkingClearLatched,
-} from "src/bootstrap/state.js";
+import { getAfkModeHeaderLatched, getCacheEditingHeaderLatched, getFastModeHeaderLatched, getLastApiCompletionTimestamp, getPromptCache1hAllowlist, getPromptCache1hEligible, getSessionId, getThinkingClearLatched, setAfkModeHeaderLatched, setFastModeHeaderLatched, setLastMainRequestId, setPromptCache1hAllowlist, setPromptCache1hEligible, setThinkingClearLatched } from "src/bootstrap/state.js";
 import {
   AFK_MODE_BETA_HEADER,
   CONTEXT_1M_BETA_HEADER,
@@ -145,7 +125,7 @@ import {
 import type { QuerySource } from "src/constants/querySource.js";
 import type { Notification } from "src/context/notifications.js";
 import { addToTotalSessionCost } from "src/cost-tracker.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "src/services/analytics/growthbook.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "src/services/analytics/featureFlags.js";
 import type { AgentId } from "src/types/ids.js";
 import {
   ADVISOR_TOOL_INSTRUCTIONS,
@@ -220,12 +200,7 @@ import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
 } from "../analytics/index.js";
-import {
-  consumePendingCacheEdits,
-  getPinnedCacheEdits,
-  markToolsSentToAPIState,
-  pinCacheEdits,
-} from "../compact/microCompact.js";
+import { consumePendingCacheEdits, getPinnedCacheEdits, pinCacheEdits } from "../compact/microCompact.js";
 import { getInitializationStatus } from "../lsp/manager.js";
 import { isToolFromMcpServer } from "../mcp/utils.js";
 import { withStreamingVCR, withVCR } from "../vcr.js";
@@ -244,11 +219,7 @@ import {
   logAPISuccessAndDuration,
   type NonNullableUsage,
 } from "./logging.js";
-import {
-  CACHE_TTL_1HOUR_MS,
-  checkResponseForCacheBreak,
-  recordPromptState,
-} from "./promptCacheBreakDetection.js";
+import { CACHE_TTL_1HOUR_MS } from "./promptCacheBreakDetection.js";
 import {
   CannotRetryError,
   FallbackTriggeredError,
@@ -256,6 +227,7 @@ import {
   type RetryContext,
   withRetry,
 } from "./withRetry.js";
+import { getStreamTimeouts } from "./streamTimeouts.js";
 
 // Define a type that represents valid JSON values
 type JsonValue = string | number | boolean | null | JsonObject | JsonArray;
@@ -301,14 +273,7 @@ export function getExtraBodyParams(betaHeaders?: string[]): JsonObject {
 
   // Anti-distillation: send fake_tools opt-in for 1P CLI only
   if (
-    feature("ANTI_DISTILLATION_CC")
-      ? process.env.MAXIMO_SYNTAX_ENTRYPOINT === "cli" &&
-        shouldIncludeFirstPartyOnlyBetas() &&
-        getFeatureValue_CACHED_MAY_BE_STALE(
-          "tengu_anti_distill_fake_tool_injection",
-          false
-        )
-      : false
+    false
   ) {
     result.anti_distillation = ["fake_tools"];
   }
@@ -407,7 +372,6 @@ function should1hCacheTTL(querySource?: QuerySource): boolean {
   let userEligible = getPromptCache1hEligible();
   if (userEligible === null) {
     userEligible =
-      process.env.USER_TYPE === "ant" ||
       (isMaximoAISubscriber() && !currentLimits.isUsingOverage);
     setPromptCache1hEligible(userEligible);
   }
@@ -419,7 +383,7 @@ function should1hCacheTTL(querySource?: QuerySource): boolean {
   if (allowlist === null) {
     const config = getFeatureValue_CACHED_MAY_BE_STALE<{
       allowlist?: string[];
-    }>("tengu_prompt_cache_1h_config", {});
+    }>("maximo_prompt_cache_1h_config", {});
     allowlist = config.allowlist ?? [];
     setPromptCache1hAllowlist(allowlist);
   }
@@ -455,14 +419,6 @@ function configureEffortParams(
     // Send string effort level as is
     outputConfig.effort = effortValue;
     betas.push(EFFORT_BETA_HEADER);
-  } else if (process.env.USER_TYPE === "ant") {
-    // Numeric effort override - ant-only (uses anthropic_internal)
-    const existingInternal =
-      (extraBodyParams.anthropic_internal as Record<string, unknown>) || {};
-    extraBodyParams.anthropic_internal = {
-      ...existingInternal,
-      effort_override: effortValue,
-    };
   }
 }
 
@@ -659,7 +615,7 @@ export function assistantMessageToMessageParam(
           ...(i === message.message.content.length - 1 &&
           _.type !== "thinking" &&
           _.type !== "redacted_thinking" &&
-          (feature("CONNECTOR_TEXT") ? !isConnectorTextBlock(_) : true)
+          (true)
             ? enablePromptCaching
               ? { cache_control: getCacheControl({ querySource }) }
               : {}
@@ -836,7 +792,7 @@ export async function* executeNonStreamingRequest(
   captureRequest: (params: BetaMessageStreamParams) => void,
   /**
    * Request ID of the failed streaming attempt this fallback is recovering
-   * from. Emitted in tengu_nonstreaming_fallback_error for funnel correlation.
+   * from. Emitted in maximo_nonstreaming_fallback_error for funnel correlation.
    */
   originatingRequestId?: string | null
 ): AsyncGenerator<SystemAPIErrorMessage, BetaMessage> {
@@ -880,7 +836,7 @@ export async function* executeNonStreamingRequest(
         // timeouts). Lets us distinguish "fallback hung past container kill"
         // (no event) from "fallback hit the bounded timeout" (this event).
         logForDiagnosticsNoPII("error", "cli_nonstreaming_fallback_error");
-        logEvent("tengu_nonstreaming_fallback_error", {
+        logEvent("maximo_nonstreaming_fallback_error", {
           model:
             clientOptions.model as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           error:
@@ -1034,14 +990,14 @@ async function* queryModel(
     isNonCustomOpusModel(options.model) &&
     (
       await getDynamicConfig_BLOCKS_ON_INIT<{ activated: boolean }>(
-        "tengu-off-switch",
+        "maximo-off-switch",
         {
           activated: false,
         }
       )
     ).activated
   ) {
-    logEvent("tengu_off_switch_query", {});
+    logEvent("maximo_off_switch_query", {});
     yield getAssistantMessageFromError(
       new Error(CUSTOM_OFF_SWITCH_MESSAGE),
       options.model
@@ -1187,24 +1143,6 @@ async function* queryModel(
   // ant-only CACHE_EDITING_BETA_HEADER constant.
   let cachedMCEnabled = false;
   let cacheEditingBetaHeader = "";
-  if (feature("CACHED_MICROCOMPACT")) {
-    const {
-      isCachedMicrocompactEnabled,
-      isModelSupportedForCacheEditing,
-      getCachedMCConfig,
-    } = await import("../compact/cachedMicrocompact.js");
-    const betas = await import("src/constants/betas.js");
-    cacheEditingBetaHeader = betas.CACHE_EDITING_BETA_HEADER;
-    const featureEnabled = isCachedMicrocompactEnabled();
-    const modelSupported = isModelSupportedForCacheEditing(options.model);
-    cachedMCEnabled = featureEnabled && modelSupported;
-    const config = getCachedMCConfig();
-    logForDebugging(
-      `Cached MC gate: enabled=${featureEnabled} modelSupported=${modelSupported} model=${
-        options.model
-      } supportedModels=${jsonStringify(config.supportedModels)}`
-    );
-  }
 
   const useGlobalCacheFeature = shouldUseGlobalCacheScope();
   const willDefer = (t: Tool) =>
@@ -1260,7 +1198,7 @@ async function* queryModel(
 
   // Normalize messages before building system prompt (needed for fingerprinting)
   // Instrumentation: Track message count before normalization
-  logEvent("tengu_api_before_normalize", {
+  logEvent("maximo_api_before_normalize", {
     preNormalizedMessageCount: messages.length,
   });
 
@@ -1317,7 +1255,7 @@ async function* queryModel(
   );
 
   // Instrumentation: Track message count after normalization
-  logEvent("tengu_api_after_normalize", {
+  logEvent("maximo_api_after_normalize", {
     postNormalizedMessageCount: messagesForAPI.length,
   });
 
@@ -1431,17 +1369,6 @@ async function* queryModel(
   }
 
   let cacheEditingHeaderLatched = getCacheEditingHeaderLatched() === true;
-  if (feature("CACHED_MICROCOMPACT")) {
-    if (
-      !cacheEditingHeaderLatched &&
-      cachedMCEnabled &&
-      getAPIProvider() === "firstParty" &&
-      options.querySource === "repl_main_thread"
-    ) {
-      cacheEditingHeaderLatched = true;
-      setCacheEditingHeaderLatched(true);
-    }
-  }
 
   // Only latch from agentic queries so a classifier call doesn't flip the
   // main thread's context_management mid-turn.
@@ -1460,33 +1387,6 @@ async function* queryModel(
   await awaitMaximoModelsPrefetch();
   const effort = resolveAppliedEffort(options.model, options.effortValue);
 
-  if (feature("PROMPT_CACHE_BREAK_DETECTION")) {
-    // Exclude defer_loading tools from the hash -- the API strips them from the
-    // prompt, so they never affect the actual cache key. Including them creates
-    // false-positive "tool schemas changed" breaks when tools are discovered or
-    // MCP servers reconnect.
-    const toolsForCacheDetection = allTools.filter(
-      (t) => !("defer_loading" in t && t.defer_loading)
-    );
-    // Capture everything that could affect the server-side cache key.
-    // Pass latched header values (not live state) so break detection
-    // reflects what we actually send, not what the user toggled.
-    recordPromptState({
-      system,
-      toolSchemas: toolsForCacheDetection,
-      querySource: options.querySource,
-      model: options.model,
-      agentId: options.agentId,
-      fastMode: fastModeHeaderLatched,
-      globalCacheStrategy,
-      betas,
-      autoModeActive: afkHeaderLatched,
-      isUsingOverage: currentLimits.isUsingOverage ?? false,
-      cachedMCEnabled: cacheEditingHeaderLatched,
-      effortValue: effort,
-      extraBodyParams: getExtraBodyParams(),
-    });
-  }
 
   const newContext: LLMRequestNewContext | undefined = isBetaTracingEnabled()
     ? {
@@ -1877,12 +1777,15 @@ async function* queryModel(
     // kill hung streams. Without this, a silently dropped connection can hang
     // the session indefinitely since the SDK's request timeout only covers the
     // initial fetch(), not the streaming body.
-    const streamWatchdogEnabled = isEnvTruthy(
-      process.env.CLAUDE_ENABLE_STREAM_WATCHDOG
-    );
-    const STREAM_IDLE_TIMEOUT_MS =
-      parseInt(process.env.CLAUDE_STREAM_IDLE_TIMEOUT_MS || "", 10) || 90_000;
-    const STREAM_IDLE_WARNING_MS = STREAM_IDLE_TIMEOUT_MS / 2;
+    //
+    // On by default for every provider (see streamTimeouts.ts). The first
+    // real chunk gets a longer limit than the gaps after it, because
+    // reasoning and local models can take a while to start.
+    const streamTimeouts = getStreamTimeouts();
+    const streamWatchdogEnabled = streamTimeouts.enabled;
+    // message_start is synthesized up front by the OpenAI-compatible shim,
+    // so it doesn't count as the first real chunk.
+    let awaitingFirstChunk = true;
     let streamIdleAborted = false;
     // performance.now() snapshot when watchdog fires, for measuring abort propagation delay
     let streamWatchdogFiredAt: number | null = null;
@@ -1903,6 +1806,10 @@ async function* queryModel(
       if (!streamWatchdogEnabled) {
         return;
       }
+      const STREAM_IDLE_TIMEOUT_MS = awaitingFirstChunk
+        ? streamTimeouts.firstChunkMs
+        : streamTimeouts.idleMs;
+      const STREAM_IDLE_WARNING_MS = STREAM_IDLE_TIMEOUT_MS / 2;
       streamIdleWarningTimer = setTimeout(
         (warnMs) => {
           logForDebugging(
@@ -1924,7 +1831,7 @@ async function* queryModel(
           { level: "error" }
         );
         logForDiagnosticsNoPII("error", "cli_streaming_idle_timeout");
-        logEvent("tengu_streaming_idle_timeout", {
+        logEvent("maximo_streaming_idle_timeout", {
           model:
             options.model as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           request_id: (streamRequestId ??
@@ -1946,6 +1853,9 @@ async function* queryModel(
       let stallCount = 0;
 
       for await (const part of stream) {
+        if (part.type !== "message_start") {
+          awaitingFirstChunk = false;
+        }
         resetStreamIdleTimer();
         const now = Date.now();
 
@@ -1961,7 +1871,7 @@ async function* queryModel(
               )}s gap between events (stall #${stallCount})`,
               { level: "warn" }
             );
-            logEvent("tengu_streaming_stall", {
+            logEvent("maximo_streaming_stall", {
               stall_duration_ms: timeSinceLastEvent,
               stall_count: stallCount,
               total_stall_time_ms: totalStallTime,
@@ -1993,13 +1903,6 @@ async function* queryModel(
             usage = updateUsage(usage, part.message?.usage);
             // Capture research from message_start if available (internal only).
             // Always overwrite with the latest value.
-            if (
-              process.env.USER_TYPE === "ant" &&
-              "research" in (part.message as unknown as Record<string, unknown>)
-            ) {
-              research = (part.message as unknown as Record<string, unknown>)
-                .research;
-            }
             break;
           }
           case "content_block_start":
@@ -2018,7 +1921,7 @@ async function* queryModel(
                 if ((part.content_block.name as string) === "advisor") {
                   isAdvisorInProgress = true;
                   logForDebugging(`[AdvisorTool] Advisor tool called`);
-                  logEvent("tengu_advisor_tool_call", {
+                  logEvent("maximo_advisor_tool_call", {
                     model:
                       options.model as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
                     advisor_model: (advisorModel ??
@@ -2064,7 +1967,7 @@ async function* queryModel(
             const contentBlock = contentBlocks[part.index];
             const delta = part.delta as typeof part.delta | ConnectorTextDelta;
             if (!contentBlock) {
-              logEvent("tengu_streaming_error", {
+              logEvent("maximo_streaming_error", {
                 error_type:
                   "content_block_not_found_delta" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
                 part_type:
@@ -2073,115 +1976,87 @@ async function* queryModel(
               });
               throw new RangeError("Content block not found");
             }
-            if (
-              feature("CONNECTOR_TEXT") &&
-              delta.type === "connector_text_delta"
-            ) {
-              if (contentBlock.type !== "connector_text") {
-                logEvent("tengu_streaming_error", {
-                  error_type:
-                    "content_block_type_mismatch_connector_text" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-                  expected_type:
-                    "connector_text" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-                  actual_type:
-                    contentBlock.type as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-                });
-                throw new Error("Content block is not a connector_text block");
-              }
-              contentBlock.connector_text += delta.connector_text;
-            } else {
-              switch (delta.type) {
-                case "citations_delta":
-                  // TODO: handle citations
-                  break;
-                case "input_json_delta":
-                  if (
-                    contentBlock.type !== "tool_use" &&
-                    contentBlock.type !== "server_tool_use"
-                  ) {
-                    logEvent("tengu_streaming_error", {
-                      error_type:
-                        "content_block_type_mismatch_input_json" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-                      expected_type:
-                        "tool_use" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-                      actual_type:
-                        contentBlock.type as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-                    });
-                    throw new Error("Content block is not a input_json block");
-                  }
-                  if (typeof contentBlock.input !== "string") {
-                    logEvent("tengu_streaming_error", {
-                      error_type:
-                        "content_block_input_not_string" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-                      input_type:
-                        typeof contentBlock.input as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-                    });
-                    throw new Error("Content block input is not a string");
-                  }
-                  contentBlock.input += delta.partial_json;
-                  break;
-                case "text_delta":
-                  if (contentBlock.type !== "text") {
-                    logEvent("tengu_streaming_error", {
-                      error_type:
-                        "content_block_type_mismatch_text" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-                      expected_type:
-                        "text" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-                      actual_type:
-                        contentBlock.type as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-                    });
-                    throw new Error("Content block is not a text block");
-                  }
-                  contentBlock.text += delta.text;
-                  break;
-                case "signature_delta":
-                  if (
-                    feature("CONNECTOR_TEXT") &&
-                    contentBlock.type === "connector_text"
-                  ) {
-                    contentBlock.signature = delta.signature;
-                    break;
-                  }
-                  if (contentBlock.type !== "thinking") {
-                    logEvent("tengu_streaming_error", {
-                      error_type:
-                        "content_block_type_mismatch_thinking_signature" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-                      expected_type:
-                        "thinking" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-                      actual_type:
-                        contentBlock.type as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-                    });
-                    throw new Error("Content block is not a thinking block");
-                  }
-                  contentBlock.signature = delta.signature;
-                  break;
-                case "thinking_delta":
-                  if (contentBlock.type !== "thinking") {
-                    logEvent("tengu_streaming_error", {
-                      error_type:
-                        "content_block_type_mismatch_thinking_delta" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-                      expected_type:
-                        "thinking" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-                      actual_type:
-                        contentBlock.type as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-                    });
-                    throw new Error("Content block is not a thinking block");
-                  }
-                  contentBlock.thinking += delta.thinking;
-                  break;
-              }
+            switch (delta.type) {
+              case "citations_delta":
+                // TODO: handle citations
+                break;
+              case "input_json_delta":
+                if (
+                  contentBlock.type !== "tool_use" &&
+                  contentBlock.type !== "server_tool_use"
+                ) {
+                  logEvent("maximo_streaming_error", {
+                    error_type:
+                      "content_block_type_mismatch_input_json" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+                    expected_type:
+                      "tool_use" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+                    actual_type:
+                      contentBlock.type as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+                  });
+                  throw new Error("Content block is not a input_json block");
+                }
+                if (typeof contentBlock.input !== "string") {
+                  logEvent("maximo_streaming_error", {
+                    error_type:
+                      "content_block_input_not_string" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+                    input_type:
+                      typeof contentBlock.input as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+                  });
+                  throw new Error("Content block input is not a string");
+                }
+                contentBlock.input += delta.partial_json;
+                break;
+              case "text_delta":
+                if (contentBlock.type !== "text") {
+                  logEvent("maximo_streaming_error", {
+                    error_type:
+                      "content_block_type_mismatch_text" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+                    expected_type:
+                      "text" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+                    actual_type:
+                      contentBlock.type as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+                  });
+                  throw new Error("Content block is not a text block");
+                }
+                contentBlock.text += delta.text;
+                break;
+              case "signature_delta":
+                if (contentBlock.type !== "thinking") {
+                  logEvent("maximo_streaming_error", {
+                    error_type:
+                      "content_block_type_mismatch_thinking_signature" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+                    expected_type:
+                      "thinking" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+                    actual_type:
+                      contentBlock.type as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+                  });
+                  throw new Error("Content block is not a thinking block");
+                }
+                contentBlock.signature = delta.signature;
+                break;
+              case "thinking_delta":
+                if (contentBlock.type !== "thinking") {
+                  logEvent("maximo_streaming_error", {
+                    error_type:
+                      "content_block_type_mismatch_thinking_delta" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+                    expected_type:
+                      "thinking" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+                    actual_type:
+                      contentBlock.type as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+                  });
+                  throw new Error("Content block is not a thinking block");
+                }
+                contentBlock.thinking += delta.thinking;
+                break;
             }
             // Capture research from content_block_delta if available (internal only).
             // Always overwrite with the latest value.
-            if (process.env.USER_TYPE === "ant" && "research" in part) {
-              research = (part as { research: unknown }).research;
-            }
             break;
           }
           case "content_block_stop": {
             const contentBlock = contentBlocks[part.index];
             if (!contentBlock) {
-              logEvent("tengu_streaming_error", {
+              logEvent("maximo_streaming_error", {
                 error_type:
                   "content_block_not_found_stop" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
                 part_type:
@@ -2191,7 +2066,7 @@ async function* queryModel(
               throw new RangeError("Content block not found");
             }
             if (!partialMessage) {
-              logEvent("tengu_streaming_error", {
+              logEvent("maximo_streaming_error", {
                 error_type:
                   "partial_message_not_found" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
                 part_type:
@@ -2212,8 +2087,6 @@ async function* queryModel(
               type: "assistant",
               uuid: randomUUID(),
               timestamp: new Date().toISOString(),
-              ...(process.env.USER_TYPE === "ant" &&
-                research !== undefined && { research }),
               ...(advisorModel && { advisorModel }),
             };
             newMessages.push(m);
@@ -2226,15 +2099,6 @@ async function* queryModel(
             // Always overwrite with the latest value. Also write back to
             // already-yielded messages since message_delta arrives after
             // content_block_stop.
-            if (
-              process.env.USER_TYPE === "ant" &&
-              "research" in (part as unknown as Record<string, unknown>)
-            ) {
-              research = (part as unknown as Record<string, unknown>).research;
-              for (const msg of newMessages) {
-                msg.research = research;
-              }
-            }
 
             // Write final usage and stop_reason back to the last yielded
             // message. Messages are created at content_block_stop from
@@ -2274,7 +2138,7 @@ async function* queryModel(
             }
 
             if (stopReason === "max_tokens") {
-              logEvent("tengu_max_tokens_reached", {
+              logEvent("maximo_max_tokens_reached", {
                 max_tokens: maxOutputTokens,
               });
               yield createAssistantAPIErrorMessage({
@@ -2285,7 +2149,7 @@ async function* queryModel(
             }
 
             if (stopReason === "model_context_window_exceeded") {
-              logEvent("tengu_context_window_exceeded", {
+              logEvent("maximo_context_window_exceeded", {
                 max_tokens: maxOutputTokens,
                 output_tokens: usage.output_tokens,
               });
@@ -2327,7 +2191,7 @@ async function* queryModel(
           "info",
           "cli_stream_loop_exited_after_watchdog_clean"
         );
-        logEvent("tengu_stream_loop_exited_after_watchdog", {
+        logEvent("maximo_stream_loop_exited_after_watchdog", {
           request_id: (streamRequestId ??
             "unknown") as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           exit_delay_ms: exitDelayMs,
@@ -2362,7 +2226,7 @@ async function* queryModel(
             : "Stream completed with message_start but no content blocks completed - triggering non-streaming fallback",
           { level: "error" }
         );
-        logEvent("tengu_stream_no_events", {
+        logEvent("maximo_stream_no_events", {
           model:
             options.model as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           request_id: (streamRequestId ??
@@ -2379,7 +2243,7 @@ async function* queryModel(
           ).toFixed(1)}s`,
           { level: "warn" }
         );
-        logEvent("tengu_streaming_stall_summary", {
+        logEvent("maximo_streaming_stall_summary", {
           stall_count: stallCount,
           total_stall_time_ms: totalStallTime,
           model:
@@ -2390,16 +2254,6 @@ async function* queryModel(
       }
 
       // Check if the cache actually broke based on response tokens
-      if (feature("PROMPT_CACHE_BREAK_DETECTION")) {
-        void checkResponseForCacheBreak(
-          options.querySource,
-          usage.cache_read_input_tokens,
-          usage.cache_creation_input_tokens,
-          messages,
-          options.agentId,
-          streamRequestId
-        );
-      }
 
       // Process fallback percentage header and quota status if available
       // streamResponse is set when the stream is created in the withRetry callback above
@@ -2426,7 +2280,7 @@ async function* queryModel(
           "info",
           "cli_stream_loop_exited_after_watchdog_error"
         );
-        logEvent("tengu_stream_loop_exited_after_watchdog", {
+        logEvent("maximo_stream_loop_exited_after_watchdog", {
           request_id: (streamRequestId ??
             "unknown") as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           exit_delay_ms: exitDelayMs,
@@ -2451,7 +2305,7 @@ async function* queryModel(
             `Streaming aborted by user: ${errorMessage(streamingError)}`
           );
           if (isAdvisorInProgress) {
-            logEvent("tengu_advisor_tool_interrupted", {
+            logEvent("maximo_advisor_tool_interrupted", {
               model:
                 options.model as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
               advisor_model: (advisorModel ??
@@ -2476,10 +2330,23 @@ async function* queryModel(
       // execution when streaming tool execution is active: the partial stream
       // starts a tool, then the non-streaming retry produces the same tool_use
       // and runs it again. See inc-4258.
+      //
+      // The idle watchdog is on by default, so it follows the same rule on its
+      // own: once a tool call has streamed in this attempt (and may already
+      // be running), a watchdog timeout surfaces as an error instead of
+      // re-asking the model, which could run that tool a second time.
+      const watchdogAfterToolUse =
+        streamIdleAborted &&
+        newMessages.some((m) =>
+          (m.message.content as Array<{ type: string }>).some(
+            (block) => block.type === "tool_use"
+          )
+        );
       const disableFallback =
+        watchdogAfterToolUse ||
         isEnvTruthy(process.env.MAXIMO_SYNTAX_DISABLE_NONSTREAMING_FALLBACK) ||
         getFeatureValue_CACHED_MAY_BE_STALE(
-          "tengu_disable_streaming_to_non_streaming_fallback",
+          "maximo_disable_streaming_to_non_streaming_fallback",
           false
         );
 
@@ -2490,7 +2357,7 @@ async function* queryModel(
           )}`,
           { level: "error" }
         );
-        logEvent("tengu_streaming_fallback_to_non_streaming", {
+        logEvent("maximo_streaming_fallback_to_non_streaming", {
           model:
             options.model as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           error:
@@ -2524,7 +2391,7 @@ async function* queryModel(
         options.onStreamingFallback();
       }
 
-      logEvent("tengu_streaming_fallback_to_non_streaming", {
+      logEvent("maximo_streaming_fallback_to_non_streaming", {
         model:
           options.model as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         error:
@@ -2553,7 +2420,7 @@ async function* queryModel(
       // Instrumentation: proves executeNonStreamingRequest was entered (vs. the
       // fallback event firing but the call itself hanging at dispatch).
       logForDiagnosticsNoPII("info", "cli_nonstreaming_fallback_started");
-      logEvent("tengu_nonstreaming_fallback_started", {
+      logEvent("maximo_nonstreaming_fallback_started", {
         request_id: (streamRequestId ??
           "unknown") as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         model:
@@ -2595,10 +2462,6 @@ async function* queryModel(
         type: "assistant",
         uuid: randomUUID(),
         timestamp: new Date().toISOString(),
-        ...(process.env.USER_TYPE === "ant" &&
-          research !== undefined && {
-            research,
-          }),
         ...(advisorModel && {
           advisorModel,
         }),
@@ -2644,7 +2507,7 @@ async function* queryModel(
         options.onStreamingFallback();
       }
 
-      logEvent("tengu_streaming_fallback_to_non_streaming", {
+      logEvent("maximo_streaming_fallback_to_non_streaming", {
         model:
           options.model as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         error:
@@ -2692,8 +2555,6 @@ async function* queryModel(
           type: "assistant",
           uuid: randomUUID(),
           timestamp: new Date().toISOString(),
-          ...(process.env.USER_TYPE === "ant" &&
-            research !== undefined && { research }),
           ...(advisorModel && { advisorModel }),
         };
         newMessages.push(m);
@@ -2845,9 +2706,6 @@ async function* queryModel(
   }
 
   // Mark all registered tools as sent to API so they become eligible for deletion
-  if (feature("CACHED_MICROCOMPACT") && cachedMCEnabled) {
-    markToolsSentToAPIState();
-  }
 
   // Track the last requestId for the main conversation chain so shutdown
   // can send a cache eviction hint to inference. Exclude backgrounded
@@ -2981,19 +2839,6 @@ export function updateUsage(
     // so the string is eliminated from external builds by dead code elimination.
     // Uses the same > 0 guard as other token fields to prevent message_delta
     // from overwriting the real value with 0.
-    ...(feature("CACHED_MICROCOMPACT")
-      ? {
-          cache_deleted_input_tokens:
-            (partUsage as unknown as { cache_deleted_input_tokens?: number })
-              .cache_deleted_input_tokens != null &&
-            (partUsage as unknown as { cache_deleted_input_tokens: number })
-              .cache_deleted_input_tokens > 0
-              ? (partUsage as unknown as { cache_deleted_input_tokens: number })
-                  .cache_deleted_input_tokens
-              : (usage as unknown as { cache_deleted_input_tokens?: number })
-                  .cache_deleted_input_tokens ?? 0,
-        }
-      : {}),
     inference_geo: usage.inference_geo,
     iterations: partUsage.iterations ?? usage.iterations,
     speed: (partUsage as BetaUsage).speed ?? usage.speed,
@@ -3035,16 +2880,6 @@ export function accumulateUsage(
     },
     // See comment in updateUsage — field is not on NonNullableUsage to keep
     // the string out of external builds.
-    ...(feature("CACHED_MICROCOMPACT")
-      ? {
-          cache_deleted_input_tokens:
-            ((totalUsage as unknown as { cache_deleted_input_tokens?: number })
-              .cache_deleted_input_tokens ?? 0) +
-            ((
-              messageUsage as unknown as { cache_deleted_input_tokens?: number }
-            ).cache_deleted_input_tokens ?? 0),
-        }
-      : {}),
     inference_geo: messageUsage.inference_geo, // Use the most recent
     iterations: messageUsage.iterations, // Use the most recent
     speed: messageUsage.speed, // Use the most recent
@@ -3083,7 +2918,7 @@ export function addCacheBreakpoints(
   pinnedEdits?: CachedMCPinnedEdits[],
   skipCacheWrite = false
 ): MessageParam[] {
-  logEvent("tengu_api_cache_breakpoints", {
+  logEvent("maximo_api_cache_breakpoints", {
     totalMessageCount: messages.length,
     cachingEnabled: enablePromptCaching,
     skipCacheWrite,
@@ -3413,7 +3248,7 @@ export function adjustParamsForNonStreaming<
 
 function isMaxTokensCapEnabled(): boolean {
   // 3P default: false (not validated on Bedrock/Vertex)
-  return getFeatureValue_CACHED_MAY_BE_STALE("tengu_otk_slot_v1", false);
+  return getFeatureValue_CACHED_MAY_BE_STALE("maximo_otk_slot_v1", false);
 }
 
 export function getMaxOutputTokensForModel(model: string): number {

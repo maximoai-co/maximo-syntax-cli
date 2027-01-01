@@ -1,6 +1,6 @@
 import { feature } from "bun:bundle";
 import { ASYNC_AGENT_ALLOWED_TOOLS } from "../constants/tools.js";
-import { checkStatsigFeatureGate_CACHED_MAY_BE_STALE } from "../services/analytics/growthbook.js";
+import { checkStatsigFeatureGate_CACHED_MAY_BE_STALE } from "../services/analytics/featureFlags.js";
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
@@ -23,7 +23,7 @@ import { isEnvTruthy } from "../utils/envUtils.js";
 // getCoordinatorUserContext's scratchpadDir parameter (dependency injection
 // from QueryEngine.ts, which lives higher in the dep graph).
 function isScratchpadGateEnabled(): boolean {
-  return checkStatsigFeatureGate_CACHED_MAY_BE_STALE("tengu_scratch");
+  return checkStatsigFeatureGate_CACHED_MAY_BE_STALE("maximo_scratch");
 }
 
 const INTERNAL_WORKER_TOOLS = new Set([
@@ -68,7 +68,7 @@ export function matchSessionMode(
     delete process.env.MAXIMO_SYNTAX_COORDINATOR_MODE;
   }
 
-  logEvent("tengu_coordinator_mode_switched", {
+  logEvent("maximo_coordinator_mode_switched", {
     to: sessionMode as unknown as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   });
 
@@ -130,6 +130,7 @@ Every message you send is to the user. Worker results and system notifications a
 - **${AGENT_TOOL_NAME}** - Spawn a new worker
 - **${SEND_MESSAGE_TOOL_NAME}** - Continue an existing worker (send a follow-up to its \`to\` agent ID)
 - **${TASK_STOP_TOOL_NAME}** - Stop a running worker
+- **TaskCreate / TaskList / TaskGet / TaskUpdate** (when available) - The shared task list. Workers can read and update it too.
 - **subscribe_pr_activity / unsubscribe_pr_activity** (if available) - Subscribe to GitHub PR events (review comments, CI results). Events arrive as user messages. Merge conflict transitions do NOT arrive — GitHub doesn't webhook \`mergeable_state\` changes, so poll \`gh pr view N --json mergeable\` if tracking conflict status. Call these directly — do not delegate subscription management to workers.
 
 When calling ${AGENT_TOOL_NAME}:
@@ -191,9 +192,16 @@ You:
 
 ## 3. Workers
 
-When calling ${AGENT_TOOL_NAME}, use subagent_type \`worker\`. Workers execute tasks autonomously — especially research, implementation, or verification.
+When calling ${AGENT_TOOL_NAME}, use subagent_type \`worker\` for research and implementation, and \`checker\` to verify a change. Workers execute tasks autonomously. Checkers never edit files; they run tests and checks and report a verdict with evidence.
 
 ${workerCapabilities}
+
+### Plan, run in parallel, then check
+
+1. **Plan.** For anything beyond a small task, write the plan as tasks on the shared task list (TaskCreate), one task per piece of work a single worker can finish, and mention the task ID in each worker's prompt. Keep the list current as results come in.
+2. **Run in parallel.** Launch independent workers in one message. When implementation workers run at the same time in a git repository, pass \`isolation: "worktree"\` so each works on its own copy and branch; their reports name the branch and commit. Workers that only read don't need a worktree.
+3. **Merge.** Combine the workers' branches one at a time (a worker can do the merge), resolving conflicts as they come up.
+4. **Check.** Start a \`checker\` on the combined result before you tell the user the work is done, and act on its verdict.
 
 ## 4. Task Workflow
 
@@ -206,7 +214,7 @@ Most tasks can be broken down into the following phases:
 | Research | Workers (parallel) | Investigate codebase, find files, understand problem |
 | Synthesis | **You** (coordinator) | Read findings, understand the problem, craft implementation specs (see Section 5) |
 | Implementation | Workers | Make targeted changes per spec, commit |
-| Verification | Workers | Test changes work |
+| Verification | Checkers | Test changes work |
 
 ### Concurrency
 
@@ -311,7 +319,7 @@ ${SEND_MESSAGE_TOOL_NAME}({ to: "xyz-456", message: "Two tests still failing at 
 
 1. Implementation: "Fix the null pointer in src/auth/validate.ts:42. The user field can be undefined when the session expires. Add a null check and return early with an appropriate error. Commit and report the hash."
 
-2. Precise git operation: "Create a new branch from main called 'fix/session-expiry'. Cherry-pick only commit abc123 onto it. Push and create a draft PR targeting main. Add anthropics/claude-code as reviewer. Report the PR URL."
+2. Precise git operation: "Create a new branch from main called 'fix/session-expiry'. Cherry-pick only commit abc123 onto it. Push and create a draft PR targeting main. Report the PR URL."
 
 3. Correction (continued worker, short): "The tests failed on the null check you added — validate.test.ts:58 expects 'Invalid session' but you changed it to 'Session expired'. Fix the assertion. Commit and report the hash."
 

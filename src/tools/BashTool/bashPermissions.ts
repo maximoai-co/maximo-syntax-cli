@@ -1,11 +1,7 @@
 import { feature } from "bun:bundle";
 import { APIUserAbortError } from "@anthropic-ai/sdk";
 import type { z } from "zod/v4";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/growthbook.js";
-import {
-  type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-  logEvent,
-} from "../../services/analytics/index.js";
+import { logEvent } from "../../services/analytics/index.js";
 import type { ToolPermissionContext, ToolUseContext } from "../../Tool.js";
 import type { PendingClassifierCheck } from "../../types/permissions.js";
 import { count } from "../../utils/array.js";
@@ -65,7 +61,6 @@ import {
 } from "../../utils/permissions/shellRuleMatching.js";
 import { getPlatform } from "../../utils/platform.js";
 import { SandboxManager } from "../../utils/sandbox/sandbox-adapter.js";
-import { jsonStringify } from "../../utils/slowOperations.js";
 import { windowsPathToPosixPath } from "../../utils/windowsPaths.js";
 import { BashTool } from "./BashTool.js";
 import { checkCommandOperatorPermissions } from "./bashCommandHelpers.js";
@@ -120,27 +115,7 @@ function logClassifierResultForAnts(
   descriptions: string[],
   result: ClassifierResult
 ): void {
-  if (process.env.USER_TYPE !== "ant") {
-    return;
-  }
-
-  logEvent("tengu_internal_bash_classifier_result", {
-    behavior:
-      behavior as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-    descriptions: jsonStringify(
-      descriptions
-    ) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-    matches: result.matches,
-    matchedDescription: (result.matchedDescription ??
-      "") as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-    confidence:
-      result.confidence as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-    reason:
-      result.reason as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-    // Note: command contains code/filepaths - this is ANT-ONLY so it's OK
-    command:
-      command as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-  });
+  return;
 }
 
 /**
@@ -171,7 +146,7 @@ export function getSimpleCommandPrefix(command: string): string | null {
   while (i < tokens.length && ENV_VAR_ASSIGN_RE.test(tokens[i]!)) {
     const varName = tokens[i]!.split("=")[0]!;
     const isAntOnlySafe =
-      process.env.USER_TYPE === "ant" && ANT_ONLY_SAFE_ENV_VARS.has(varName);
+      false;
     if (!SAFE_ENV_VARS.has(varName) && !isAntOnlySafe) {
       return null;
     }
@@ -247,7 +222,7 @@ export function getFirstWordPrefix(command: string): string | null {
   while (i < tokens.length && ENV_VAR_ASSIGN_RE.test(tokens[i]!)) {
     const varName = tokens[i]!.split("=")[0]!;
     const isAntOnlySafe =
-      process.env.USER_TYPE === "ant" && ANT_ONLY_SAFE_ENV_VARS.has(varName);
+      false;
     if (!SAFE_ENV_VARS.has(varName) && !isAntOnlySafe) {
       return null;
     }
@@ -326,7 +301,7 @@ function extractPrefixBeforeHeredoc(command: string): string | null {
   while (i < tokens.length && ENV_VAR_ASSIGN_RE.test(tokens[i]!)) {
     const varName = tokens[i]!.split("=")[0]!;
     const isAntOnlySafe =
-      process.env.USER_TYPE === "ant" && ANT_ONLY_SAFE_ENV_VARS.has(varName);
+      false;
     if (!SAFE_ENV_VARS.has(varName) && !isAntOnlySafe) {
       return null;
     }
@@ -442,7 +417,7 @@ const SAFE_ENV_VARS = new Set([
  * similarly controls which cluster kubectl talks to. These are convenience
  * strippings for internal power users who accept the risk.
  *
- * Based on analysis of 30 days of tengu_internal_bash_tool_use_permission_request events.
+ * Based on analysis of 30 days of maximo_internal_bash_tool_use_permission_request events.
  */
 const ANT_ONLY_SAFE_ENV_VARS = new Set([
   // Kubernetes and container config (config file pointers, not execution)
@@ -588,7 +563,7 @@ export function stripSafeWrappers(command: string): string {
     if (envVarMatch) {
       const varName = envVarMatch[1]!;
       const isAntOnlySafe =
-        process.env.USER_TYPE === "ant" && ANT_ONLY_SAFE_ENV_VARS.has(varName);
+        false;
       if (SAFE_ENV_VARS.has(varName) || isAntOnlySafe) {
         stripped = stripped.replace(ENV_VAR_PATTERN, "");
       }
@@ -1452,34 +1427,6 @@ function checkSemanticsDeny(
   return null;
 }
 
-/**
- * Builds the pending classifier check metadata if classifier is enabled and has allow descriptions.
- * Returns undefined if classifier is disabled, in auto mode, or no allow descriptions exist.
- */
-function buildPendingClassifierCheck(
-  command: string,
-  toolPermissionContext: ToolPermissionContext
-): { command: string; cwd: string; descriptions: string[] } | undefined {
-  if (!isClassifierPermissionsEnabled()) {
-    return undefined;
-  }
-  // Skip in auto mode - auto mode classifier handles all permission decisions
-  if (feature("TRANSCRIPT_CLASSIFIER") && toolPermissionContext.mode === "auto")
-    return undefined;
-  if (toolPermissionContext.mode === "bypassPermissions") return undefined;
-
-  const allowDescriptions = getBashPromptAllowDescriptions(
-    toolPermissionContext
-  );
-  if (allowDescriptions.length === 0) return undefined;
-
-  return {
-    command,
-    cwd: getCwd(),
-    descriptions: allowDescriptions,
-  };
-}
-
 const speculativeChecks = new Map<string, Promise<ClassifierResult>>();
 
 /**
@@ -1572,17 +1519,6 @@ export async function awaitClassifierAutoApproval(
 
   logClassifierResultForAnts(command, "allow", descriptions, classifierResult);
 
-  if (
-    feature("BASH_CLASSIFIER") &&
-    classifierResult.matches &&
-    classifierResult.confidence === "high"
-  ) {
-    return {
-      type: "classifier",
-      classifier: "bash_allow",
-      reason: `Allowed by prompt rule: "${classifierResult.matchedDescription}"`,
-    };
-  }
   return undefined;
 }
 
@@ -1641,20 +1577,7 @@ export async function executeAsyncClassifierCheck(
   // with the permission dialog (e.g., arrow keys, tab, typing)
   if (!callbacks.shouldContinue()) return;
 
-  if (
-    feature("BASH_CLASSIFIER") &&
-    classifierResult.matches &&
-    classifierResult.confidence === "high"
-  ) {
-    callbacks.onAllow({
-      type: "classifier",
-      classifier: "bash_allow",
-      reason: `Allowed by prompt rule: "${classifierResult.matchedDescription}"`,
-    });
-  } else {
-    // No match — notify so the checking indicator is cleared
-    callbacks.onComplete?.();
-  }
+  callbacks.onComplete?.();
 }
 
 /**
@@ -1680,16 +1603,12 @@ export async function bashToolHasPermission(
   );
   // GrowthBook killswitch for shadow mode — when off, skip the native parse
   // entirely. Computed once; feature() must stay inline in the ternary below.
-  const shadowEnabled = feature("TREE_SITTER_BASH_SHADOW")
-    ? getFeatureValue_CACHED_MAY_BE_STALE("tengu_birch_trellis", true)
-    : false;
+  const shadowEnabled = false;
   // Parse once here; the resulting AST feeds both parseForSecurityFromAst
   // and bashToolCheckCommandOperatorPermissions.
   let astRoot = injectionCheckDisabled
     ? null
-    : feature("TREE_SITTER_BASH_SHADOW") && !shadowEnabled
-    ? null
-    : await parseCommandRaw(input.command);
+    : (await parseCommandRaw(input.command));
   let astResult: ParseForSecurityResult = astRoot
     ? parseForSecurityFromAst(input.command, astRoot)
     : { kind: "parse-unavailable" };
@@ -1703,40 +1622,7 @@ export async function bashToolHasPermission(
   // TREE_SITTER_BASH (not SHADOW) so legacy internals remain pure regex.
   // One event per bash call captures both divergence AND unavailability
   // reasons; module-load failures are separately covered by the
-  // session-scoped tengu_tree_sitter_load event.
-  if (feature("TREE_SITTER_BASH_SHADOW")) {
-    const available = astResult.kind !== "parse-unavailable";
-    let tooComplex = false;
-    let semanticFail = false;
-    let subsDiffer = false;
-    if (available) {
-      tooComplex = astResult.kind === "too-complex";
-      semanticFail =
-        astResult.kind === "simple" && !checkSemantics(astResult.commands).ok;
-      const tsSubs =
-        astResult.kind === "simple"
-          ? astResult.commands.map((c) => c.text)
-          : undefined;
-      const legacySubs = splitCommand(input.command);
-      shadowLegacySubs = legacySubs;
-      subsDiffer =
-        tsSubs !== undefined &&
-        (tsSubs.length !== legacySubs.length ||
-          tsSubs.some((s, i) => s !== legacySubs[i]));
-    }
-    logEvent("tengu_tree_sitter_shadow", {
-      available,
-      astTooComplex: tooComplex,
-      astSemanticFail: semanticFail,
-      subsDiffer,
-      injectionCheckDisabled,
-      killswitchOff: !shadowEnabled,
-      cmdOverLength: input.command.length > 10000,
-    });
-    // Always force legacy — shadow mode is observational only.
-    astResult = { kind: "parse-unavailable" };
-    astRoot = null;
-  }
+  // session-scoped maximo_tree_sitter_load event.
 
   if (astResult.kind === "too-complex") {
     // Parse succeeded but found structure we can't statically analyze
@@ -1749,7 +1635,7 @@ export async function bashToolHasPermission(
       type: "other" as const,
       reason: astResult.reason,
     };
-    logEvent("tengu_bash_ast_too_complex", {
+    logEvent("maximo_bash_ast_too_complex", {
       nodeTypeId: nodeTypeId(astResult.nodeType),
     });
     return {
@@ -1757,14 +1643,6 @@ export async function bashToolHasPermission(
       decisionReason,
       message: createPermissionRequestMessage(BashTool.name, decisionReason),
       suggestions: [],
-      ...(feature("BASH_CLASSIFIER")
-        ? {
-            pendingClassifierCheck: buildPendingClassifierCheck(
-              input.command,
-              appState.toolPermissionContext
-            ),
-          }
-        : {}),
     };
   }
 
@@ -1957,14 +1835,6 @@ export async function bashToolHasPermission(
             reason: `Required by Bash prompt rule: "${askResult.matchedDescription}"`,
           },
           suggestions,
-          ...(feature("BASH_CLASSIFIER")
-            ? {
-                pendingClassifierCheck: buildPendingClassifierCheck(
-                  input.command,
-                  appState.toolPermissionContext
-                ),
-              }
-            : {}),
         };
       }
     }
@@ -2024,14 +1894,6 @@ export async function bashToolHasPermission(
               safetyResult.message ??
               "Command contains patterns that require approval",
           },
-          ...(feature("BASH_CLASSIFIER")
-            ? {
-                pendingClassifierCheck: buildPendingClassifierCheck(
-                  input.command,
-                  appState.toolPermissionContext
-                ),
-              }
-            : {}),
         };
       }
 
@@ -2061,14 +1923,6 @@ export async function bashToolHasPermission(
       appState = context.getAppState();
       return {
         ...commandOperatorResult,
-        ...(feature("BASH_CLASSIFIER")
-          ? {
-              pendingClassifierCheck: buildPendingClassifierCheck(
-                input.command,
-                appState.toolPermissionContext
-              ),
-            }
-          : {}),
       };
     }
 
@@ -2127,15 +1981,7 @@ export async function bashToolHasPermission(
             decisionReason
           ),
           decisionReason,
-          suggestions: [], // Don't suggest saving a potentially dangerous command
-          ...(feature("BASH_CLASSIFIER")
-            ? {
-                pendingClassifierCheck: buildPendingClassifierCheck(
-                  input.command,
-                  appState.toolPermissionContext
-                ),
-              }
-            : {}),
+          suggestions: [],
         };
       }
     }
@@ -2319,14 +2165,6 @@ export async function bashToolHasPermission(
   if (askSubresult !== undefined && nonAllowCount === 1) {
     return {
       ...askSubresult,
-      ...(feature("BASH_CLASSIFIER")
-        ? {
-            pendingClassifierCheck: buildPendingClassifierCheck(
-              input.command,
-              appState.toolPermissionContext
-            ),
-          }
-        : {}),
     };
   }
 
@@ -2359,7 +2197,7 @@ export async function bashToolHasPermission(
       (r) => r.behavior !== "passthrough"
     );
     if (divergenceCount > 0) {
-      logEvent("tengu_tree_sitter_security_divergence", {
+      logEvent("maximo_tree_sitter_security_divergence", {
         quoteContextDivergence: true,
         count: divergenceCount,
       });
@@ -2418,14 +2256,6 @@ export async function bashToolHasPermission(
     if (result.behavior === "ask" || result.behavior === "passthrough") {
       return {
         ...result,
-        ...(feature("BASH_CLASSIFIER")
-          ? {
-              pendingClassifierCheck: buildPendingClassifierCheck(
-                input.command,
-                appState.toolPermissionContext
-              ),
-            }
-          : {}),
       };
     }
     return result;
@@ -2545,14 +2375,6 @@ export async function bashToolHasPermission(
     message: createPermissionRequestMessage(BashTool.name, decisionReason),
     decisionReason,
     suggestions: suggestedUpdates,
-    ...(feature("BASH_CLASSIFIER")
-      ? {
-          pendingClassifierCheck: buildPendingClassifierCheck(
-            input.command,
-            appState.toolPermissionContext
-          ),
-        }
-      : {}),
   };
 }
 

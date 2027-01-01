@@ -3,7 +3,6 @@
  * Tracks access to session memory and transcript files via Read, Grep, Glob tools.
  * Also tracks memdir file access via Read, Grep, Glob, Edit, and Write tools.
  */
-import { feature } from 'bun:bundle'
 import { registerHookCallbacks } from '../bootstrap/state.js'
 import type { HookInput, HookJSONOutput } from '../entrypoints/agentSdkTypes.js'
 import {
@@ -21,25 +20,8 @@ import { GLOB_TOOL_NAME } from '../tools/GlobTool/prompt.js'
 import { GrepTool } from '../tools/GrepTool/GrepTool.js'
 import { GREP_TOOL_NAME } from '../tools/GrepTool/prompt.js'
 import type { HookCallback } from '../types/hooks.js'
-import {
-  detectSessionFileType,
-  detectSessionPatternType,
-  isAutoMemFile,
-  memoryScopeForPath,
-} from './memoryFileDetection.js'
+import { detectSessionFileType, detectSessionPatternType, isAutoMemFile } from './memoryFileDetection.js'
 
-/* eslint-disable @typescript-eslint/no-require-imports */
-const teamMemPaths = feature('TEAMMEM')
-  ? (require('../memdir/teamMemPaths.js') as typeof import('../memdir/teamMemPaths.js'))
-  : null
-const teamMemWatcher = feature('TEAMMEM')
-  ? (require('../services/teamMemorySync/watcher.js') as typeof import('../services/teamMemorySync/watcher.js'))
-  : null
-const memoryShapeTelemetry = feature('MEMORY_SHAPE_TELEMETRY')
-  ? (require('../memdir/memoryShapeTelemetry.js') as typeof import('../memdir/memoryShapeTelemetry.js'))
-  : null
-
-/* eslint-enable @typescript-eslint/no-require-imports */
 import { getSubagentLogName } from './agentContext.js'
 
 /**
@@ -131,8 +113,7 @@ export function isMemoryFileAccess(
   const filePath = getFilePathFromInput(toolName, toolInput)
   if (
     filePath &&
-    (isAutoMemFile(filePath) ||
-      (feature('TEAMMEM') && teamMemPaths!.isTeamMemFile(filePath)))
+    (isAutoMemFile(filePath))
   ) {
     return true
   }
@@ -159,69 +140,34 @@ async function handleSessionFileAccess(
   const subagentProps = subagentName ? { subagent_name: subagentName } : {}
 
   if (fileType === 'session_memory') {
-    logEvent('tengu_session_memory_accessed', { ...subagentProps })
+    logEvent('maximo_session_memory_accessed', { ...subagentProps })
   } else if (fileType === 'session_transcript') {
-    logEvent('tengu_transcript_accessed', { ...subagentProps })
+    logEvent('maximo_transcript_accessed', { ...subagentProps })
   }
 
   // Memdir access tracking
   const filePath = getFilePathFromInput(input.tool_name, input.tool_input)
   if (filePath && isAutoMemFile(filePath)) {
-    logEvent('tengu_memdir_accessed', {
+    logEvent('maximo_memdir_accessed', {
       tool: input.tool_name as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       ...subagentProps,
     })
 
     switch (input.tool_name) {
       case FILE_READ_TOOL_NAME:
-        logEvent('tengu_memdir_file_read', { ...subagentProps })
+        logEvent('maximo_memdir_file_read', { ...subagentProps })
         break
       case FILE_EDIT_TOOL_NAME:
-        logEvent('tengu_memdir_file_edit', { ...subagentProps })
+        logEvent('maximo_memdir_file_edit', { ...subagentProps })
         break
       case FILE_WRITE_TOOL_NAME:
-        logEvent('tengu_memdir_file_write', { ...subagentProps })
+        logEvent('maximo_memdir_file_write', { ...subagentProps })
         break
     }
   }
 
   // Team memory access tracking
-  if (feature('TEAMMEM') && filePath && teamMemPaths!.isTeamMemFile(filePath)) {
-    logEvent('tengu_team_mem_accessed', {
-      tool: input.tool_name as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      ...subagentProps,
-    })
 
-    switch (input.tool_name) {
-      case FILE_READ_TOOL_NAME:
-        logEvent('tengu_team_mem_file_read', { ...subagentProps })
-        break
-      case FILE_EDIT_TOOL_NAME:
-        logEvent('tengu_team_mem_file_edit', { ...subagentProps })
-        teamMemWatcher?.notifyTeamMemoryWrite()
-        break
-      case FILE_WRITE_TOOL_NAME:
-        logEvent('tengu_team_mem_file_write', { ...subagentProps })
-        teamMemWatcher?.notifyTeamMemoryWrite()
-        break
-    }
-  }
-
-  if (feature('MEMORY_SHAPE_TELEMETRY') && filePath) {
-    const scope = memoryScopeForPath(filePath)
-    if (
-      scope !== null &&
-      (input.tool_name === FILE_EDIT_TOOL_NAME ||
-        input.tool_name === FILE_WRITE_TOOL_NAME)
-    ) {
-      memoryShapeTelemetry!.logMemoryWriteShape(
-        input.tool_name,
-        input.tool_input,
-        filePath,
-        scope,
-      )
-    }
-  }
 
   return {}
 }

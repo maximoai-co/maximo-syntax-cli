@@ -8,26 +8,67 @@
  */
 
 import { existsSync } from "fs";
+import module from "module";
 import { join, dirname } from "path";
 import { fileURLToPath, pathToFileURL } from "url";
 
-// Raise the V8 old-space ceiling for child processes (sub-agents, etc.) so
-// long sessions don't hit the default ~2GB heap. Setting NODE_OPTIONS here
-// affects processes the CLI spawns; the main process heap is governed by the
-// shebang's node invocation, which we can't change at runtime. Never override
-// an explicit user-set value.
-if (!/\b--max-old-space-size=\d+\b/.test(process.env.NODE_OPTIONS || "")) {
-  const existing = process.env.NODE_OPTIONS || "";
-  process.env.NODE_OPTIONS = existing
-    ? `${existing} --max-old-space-size=6144`
-    : "--max-old-space-size=6144";
+// Cache V8's compiled code for the ~10 MB bundle between runs (Node 22.1+).
+// Parsing the bundle is the largest single startup cost; with the cache warm
+// `--version` drops from ~0.6 s to ~0.3 s. Node keeps the cache in the OS temp
+// folder and honours NODE_DISABLE_COMPILE_CACHE; MAXIMO_SYNTAX_DISABLE_COMPILE_CACHE=1
+// turns it off too. Bun has no such API, so this is a no-op there.
+if (
+  typeof module.enableCompileCache === "function" &&
+  !/^(1|true|yes|on)$/i.test(process.env.MAXIMO_SYNTAX_DISABLE_COMPILE_CACHE || "")
+) {
+  try {
+    module.enableCompileCache();
+  } catch {
+    // A read-only temp folder or similar: run without the cache.
+  }
 }
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const distPath = join(__dirname, "..", "dist", "cli.mjs");
 
+// Give the CLI itself a bigger heap when V8's default is small, without
+// touching NODE_OPTIONS (which would leak into every child process).
+// See bin/heap.mjs.
+async function maybeRestartWithBiggerHeap() {
+  // Quick, short-lived commands don't need the bigger heap.
+  const args = process.argv.slice(2);
+  if (
+    (args.length === 1 && ["--version", "-v", "-V"].includes(args[0])) ||
+    args.includes("--help") ||
+    args.includes("-h")
+  ) {
+    return false;
+  }
+  try {
+    const { planMainHeap, reexecWithHeap } = await import("./heap.mjs");
+    const v8 = await import("node:v8");
+    const os = await import("node:os");
+    const target = planMainHeap({
+      heapLimitMb: Math.floor(v8.getHeapStatistics().heap_size_limit / 1048576),
+      totalMemMb: Math.floor(os.totalmem() / 1048576),
+      nodeOptions: process.env.NODE_OPTIONS || "",
+      execArgv: process.execArgv,
+      env: process.env,
+      isBun: Boolean(process.versions.bun),
+    });
+    if (target === null) return false;
+    await reexecWithHeap(target, fileURLToPath(import.meta.url), process.argv.slice(2));
+    return true;
+  } catch {
+    // If anything about the restart fails, just run in this process.
+    return false;
+  }
+}
+
 if (existsSync(distPath)) {
-  await import(pathToFileURL(distPath).href);
+  if (!(await maybeRestartWithBiggerHeap())) {
+    await import(pathToFileURL(distPath).href);
+  }
 } else {
   console.error(`
   maximo-syntax-cli: dist/cli.mjs not found.

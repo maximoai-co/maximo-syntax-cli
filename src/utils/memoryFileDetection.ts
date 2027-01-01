@@ -1,4 +1,3 @@
-import { feature } from "bun:bundle";
 import { normalize, posix, win32 } from "path";
 import {
   getAutoMemPath,
@@ -12,12 +11,6 @@ import {
   posixPathToWindowsPath,
   windowsPathToPosixPath,
 } from "./windowsPaths.js";
-
-/* eslint-disable @typescript-eslint/no-require-imports */
-const teamMemPaths = feature("TEAMMEM")
-  ? (require("../memdir/teamMemPaths.js") as typeof import("../memdir/teamMemPaths.js"))
-  : null;
-/* eslint-enable @typescript-eslint/no-require-imports */
 
 const IS_WINDOWS = process.platform === "win32";
 
@@ -100,13 +93,10 @@ export type MemoryScope = "personal" | "team";
  * so a team path matches both isTeamMemFile and isAutoMemFile. Check team first.
  *
  * Use this for scope-keyed telemetry where a single event name distinguishes
- * by scope field — the existing tengu_memdir_* / tengu_team_mem_* event-name
+ * by scope field — the existing maximo_memdir_* / maximo_team_mem_* event-name
  * hierarchy handles the overlap differently (team writes intentionally fire both).
  */
 export function memoryScopeForPath(filePath: string): MemoryScope | null {
-  if (feature("TEAMMEM") && teamMemPaths!.isTeamMemFile(filePath)) {
-    return "team";
-  }
   if (isAutoMemFile(filePath)) {
     return "personal";
   }
@@ -132,9 +122,6 @@ function isAgentMemFile(filePath: string): boolean {
  */
 export function isAutoManagedMemoryFile(filePath: string): boolean {
   if (isAutoMemFile(filePath)) {
-    return true;
-  }
-  if (feature("TEAMMEM") && teamMemPaths!.isTeamMemFile(filePath)) {
     return true;
   }
   if (detectSessionFileType(filePath) !== null) {
@@ -166,13 +153,6 @@ export function isMemoryDirectory(dirPath: string): boolean {
     return true;
   }
   // Team memory directories live under <autoMemPath>/team/
-  if (
-    feature("TEAMMEM") &&
-    teamMemPaths!.isTeamMemoryEnabled() &&
-    teamMemPaths!.isTeamMemPath(normalizedPath)
-  ) {
-    return true;
-  }
   // Check the auto-memory path override (MAXIMO_SYNTAX_COWORK_MEMORY_PATH_OVERRIDE)
   if (isAutoMemoryEnabled()) {
     const autoMemPath = getAutoMemPath();

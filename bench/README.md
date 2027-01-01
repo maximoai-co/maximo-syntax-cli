@@ -150,3 +150,37 @@ Every request is logged to `live/spend.jsonl` with its token usage and cost. Che
 - The mock suite fixes the model's decisions, so it shows the harness's share of the cost and the round trips it saves. It cannot show how often a real model picks the better path. The live suite covers that, but with few runs.
 - Live runs vary from run to run. A single run per task is a sample, not an average.
 - Maximo serves Atlas 1.5 from more than one upstream, and they count tokens differently (one about 2.1× o200k, one about 1.05×). Live token counts are therefore higher than mock ones and vary between requests of the same session; each upstream also keeps its own cache, so a session that moves between them loses its cached prefix. The ratios between versions still hold over several runs.
+
+## Multi-agent evals
+
+`agents/` holds 20 tasks that should be delegated to sub-agents: parallel
+searches, reviews, running tests, edits, a long report, a follow-up to the
+same agent, a turn limit and a read-only agent asked to edit. Each task builds
+a small project, installs the agents it needs and lists the facts a correct
+answer contains. A run is scored two ways:
+
+- **Check:** the facts are in the answer and the task's own check passes (for
+  example the files were really renamed). Free and repeatable.
+- **Judge:** one model-graded prompt gives a 0 to 1 score, with accuracy,
+  completeness and efficiency (was delegation sensible for the run's stats).
+  Cost, tokens, sub-agents and tool uses are measured, not judged.
+
+```sh
+# Free: a scripted model checks the wiring (file checks are skipped).
+node agents/run-agents.mjs --dry-run --build main=../dist/cli.mjs
+
+# Live, through the budget guard (costs money):
+node agents/run-agents.mjs --base-url http://127.0.0.1:8899/v1 --model maximo-atlas-1.5 \
+  --judge-model maximo-atlas-1.5 --build main=../dist/cli.mjs --build old=.builds/cli-0.2.4.mjs --runs 3
+```
+
+Results go to `results/agents.json` with a table per build. Use it before and
+after a sub-agent change (Explore and Plan, models per agent, long results,
+nested agents) to decide with numbers. The judge still needs calibrating
+against human ratings, and a Terminal-Bench subset is a later step.
+
+## Startup benchmark
+
+`node bench/startup.mjs` (or `bun run bench:startup`) times the built CLI with no network: `--version`, a `-p` round trip against a local mock model, and the interactive UI's first render (Linux and macOS, through `script`). It reports the median and p90 time and the median peak memory of each. `--check` fails when a median goes over `bench/startup-budget.json`; CI runs it on Linux. The budgets are loose on purpose, because shared CI machines are noisy; they catch big regressions, not small ones.
+
+Baseline for 0.2.4 on a 4-core Linux machine (`results/startup-0.2.4-baseline.json`): `--version` 507 ms, `-p` 1,045 ms, first render 969 ms, with peak memory of 137, 202 and 202 MB.

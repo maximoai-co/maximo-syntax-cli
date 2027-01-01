@@ -23,7 +23,7 @@ import { writeFile } from "fs/promises";
 import isEqual from "lodash-es/isEqual.js";
 import memoize from "lodash-es/memoize.js";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "path";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/growthbook.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/featureFlags.js";
 import { logForDebugging } from "../debug.js";
 import { isEnvTruthy } from "../envUtils.js";
 import {
@@ -2364,7 +2364,7 @@ export async function refreshAllMarketplaces(): Promise<void> {
       }
       if (
         !getFeatureValue_CACHED_MAY_BE_STALE(
-          "tengu_plugin_official_mkt_git_fallback",
+          "maximo_plugin_official_mkt_git_fallback",
           true
         )
       ) {
@@ -2489,7 +2489,7 @@ export async function refreshMarketplace(
       // clients NEVER hit GitHub for the official marketplace.
       if (
         !getFeatureValue_CACHED_MAY_BE_STALE(
-          "tengu_plugin_official_mkt_git_fallback",
+          "maximo_plugin_official_mkt_git_fallback",
           true
         )
       ) {

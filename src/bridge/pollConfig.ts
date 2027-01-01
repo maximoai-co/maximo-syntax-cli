@@ -1,5 +1,5 @@
 import { z } from 'zod/v4'
-import { getFeatureValue_CACHED_WITH_REFRESH } from '../services/analytics/growthbook.js'
+import { getFeatureValue_CACHED_WITH_REFRESH } from '../services/analytics/featureFlags.js'
 import { lazySchema } from '../utils/lazySchema.js'
 import {
   DEFAULT_POLL_CONFIG,
@@ -101,7 +101,7 @@ const pollIntervalConfigSchema = lazySchema(() =>
  */
 export function getPollIntervalConfig(): PollIntervalConfig {
   const raw = getFeatureValue_CACHED_WITH_REFRESH<unknown>(
-    'tengu_bridge_poll_interval_config',
+    'maximo_bridge_poll_interval_config',
     DEFAULT_POLL_CONFIG,
     5 * 60 * 1000,
   )

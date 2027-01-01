@@ -1,3 +1,4 @@
+import type { ToolResultBlockParam } from "@anthropic-ai/sdk/resources/index.mjs";
 import { z } from "zod/v4";
 import type { ValidationResult } from "../../Tool.js";
 import { buildTool, type ToolDef } from "../../Tool.js";
@@ -18,7 +19,7 @@ import {
 import type { PermissionDecision } from "../../utils/permissions/PermissionResult.js";
 import { matchWildcardPattern } from "../../utils/permissions/shellRuleMatching.js";
 import { getGlobExclusionsForPluginCache } from "../../utils/plugins/orphanedPluginFilter.js";
-import { ripGrep } from "../../utils/ripgrep.js";
+import { ripGrep, withRipgrepFallbackNotice } from "../../utils/ripgrep.js";
 import { semanticBoolean } from "../../utils/semanticBoolean.js";
 import { semanticNumber } from "../../utils/semanticNumber.js";
 import { plural } from "../../utils/stringUtils.js";
@@ -168,6 +169,69 @@ type OutputSchema = ReturnType<typeof outputSchema>;
 
 type Output = z.infer<OutputSchema>;
 
+function mapGrepResultBlock(
+  {
+    mode = "files_with_matches",
+    numFiles,
+    filenames,
+    content,
+    numLines: _numLines,
+    numMatches,
+    appliedLimit,
+    appliedOffset,
+  }: Output,
+  toolUseID: string
+): ToolResultBlockParam {
+  if (mode === "content") {
+    const limitInfo = formatLimitInfo(appliedLimit, appliedOffset);
+    const resultContent = content || "No matches found";
+    const finalContent = limitInfo
+      ? `${resultContent}\n\n[Showing results with pagination = ${limitInfo}]`
+      : resultContent;
+    return {
+      tool_use_id: toolUseID,
+      type: "tool_result",
+      content: finalContent,
+    };
+  }
+
+  if (mode === "count") {
+    const limitInfo = formatLimitInfo(appliedLimit, appliedOffset);
+    const rawContent = content || "No matches found";
+    const matches = numMatches ?? 0;
+    const files = numFiles ?? 0;
+    const summary = `\n\nFound ${matches} total ${
+      matches === 1 ? "occurrence" : "occurrences"
+    } across ${files} ${files === 1 ? "file" : "files"}.${
+      limitInfo ? ` with pagination = ${limitInfo}` : ""
+    }`;
+    return {
+      tool_use_id: toolUseID,
+      type: "tool_result",
+      content: rawContent + summary,
+    };
+  }
+
+  // files_with_matches mode
+  const limitInfo = formatLimitInfo(appliedLimit, appliedOffset);
+  if (numFiles === 0) {
+    return {
+      tool_use_id: toolUseID,
+      type: "tool_result",
+      content: "No files found",
+    };
+  }
+  // head_limit has already been applied in call() method, so just show all filenames
+  const result = `Found ${numFiles} ${plural(numFiles, "file")}${
+    limitInfo ? ` ${limitInfo}` : ""
+  }\n${filenames.join("\n")}`;
+  return {
+    tool_use_id: toolUseID,
+    type: "tool_result",
+    content: result,
+  };
+}
+
 export const GrepTool = buildTool({
   name: GREP_TOOL_NAME,
   searchHint: "search file contents with regex (ripgrep)",
@@ -262,67 +326,8 @@ export const GrepTool = buildTool({
     if (mode === "content" && content) return content;
     return filenames.join("\n");
   },
-  mapToolResultToToolResultBlockParam(
-    {
-      mode = "files_with_matches",
-      numFiles,
-      filenames,
-      content,
-      numLines: _numLines,
-      numMatches,
-      appliedLimit,
-      appliedOffset,
-    },
-    toolUseID
-  ) {
-    if (mode === "content") {
-      const limitInfo = formatLimitInfo(appliedLimit, appliedOffset);
-      const resultContent = content || "No matches found";
-      const finalContent = limitInfo
-        ? `${resultContent}\n\n[Showing results with pagination = ${limitInfo}]`
-        : resultContent;
-      return {
-        tool_use_id: toolUseID,
-        type: "tool_result",
-        content: finalContent,
-      };
-    }
-
-    if (mode === "count") {
-      const limitInfo = formatLimitInfo(appliedLimit, appliedOffset);
-      const rawContent = content || "No matches found";
-      const matches = numMatches ?? 0;
-      const files = numFiles ?? 0;
-      const summary = `\n\nFound ${matches} total ${
-        matches === 1 ? "occurrence" : "occurrences"
-      } across ${files} ${files === 1 ? "file" : "files"}.${
-        limitInfo ? ` with pagination = ${limitInfo}` : ""
-      }`;
-      return {
-        tool_use_id: toolUseID,
-        type: "tool_result",
-        content: rawContent + summary,
-      };
-    }
-
-    // files_with_matches mode
-    const limitInfo = formatLimitInfo(appliedLimit, appliedOffset);
-    if (numFiles === 0) {
-      return {
-        tool_use_id: toolUseID,
-        type: "tool_result",
-        content: "No files found",
-      };
-    }
-    // head_limit has already been applied in call() method, so just show all filenames
-    const result = `Found ${numFiles} ${plural(numFiles, "file")}${
-      limitInfo ? ` ${limitInfo}` : ""
-    }\n${filenames.join("\n")}`;
-    return {
-      tool_use_id: toolUseID,
-      type: "tool_result",
-      content: result,
-    };
+  mapToolResultToToolResultBlockParam(output, toolUseID) {
+    return withRipgrepFallbackNotice(mapGrepResultBlock(output, toolUseID));
   },
   async call(
     {

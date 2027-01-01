@@ -1,4 +1,3 @@
-import { feature } from "bun:bundle";
 import { randomBytes } from "crypto";
 import ignore from "ignore";
 import memoize from "lodash-es/memoize.js";
@@ -17,7 +16,7 @@ import {
   getOriginalCwd,
   getSessionId,
 } from "../../bootstrap/state.js";
-import { checkStatsigFeatureGate_CACHED_MAY_BE_STALE } from "../../services/analytics/growthbook.js";
+import { checkStatsigFeatureGate_CACHED_MAY_BE_STALE } from "../../services/analytics/featureFlags.js";
 import type { AnyObject, Tool, ToolPermissionContext } from "../../Tool.js";
 import { FILE_READ_TOOL_NAME } from "../../tools/FileReadTool/prompt.js";
 import { getCwd } from "../cwd.js";
@@ -331,10 +330,10 @@ function isProjectDirPath(absolutePath: string): boolean {
 /**
  * Checks if the scratchpad directory feature is enabled.
  * The scratchpad is a per-session directory for Maximo to write temporary files.
- * Controlled by the tengu_scratch Statsig gate.
+ * Controlled by the maximo_scratch Statsig gate.
  */
 export function isScratchpadEnabled(): boolean {
-  return checkStatsigFeatureGate_CACHED_MAY_BE_STALE("tengu_scratch");
+  return checkStatsigFeatureGate_CACHED_MAY_BE_STALE("maximo_scratch");
 }
 
 /**
@@ -1555,38 +1554,6 @@ export function checkEditableInternalPath(
   // e.g. ~/.ssh/authorized_keys does not get a free write. Resolving both
   // sides handles the macOS /tmp → /private/tmp case where the config dir
   // lives under a symlinked root.
-  if (feature("TEMPLATES")) {
-    const jobDir = process.env.MAXIMO_SYNTAX_JOB_DIR;
-    if (jobDir) {
-      const jobsRoot = join(getMaximoConfigHomeDir(), "jobs");
-      const jobDirForms = getPathsForPermissionCheck(jobDir).map(normalize);
-      const jobsRootForms = getPathsForPermissionCheck(jobsRoot).map(normalize);
-      // Hijack guard: every resolved form of the job dir must sit under
-      // some resolved form of the jobs root. Resolving both sides handles
-      // the case where ~/.maximo is a symlink (e.g. to /data/claude-config).
-      const isUnderJobsRoot = jobDirForms.every((jd) =>
-        jobsRootForms.some((jr) => jd.startsWith(jr + sep))
-      );
-      if (isUnderJobsRoot) {
-        const targetForms = getPathsForPermissionCheck(absolutePath);
-        const allInsideJobDir = targetForms.every((p) => {
-          const np = normalize(p);
-          return jobDirForms.some((jd) => np === jd || np.startsWith(jd + sep));
-        });
-        if (allInsideJobDir) {
-          return {
-            behavior: "allow",
-            updatedInput: input,
-            decisionReason: {
-              type: "other",
-              reason:
-                "Job directory files for current job are allowed for writing",
-            },
-          };
-        }
-      }
-    }
-  }
 
   // Agent memory directory (for self-improving agents)
   if (isAgentMemoryPath(normalizedPath)) {

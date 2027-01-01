@@ -1,4 +1,4 @@
-import { feature } from "bun:bundle";
+import { getEnv } from "../../utils/envAliases.js";
 import { mcpToolInputToAutoClassifierInput } from "./autoClassifierInput.js";
 import type {
   Base64ImageSource,
@@ -114,16 +114,8 @@ import { buildMcpToolName } from "./mcpStringUtils.js";
 import { normalizeNameForMCP } from "./normalization.js";
 import { getLoggingSafeMcpBaseUrl } from "./utils.js";
 
-/* eslint-disable @typescript-eslint/no-require-imports */
-const fetchMcpSkillsForClient = feature("MCP_SKILLS")
-  ? (
-      require("../../skills/mcpSkills.js") as typeof import("../../skills/mcpSkills.js")
-    ).fetchMcpSkillsForClient
-  : null;
-
 import { UnauthorizedError } from "@modelcontextprotocol/sdk/client/auth.js";
 import type { AssistantMessage } from "src/types/message.js";
-/* eslint-enable @typescript-eslint/no-require-imports */
 import { classifyMcpToolForCollapse } from "../../tools/MCPTool/classifyForCollapse.js";
 import { clearKeychainCache } from "../../utils/secureStorage/macOsKeychainHelpers.js";
 import { sleep } from "../../utils/sleep.js";
@@ -207,9 +199,11 @@ export function isMcpSessionExpiredError(error: Error): boolean {
 }
 
 /**
- * Default timeout for MCP tool calls (effectively infinite - ~27.8 hours).
+ * Default timeout for MCP tool calls: 10 minutes. It used to be ~27.8 hours,
+ * so a stuck server could hang a session for a day. Set MCP_TOOL_TIMEOUT (ms)
+ * for servers whose tools legitimately run longer.
  */
-const DEFAULT_MCP_TOOL_TIMEOUT_MS = 100_000_000;
+const DEFAULT_MCP_TOOL_TIMEOUT_MS = 10 * 60 * 1000;
 
 /**
  * Cap on MCP tool descriptions and server instructions sent to the model.
@@ -220,7 +214,7 @@ const MAX_MCP_DESCRIPTION_LENGTH = 2048;
 
 /**
  * Gets the timeout for MCP tool calls in milliseconds.
- * Uses MCP_TOOL_TIMEOUT environment variable if set, otherwise defaults to ~27.8 hours.
+ * Uses MCP_TOOL_TIMEOUT environment variable if set, otherwise defaults to 10 minutes.
  */
 function getMcpToolTimeoutMs(): number {
   return (
@@ -238,16 +232,9 @@ const claudeInChromeToolRendering =
     require("../../utils/claudeInChrome/toolRendering.js");
 // Lazy: wrapper.tsx → hostAdapter.ts → executor.ts pulls both native modules
 // (@ant/computer-use-input + @ant/computer-use-swift). Runtime-gated by
-// GrowthBook tengu_malort_pedway (see gates.ts).
-const computerUseWrapper = feature("CHICAGO_MCP")
-  ? (): typeof import("../../utils/computerUse/wrapper.js") =>
-      require("../../utils/computerUse/wrapper.js")
-  : undefined;
-const isComputerUseMCPServer = feature("CHICAGO_MCP")
-  ? (
-      require("../../utils/computerUse/common.js") as typeof import("../../utils/computerUse/common.js")
-    ).isComputerUseMCPServer
-  : undefined;
+// GrowthBook maximo_malort_pedway (see gates.ts).
+const computerUseWrapper = undefined;
+const isComputerUseMCPServer = undefined;
 
 import { mkdir, readFile, unlink, writeFile } from "fs/promises";
 import { dirname, join } from "path";
@@ -335,7 +322,7 @@ function mcpBaseUrlAnalytics(serverRef: ScopedMcpServerConfig): {
 
 /**
  * Shared handler for sse/http/maximoai-proxy auth failures during connect:
- * emits tengu_mcp_server_needs_auth, caches the needs-auth entry, and returns
+ * emits maximo_mcp_server_needs_auth, caches the needs-auth entry, and returns
  * the needs-auth connection result.
  */
 function handleRemoteAuthFailure(
@@ -343,7 +330,7 @@ function handleRemoteAuthFailure(
   serverRef: ScopedMcpServerConfig,
   transportType: "sse" | "http" | "maximoai-proxy"
 ): MCPServerConnection {
-  logEvent("tengu_mcp_server_needs_auth", {
+  logEvent("maximo_mcp_server_needs_auth", {
     transportType:
       transportType as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     ...mcpBaseUrlAnalytics(serverRef),
@@ -403,7 +390,7 @@ export function createMaximoAiProxyFetch(innerFetch: FetchLike): FetchLike {
     const tokenChanged = await handleOAuth401Error(sentToken).catch(
       () => false
     );
-    logEvent("tengu_mcp_maximoai_proxy_401", {
+    logEvent("maximo_mcp_maximoai_proxy_401", {
       tokenChanged:
         tokenChanged as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     });
@@ -929,25 +916,6 @@ export const connectToServer = memoize(
         await inProcessServer.connect(serverTransport);
         transport = clientTransport;
         logMCPDebug(name, `In-process Chrome MCP server started`);
-      } else if (
-        feature("CHICAGO_MCP") &&
-        (serverRef.type === "stdio" || !serverRef.type) &&
-        isComputerUseMCPServer!(name)
-      ) {
-        // Run the Computer Use MCP server in-process — same rationale as
-        // Chrome above. The package's CallTool handler is a stub; real
-        // dispatch goes through wrapper.tsx's .call() override.
-        const { createComputerUseMcpServerForCli } = await import(
-          "../../utils/computerUse/mcpServer.js"
-        );
-        const { createLinkedTransportPair } = await import(
-          "./InProcessTransport.js"
-        );
-        inProcessServer = await createComputerUseMcpServerForCli();
-        const [clientTransport, serverTransport] = createLinkedTransportPair();
-        await inProcessServer.connect(serverTransport);
-        transport = clientTransport;
-        logMCPDebug(name, `In-process Computer Use MCP server started`);
       } else if (serverRef.type === "stdio" || !serverRef.type) {
         const finalCommand =
           process.env.MAXIMO_SYNTAX_SHELL_PREFIX || serverRef.command;
@@ -1158,7 +1126,7 @@ export const connectToServer = memoize(
           serverRef.type === "sse-ide" ||
           serverRef.type === "ws-ide"
         ) {
-          logEvent("tengu_mcp_ide_server_connection_failed", {
+          logEvent("maximo_mcp_ide_server_connection_failed", {
             connectionDurationMs: elapsed,
           });
         }
@@ -1220,7 +1188,7 @@ export const connectToServer = memoize(
 
       if (serverRef.type === "sse-ide" || serverRef.type === "ws-ide") {
         const ideConnectionDurationMs = Date.now() - connectStartTime;
-        logEvent("tengu_mcp_ide_server_connection_succeeded", {
+        logEvent("maximo_mcp_ide_server_connection_succeeded", {
           connectionDurationMs: ideConnectionDurationMs,
           serverVersion:
             serverVersion as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -1415,9 +1383,6 @@ export const connectToServer = memoize(
         fetchToolsForClient.cache.delete(name);
         fetchResourcesForClient.cache.delete(name);
         fetchCommandsForClient.cache.delete(name);
-        if (feature("MCP_SKILLS")) {
-          fetchMcpSkillsForClient!.cache.delete(name);
-        }
 
         connectToServer.cache.delete(key);
         logMCPDebug(name, `Cleared connection cache for reconnection`);
@@ -1609,7 +1574,7 @@ export const connectToServer = memoize(
       };
 
       const connectionDurationMs = Date.now() - connectStartTime;
-      logEvent("tengu_mcp_server_connection_succeeded", {
+      logEvent("maximo_mcp_server_connection_succeeded", {
         connectionDurationMs,
         transportType: (serverRef.type ??
           "stdio") as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -1633,7 +1598,7 @@ export const connectToServer = memoize(
       };
     } catch (error) {
       const connectionDurationMs = Date.now() - connectStartTime;
-      logEvent("tengu_mcp_server_connection_failed", {
+      logEvent("maximo_mcp_server_connection_failed", {
         connectionDurationMs,
         totalServers: serverStats?.totalServers || 1,
         stdioCount:
@@ -1698,9 +1663,6 @@ export async function clearServerCache(
   fetchToolsForClient.cache.delete(name);
   fetchResourcesForClient.cache.delete(name);
   fetchCommandsForClient.cache.delete(name);
-  if (feature("MCP_SKILLS")) {
-    fetchMcpSkillsForClient!.cache.delete(name);
-  }
 }
 
 /**
@@ -1783,7 +1745,7 @@ export const fetchToolsForClient = memoizeWithLRU(
       // Check if we should skip the mcp__ prefix for SDK MCP servers
       const skipPrefix =
         client.config.type === "sdk" &&
-        isEnvTruthy(process.env.CLAUDE_AGENT_SDK_MCP_NO_PREFIX);
+        isEnvTruthy(getEnv("MAXIMO_SYNTAX_AGENT_SDK_MCP_NO_PREFIX"));
 
       // Convert MCP tools to our Tool format
       return toolsToProcess
@@ -2003,11 +1965,6 @@ export const fetchToolsForClient = memoizeWithLRU(
                   tool.name
                 )
               : {}),
-            ...(feature("CHICAGO_MCP") &&
-            (client.config.type === "stdio" || !client.config.type) &&
-            isComputerUseMCPServer!(client.name)
-              ? computerUseWrapper!().getComputerUseMCPToolOverrides(tool.name)
-              : {}),
           };
         })
         .filter(isIncludedMcpTool);
@@ -2196,9 +2153,7 @@ export async function reconnectMcpServerImpl(
     const [tools, mcpCommands, mcpSkills, resources] = await Promise.all([
       fetchToolsForClient(client),
       fetchCommandsForClient(client),
-      feature("MCP_SKILLS") && supportsResources
-        ? fetchMcpSkillsForClient!(client)
-        : Promise.resolve([]),
+      Promise.resolve([]),
       supportsResources ? fetchResourcesForClient(client) : Promise.resolve([]),
     ]);
     const commands = [...mcpCommands, ...mcpSkills];
@@ -2370,9 +2325,7 @@ export async function getMcpToolsCommandsAndResources(
         fetchToolsForClient(client),
         fetchCommandsForClient(client),
         // Discover skills from skill:// resources
-        feature("MCP_SKILLS") && supportsResources
-          ? fetchMcpSkillsForClient!(client)
-          : Promise.resolve([]),
+        Promise.resolve([]),
         // Fetch resources if supported
         supportsResources
           ? fetchResourcesForClient(client)
@@ -2470,7 +2423,7 @@ export function prefetchAllMcpResources(
             (command.argumentHint ?? "").length;
           return sum + commandMetadataLength;
         }, 0);
-        logEvent("tengu_mcp_tools_commands_loaded", {
+        logEvent("maximo_mcp_tools_commands_loaded", {
           tools_count: tools.length,
           commands_count: commands.length,
           commands_metadata_length: commandsMetadataLength,
@@ -2772,7 +2725,7 @@ export async function processMCPResult(
 
   // If large output files feature is disabled, fall back to old truncation behavior
   if (isEnvDefinedFalsy(process.env.ENABLE_MCP_LARGE_OUTPUT_FILES)) {
-    logEvent("tengu_mcp_large_result_handled", {
+    logEvent("maximo_mcp_large_result_handled", {
       outcome: "truncated",
       reason: "env_disabled",
       sizeEstimateTokens,
@@ -2789,7 +2742,7 @@ export async function processMCPResult(
   // If content contains images, fall back to truncation - persisting images as JSON
   // defeats the image compression logic and makes them non-viewable
   if (contentContainsImages(content)) {
-    logEvent("tengu_mcp_large_result_handled", {
+    logEvent("maximo_mcp_large_result_handled", {
       outcome: "truncated",
       reason: "contains_images",
       sizeEstimateTokens,
@@ -2810,7 +2763,7 @@ export async function processMCPResult(
   if (isPersistError(persistResult)) {
     // If file save failed, fall back to returning truncated content info
     const contentLength = contentStr.length;
-    logEvent("tengu_mcp_large_result_handled", {
+    logEvent("maximo_mcp_large_result_handled", {
       outcome: "truncated",
       reason: "persist_failed",
       sizeEstimateTokens,
@@ -2820,7 +2773,7 @@ export async function processMCPResult(
     }. If this MCP server provides pagination or filtering tools, use them to retrieve specific portions of the data.`;
   }
 
-  logEvent("tengu_mcp_large_result_handled", {
+  logEvent("maximo_mcp_large_result_handled", {
     outcome: "persisted",
     reason: "file_saved",
     sizeEstimateTokens,
@@ -3217,7 +3170,7 @@ async function callMCPTool({
     // Log code indexing tool usage
     const codeIndexingTool = detectCodeIndexingFromMcpServerName(name);
     if (codeIndexingTool) {
-      logEvent("tengu_code_indexing_tool_used", {
+      logEvent("maximo_code_indexing_tool_used", {
         tool: codeIndexingTool as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         source:
           "mcp" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -3260,7 +3213,7 @@ async function callMCPTool({
           name,
           `Tool call returned 401 Unauthorized - token may have expired`
         );
-        logEvent("tengu_mcp_tool_call_auth_error", {});
+        logEvent("maximo_mcp_tool_call_auth_error", {});
         throw new McpAuthError(
           name,
           `MCP server "${name}" requires re-authorization (token expired)`
@@ -3287,7 +3240,7 @@ async function callMCPTool({
             isSessionExpired ? "404/-32001" : "connection closed"
           }), clearing connection cache for re-initialization`
         );
-        logEvent("tengu_mcp_session_expired", {});
+        logEvent("maximo_mcp_session_expired", {});
         await clearServerCache(name, config);
         throw new McpSessionExpiredError(name);
       }

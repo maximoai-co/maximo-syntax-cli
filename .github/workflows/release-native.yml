@@ -1,0 +1,113 @@
+name: Native release
+
+# C10: builds the optional single-file native binaries and attaches them to a
+# GitHub release. Runs by hand or when a version tag is pushed. The npm
+# package and its publishing are not touched by this workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach the binaries to (for example v0.2.5)"
+        required: true
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    env:
+      HAS_MACOS_SIGNING: ${{ secrets.MACOS_CERT_P12 != '' }}
+      HAS_WINDOWS_SIGNING: ${{ secrets.WINDOWS_CERT_PFX != '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: bun-linux-x64, artifact: maximo-syntax-linux-x64 }
+          - { os: ubuntu-24.04-arm, target: bun-linux-arm64, artifact: maximo-syntax-linux-arm64 }
+          - { os: macos-latest, target: bun-darwin-arm64, artifact: maximo-syntax-darwin-arm64 }
+          - { os: macos-13, target: bun-darwin-x64, artifact: maximo-syntax-darwin-x64 }
+          - { os: windows-latest, target: bun-windows-x64, artifact: maximo-syntax-windows-x64.exe }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Build the native binary
+        run: node scripts/build-native.mjs --target ${{ matrix.target }}
+      - name: CLI contract tests against the binary
+        run: node scripts/run-tests.mjs --cli
+        env:
+          MAXIMO_TEST_CLI_BINARY: dist/native/${{ matrix.artifact }}
+
+      # Signing runs only when the secrets exist, so forks and first releases
+      # still build. Unsigned macOS builds need `xattr -d com.apple.quarantine`.
+      - name: Sign and notarize (macOS)
+        if: runner.os == 'macOS' && env.HAS_MACOS_SIGNING == 'true'
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/sign.keychain-db"
+          echo "$MACOS_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "" "$KEYCHAIN"
+          security unlock-keychain -p "" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -k "" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN"
+          codesign --force --options runtime --timestamp --sign "$MACOS_SIGN_IDENTITY" "dist/native/${{ matrix.artifact }}"
+          ditto -c -k "dist/native/${{ matrix.artifact }}" "$RUNNER_TEMP/notarize.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
+      - name: Sign (Windows)
+        if: runner.os == 'Windows' && env.HAS_WINDOWS_SIGNING == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "cert.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX))
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Select-Object -Last 1
+          & $signtool.FullName sign /f $pfx /p $env:WINDOWS_CERT_PASSWORD /tr http://timestamp.digicert.com /td sha256 /fd sha256 "dist/native/${{ matrix.artifact }}"
+
+      - name: Checksum
+        shell: bash
+        run: |
+          cd dist/native
+          if command -v sha256sum >/dev/null; then sha256sum "${{ matrix.artifact }}" > "${{ matrix.artifact }}.sha256"; else shasum -a 256 "${{ matrix.artifact }}" > "${{ matrix.artifact }}.sha256"; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            dist/native/${{ matrix.artifact }}
+            dist/native/${{ matrix.artifact }}.sha256
+
+  release:
+    name: Attach to the release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Upload the binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$TAG" --notes "Native builds for $TAG. The npm package is the main way to install."
+          gh release upload "$TAG" out/* --repo "$GITHUB_REPOSITORY" --clobber

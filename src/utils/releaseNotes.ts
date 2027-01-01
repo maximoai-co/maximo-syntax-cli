@@ -1,7 +1,7 @@
 import axios from "axios";
 import { mkdir, readFile, writeFile } from "fs/promises";
 import { dirname, join } from "path";
-import { coerce } from "semver";
+import { coerce, valid } from "semver";
 import { getIsNonInteractiveSession } from "../bootstrap/state.js";
 import { getGlobalConfig, saveGlobalConfig } from "./config.js";
 import { getMaximoConfigHomeDir } from "./envUtils.js";
@@ -25,10 +25,11 @@ const MAX_RELEASE_NOTES_SHOWN = 5;
  * 2. We fetch the changelog in the background and store it in config
  * 3. Next time the user starts Maximo, the cached changelog is available immediately
  */
+// X1: Maximo Syntax's own changelog (these pointed at Claude Code's).
 export const CHANGELOG_URL =
-  "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md";
+  "https://github.com/maximoai-co/maximo-syntax-cli/blob/main/CHANGELOG.md";
 const RAW_CHANGELOG_URL =
-  "https://raw.githubusercontent.com/anthropics/claude-code/refs/heads/main/CHANGELOG.md";
+  "https://raw.githubusercontent.com/maximoai-co/maximo-syntax-cli/refs/heads/main/CHANGELOG.md";
 
 /**
  * Get the path for the cached changelog file.
@@ -174,7 +175,8 @@ export function parseChangelog(content: string): Record<string, string[]> {
 
       // First part before any dash is the version
       const version = versionLine.split(" - ")[0]?.trim() || "";
-      if (!version) continue;
+      // Skip headings that aren't versions, such as "Unreleased".
+      if (!version || !valid(version)) continue;
 
       // Extract bullet points
       const notes = lines
@@ -291,20 +293,6 @@ export async function checkForReleaseNotes(
   currentVersion: string = MACRO.VERSION
 ): Promise<{ hasReleaseNotes: boolean; releaseNotes: string[] }> {
   // For Ant builds, use VERSION_CHANGELOG bundled at build time
-  if (process.env.USER_TYPE === "ant") {
-    const changelog = MACRO.VERSION_CHANGELOG;
-    if (changelog) {
-      const commits = changelog.trim().split("\n").filter(Boolean);
-      return {
-        hasReleaseNotes: commits.length > 0,
-        releaseNotes: commits,
-      };
-    }
-    return {
-      hasReleaseNotes: false,
-      releaseNotes: [],
-    };
-  }
 
   // Ensure the in-memory cache is populated for subsequent sync reads
   const cachedChangelog = await getStoredChangelog();
@@ -339,20 +327,6 @@ export function checkForReleaseNotesSync(
   currentVersion: string = MACRO.VERSION
 ): { hasReleaseNotes: boolean; releaseNotes: string[] } {
   // For Ant builds, use VERSION_CHANGELOG bundled at build time
-  if (process.env.USER_TYPE === "ant") {
-    const changelog = MACRO.VERSION_CHANGELOG;
-    if (changelog) {
-      const commits = changelog.trim().split("\n").filter(Boolean);
-      return {
-        hasReleaseNotes: commits.length > 0,
-        releaseNotes: commits,
-      };
-    }
-    return {
-      hasReleaseNotes: false,
-      releaseNotes: [],
-    };
-  }
 
   const releaseNotes = getRecentReleaseNotes(currentVersion, lastSeenVersion);
   return {

@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Typecheck (no new errors)
+        run: bun run typecheck:ci
+      - name: Environment catalog is current
+        run: bun run scripts/env-catalog.ts --check
+      - name: Unit tests
+        run: bun run test
+      - name: Build
+        run: bun run build
+      # The published package has no source map (it is ~50 MB). Keep the one
+      # from each build so crash reports can be mapped back to src/ with
+      # `node scripts/symbolicate.mjs cli.mjs.map < crash.txt`.
+      - name: Keep the source map
+        if: matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-sourcemap-${{ github.sha }}
+          path: dist/cli.mjs.map
+          retention-days: 90
+      - name: CLI contract tests
+        run: node scripts/run-tests.mjs --cli
+      - name: Headless smoke test
+        run: bun run smoke:headless
+      - name: Startup benchmark (budget check)
+        if: matrix.os == 'ubuntu-latest'
+        run: node bench/startup.mjs --runs 7 --check
+
+  # C10: the optional native single-file build. The npm package is unchanged;
+  # this checks that the compiled binary passes the same contract tests.
+  native:
+    name: Native build (linux-x64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Build the npm bundle
+        # Some contract tests check dist/cli.mjs and the npm package too.
+        run: bun run build
+      - name: Build the native binary
+        run: bun run build:native
+      - name: CLI contract tests against the binary
+        run: node scripts/run-tests.mjs --cli
+        env:
+          MAXIMO_TEST_CLI_BINARY: dist/native/maximo-syntax-linux-x64
+      - name: Startup benchmark
+        run: node bench/startup.mjs --runs 5 --binary dist/native/maximo-syntax-linux-x64

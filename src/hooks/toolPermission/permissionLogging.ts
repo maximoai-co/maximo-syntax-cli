@@ -69,7 +69,7 @@ function sourceToString(
   source: PermissionApprovalSource | PermissionRejectionSource,
 ): string {
   if (
-    (feature('BASH_CLASSIFIER') || feature('TRANSCRIPT_CLASSIFIER')) &&
+    (feature('TRANSCRIPT_CLASSIFIER')) &&
     source.type === 'classifier'
   ) {
     return 'classifier'
@@ -113,17 +113,17 @@ function logApprovalEvent(
   if (source === 'config') {
     // Auto-approved by allowlist in settings -- no user wait time
     logEvent(
-      'tengu_tool_use_granted_in_config',
+      'maximo_tool_use_granted_in_config',
       baseMetadata(messageId, tool.name, undefined),
     )
     return
   }
   if (
-    (feature('BASH_CLASSIFIER') || feature('TRANSCRIPT_CLASSIFIER')) &&
+    (feature('TRANSCRIPT_CLASSIFIER')) &&
     source.type === 'classifier'
   ) {
     logEvent(
-      'tengu_tool_use_granted_by_classifier',
+      'maximo_tool_use_granted_by_classifier',
       baseMetadata(messageId, tool.name, waitMs),
     )
     return
@@ -132,13 +132,13 @@ function logApprovalEvent(
     case 'user':
       logEvent(
         source.permanent
-          ? 'tengu_tool_use_granted_in_prompt_permanent'
-          : 'tengu_tool_use_granted_in_prompt_temporary',
+          ? 'maximo_tool_use_granted_in_prompt_permanent'
+          : 'maximo_tool_use_granted_in_prompt_temporary',
         baseMetadata(messageId, tool.name, waitMs),
       )
       break
     case 'hook':
-      logEvent('tengu_tool_use_granted_by_permission_hook', {
+      logEvent('maximo_tool_use_granted_by_permission_hook', {
         ...baseMetadata(messageId, tool.name, waitMs),
         permanent: source.permanent ?? false,
       })
@@ -158,12 +158,12 @@ function logRejectionEvent(
   if (source === 'config') {
     // Denied by denylist in settings
     logEvent(
-      'tengu_tool_use_denied_in_config',
+      'maximo_tool_use_denied_in_config',
       baseMetadata(messageId, tool.name, undefined),
     )
     return
   }
-  logEvent('tengu_tool_use_rejected_in_prompt', {
+  logEvent('maximo_tool_use_rejected_in_prompt', {
     ...baseMetadata(messageId, tool.name, waitMs),
     // Distinguish hook rejections from user rejections via separate fields
     ...(source.type === 'hook'

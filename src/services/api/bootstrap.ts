@@ -1,7 +1,7 @@
 import axios from "axios";
 import isEqual from "lodash-es/isEqual.js";
 import {
-  getAnthropicApiKey,
+  getApiKey,
   getMaximoAIOAuthTokens,
   hasProfileScope,
 } from "src/utils/auth.js";
@@ -52,7 +52,7 @@ async function fetchBootstrapAPI(): Promise<BootstrapResponse | null> {
 
   // OAuth preferred (requires user:profile scope — service-key OAuth tokens
   // lack it and would 403). Fall back to API key auth for console users.
-  const apiKey = getAnthropicApiKey();
+  const apiKey = getApiKey();
   const hasUsableOAuth =
     getMaximoAIOAuthTokens()?.accessToken && hasProfileScope();
   if (!hasUsableOAuth && !apiKey) {

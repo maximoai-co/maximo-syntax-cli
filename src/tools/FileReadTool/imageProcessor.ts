@@ -1,5 +1,6 @@
 import type { Buffer } from 'buffer'
 import { isInBundledMode } from '../../utils/bundledMode.js'
+import { isEnvTruthy } from '../../utils/envUtils.js'
 
 export type SharpInstance = {
   metadata(): Promise<{ width: number; height: number; format: string }>
@@ -44,26 +45,77 @@ export async function getImageProcessor(): Promise<SharpFunction> {
     try {
       // Use the native image processor module
       const imageProcessor = await import('image-processor-napi')
+      // Builds replace this native module with a stub; don't use that.
+      if ((imageProcessor as { __stub?: boolean }).__stub) {
+        throw new Error('image-processor-napi is a build stub')
+      }
       const sharp = imageProcessor.sharp || imageProcessor.default
       imageProcessorModule = { default: sharp }
       return sharp
     } catch {
       // Fall back to sharp if native module is not available
-      // biome-ignore lint/suspicious/noConsole: intentional warning
-      console.warn(
-        'Native image processor not available, falling back to sharp',
-      )
+      // Expected in builds without the native module: sharp is next.
     }
   }
 
   // Use sharp for non-bundled builds or as fallback.
-  // Single structural cast: our SharpFunction is a subset of sharp's actual type surface.
-  const imported = (await import(
-    'sharp'
-  )) as unknown as MaybeDefault<SharpFunction>
-  const sharp = unwrapDefault(imported)
+  const sharp = await loadSharp<SharpFunction>()
   imageProcessorModule = { default: sharp }
   return sharp
+}
+
+/**
+ * sharp is an optional dependency. When it isn't installed (or can't load on
+ * this platform), callers get a clear error and fall back to sending images
+ * unresized, which is what every build did before sharp was wired up.
+ * MAXIMO_SYNTAX_DISABLE_IMAGE_RESIZE=1 forces that fallback.
+ */
+export class ImageProcessorUnavailableError extends Error {
+  constructor(cause?: unknown) {
+    super(
+      'Image resizing is not available (the optional "sharp" package is not installed or could not load).',
+    )
+    this.name = 'ImageProcessorUnavailableError'
+    if (cause !== undefined) (this as { cause?: unknown }).cause = cause
+  }
+}
+
+let sharpLoadFailure: ImageProcessorUnavailableError | null = null
+
+async function loadSharp<T extends (...args: never[]) => unknown>(): Promise<T> {
+  if (isEnvTruthy(process.env.MAXIMO_SYNTAX_DISABLE_IMAGE_RESIZE)) {
+    throw new ImageProcessorUnavailableError()
+  }
+  if (sharpLoadFailure) throw sharpLoadFailure
+  try {
+    // Single structural cast: our types are a subset of sharp's surface.
+    const imported = (await import('sharp')) as unknown as MaybeDefault<T>
+    const sharp = unwrapDefault(imported)
+    if (typeof sharp !== 'function') {
+      throw new TypeError('sharp did not export a function')
+    }
+    return sharp
+  } catch (error) {
+    sharpLoadFailure = new ImageProcessorUnavailableError(error)
+    throw sharpLoadFailure
+  }
+}
+
+/** True when an image processor can be loaded. Never throws. */
+export async function isImageResizeAvailable(): Promise<boolean> {
+  try {
+    await getImageProcessor()
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Test hook. */
+export function _resetImageProcessorForTesting(): void {
+  imageProcessorModule = null
+  imageCreatorModule = null
+  sharpLoadFailure = null
 }
 
 /**
@@ -76,10 +128,7 @@ export async function getImageCreator(): Promise<SharpCreator> {
     return imageCreatorModule.default
   }
 
-  const imported = (await import(
-    'sharp'
-  )) as unknown as MaybeDefault<SharpCreator>
-  const sharp = unwrapDefault(imported)
+  const sharp = await loadSharp<SharpCreator>()
   imageCreatorModule = { default: sharp }
   return sharp
 }

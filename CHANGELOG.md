@@ -4,6 +4,82 @@ All notable changes to Maximo Syntax CLI will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## Unreleased
+
+### Added
+
+- **CI on Linux, macOS and Windows** with a unified test runner, contract and snapshot tests for the CLI's public behaviour, a headless smoke test, and a startup benchmark with a budget (`bench/startup.mjs`).
+- **Native single-file builds (optional).** `bun run build:native` makes one executable per platform that starts in about 25 ms instead of about 250 ms. A release workflow builds them for Linux, macOS and Windows, runs the contract tests on each and attaches them to GitHub releases. npm stays the recommended install.
+- **`maximo config doctor`** shows the settings files in use, each effective setting and where it comes from, the environment variables you've set that the CLI reads (secrets hidden), and notices for older (`CLAUDE_*`, `OPENCLAUDE_*`) or unknown names. `maximo config schema` prints the settings JSON schema. All variables are listed in `docs/environment.md`.
+- **Release channels and update modes.** `autoUpdatesChannel` can be `next`; `autoUpdateMode` (or `MAXIMO_SYNTAX_AUTO_UPDATE_MODE`) is `notify` (default), `on-start` or `background`; `maximo update` installs by hand. Staged rollouts and version holds come from the published release itself.
+- **Large images are resized again** when the optional `sharp` package is available, so a big screenshot no longer fails or wastes tokens. Pasted images stay unchanged unless `MAXIMO_SYNTAX_RESIZE_PASTED_IMAGES=1`.
+- **Background settings saves (opt-in)** with `MAXIMO_SYNTAX_ASYNC_CONFIG_WRITES=1`: saves are combined and written atomically, and flushed on exit.
+- **Sub-agent results say how the run ended** (`completed`, `partial_max_turns`, `partial_budget`, `error` or `cancelled`), with turns, total tokens and an estimated cost. A run that stopped early is no longer presented as finished.
+- **Built-in Explore and Plan agents (opt-in)** with `explorePlanAgents` or `MAXIMO_SYNTAX_EXPLORE_PLAN_AGENTS=1`: read-only helpers for code search and planning.
+- **Each agent can use its own provider and model** by naming it as `provider:model`, for example `ollama:qwen2.5-coder` for search and `maximo:maximo-atlas` for planning. Built-in providers are `maximo`, `ollama`, `openrouter` and `gemini`; add your own with `modelProviders` in settings (an endpoint and the name of the variable that holds its key). The default is still `inherit`.
+- **Long sub-agent reports come back as a file.** A report over 20,000 characters is saved in the session's temp folder, and the parent gets its start, its end and the file's path, so its context stays small and nothing is cut off. Change the size with `agentResultFileThreshold` or `MAXIMO_SYNTAX_AGENT_RESULT_FILE_THRESHOLD` (0 turns it off).
+- **Agents from other tools' folders.** `.agents/agents` and `.claude/agents` (project and home) load alongside `.maximo/agents`. Maximo's own agents keep their names; a clashing agent stays available as `claude:<name>` or `agents:<name>`. Turn it off with `loadOtherToolAgents: false`.
+- **Broken agent files are reported.** Invalid frontmatter values, unknown tool names, empty prompts and files that can't be loaded now show a notice (stderr in print mode) once per file per session, instead of going only to the debug log. New `maximo agents doctor [--json]` lists every problem and exits with 1 when there are any.
+- **Optional thinking for sub-agents.** An agent file can set `thinking: true` or a token budget, and the Agent tool takes `thinking: true|false` for one call. Off by default, as before; with `true` the budget follows the agent's effort.
+- **Nested sub-agents with a depth limit.** `maxAgentDepth` (or `MAXIMO_SYNTAX_MAX_AGENT_DEPTH`) lets sub-agents start agents of their own, up to 5 levels; the default stays 1. `Agent(type-a, type-b)` in an agent's tools limits which types it may start, and its Agent tool description lists only those.
+- **Orchestrator mode (experimental, opt-in).** `--orchestrator`, `orchestratorMode` or `MAXIMO_SYNTAX_ORCHESTRATOR=1`: the main agent plans on the shared task list, runs `worker` agents in parallel (implementation in separate git worktrees) and has a read-only `checker` verify the result. The coordinator mode it builds on was compiled out because a file it needed was missing; that file now exists and the mode works in print mode too.
+- **See what each agent did.** `/cost` and the stream-json result break usage down per agent (`agentUsage`). Opt-in OpenTelemetry tracing (`agentTracing`) gives each sub-agent an `invoke_agent` span with GenAI attributes, cost, tool calls and outcome, with its model and tool spans nested under it. Opt-in `agentStreamText` forwards a sub-agent's text, and its deltas with `--include-partial-messages`.
+- **Multi-agent evals** in `bench/agents`: 20 delegation tasks scored by fact checks and a model-graded 0 to 1 rubric (accuracy, completeness, efficiency), with cost, tokens, sub-agents and tool uses per build. A free dry run checks the wiring.
+- **Limits on sub-agents.** At most 20 run at once by default (foreground, background and Code Mode together), agents that set no turn limit stop after 200 turns, and optional time, token and cost budgets stop a run with its work so far. Set them with `agentLimits` or `MAXIMO_SYNTAX_MAX_CONCURRENT_AGENTS`, `MAXIMO_SYNTAX_AGENT_DEFAULT_MAX_TURNS`, `MAXIMO_SYNTAX_AGENT_TIMEOUT_MINUTES`, `MAXIMO_SYNTAX_AGENT_MAX_TOKENS` and `MAXIMO_SYNTAX_AGENT_MAX_COST_USD`; an agent file can set `timeoutMinutes`, `maxTokens` and `maxCostUSD`.
+
+### Changed
+
+- **No calls to Anthropic servers** for telemetry, feature flags or sign-in. Flags have local defaults.
+- **Faster startup:** compile cache, parallel start-up work, and typing before the UI is ready is kept.
+- **Updates are announced, not installed in the background,** by default. Critical security releases still install. `/update` follows your release channel.
+- **ripgrep ships with the CLI** and the search fallback works without it.
+- **The CLI gets a bigger heap** when the default is small, without passing it on to the commands it runs.
+- **Maximo names for settings that had Claude Code's or OpenClaude's names.** `ANTHROPIC_MODEL` is now `MAXIMO_SYNTAX_MODEL`, and the same goes for the small-fast and tier model settings (`ANTHROPIC_DEFAULT_SONNET_MODEL` and the like), `ANTHROPIC_CUSTOM_HEADERS`, `ANTHROPIC_BETAS`, `ANTHROPIC_CUSTOM_MODEL_OPTION`, the `CLAUDE_*` settings (`CLAUDE_REPL_MODE` is `MAXIMO_SYNTAX_REPL`) and the `OPENCLAUDE_*` ones. The old names still work; when one is set, the CLI prints one line on stderr naming the new name (`MAXIMO_SYNTAX_LEGACY_ENV_NOTICE_SHOWN=1` hides it), and `maximo config doctor` lists them. Names an Agent SDK sets (`CLAUDE_AGENT_SDK_*`) work without a notice. `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL` and the Bedrock, Vertex and Foundry names keep their names, since those SDKs read them. `bun run profile:init` saves `.maximo-profile.json`; an older `.openclaude-profile.json` is still read. Internal helpers such as `getAnthropicApiKey` are renamed (`getApiKey`), and the package manager update hints name Maximo Syntax's packages.
+
+### Removed
+
+- **Packages the CLI didn't use.** `@growthbook/growthbook`, plus `@anthropic-ai/sandbox-runtime`, `code-excerpt` and `stack-utils`, which the build already replaced with empty stubs (so sandboxing has never worked in the built CLI; that's unchanged). The unused Datadog sink, which pointed at Anthropic's account, is gone, and `MAXIMO_SYNTAX_DATADOG_FLUSH_INTERVAL_MS` no longer does anything. `@types/lodash-es`, which the sandbox package used to bring in, is now a direct dev dependency at the same version.
+- **Anthropic screens, upsells and prompts.** The consumer-terms dialog that linked to Anthropic's terms (and blocked print mode for some accounts), `/privacy-settings`, referral guest passes (`/passes`) and their start-up feed and tip, the free extra-usage credit offer, the desktop-app offer and `/desktop` handoff, the plugin install prompt that `<claude-code-hint />` tags triggered (the tags are still removed from tool output), the LSP plugin suggestion, and the session, memory and post-compact surveys with their transcript-sharing prompt. Their API calls and saved state go with them. `MAXIMO_SYNTAX_DISABLE_FEEDBACK_SURVEY` and `CLAUDE_FORCE_DISPLAY_SURVEY` no longer do anything, and the `feedbackSurveyRate` and `lspRecommendation*` settings are still accepted but unused.
+- **The last calls to Anthropic's servers.** `/bug` now drafts a GitHub issue on the Maximo Syntax repo in your browser instead of uploading the session to Anthropic, and it no longer sends the transcript anywhere. WebFetch no longer sends each hostname to Anthropic for a blocklist check (`skipWebFetchPreflight` is no longer needed). Survey transcript sharing, the MCP registry lookup, the hosted Chrome bridge, the remote-session proxy and the org metrics check are gone. "What's new" reads Maximo Syntax's own changelog instead of Claude Code's.
+- The `--file` flag, which downloaded files only inside Anthropic's hosted sessions.
+- **Features that were switched off at build time.** 127 of the 131 upstream build flags were always off, so their code never shipped. It is now gone from the source too: remote control (bridge), assistant and proactive modes, the companion, team memory sync, settings sync, scheduled and remote triggers, computer use, workflows, context collapse, away summaries and the rest, about 31,000 lines across 270 files, including files that only the staff branches used. The built CLI is the same apart from a few KB of start-up imports those branches pulled in. The four flags still in use (voice, orchestrator mode, auto mode and message actions) are unchanged.
+- **Code that only ran for Anthropic staff** (`USER_TYPE=ant`): 183 files lose about 4,700 lines of internal-only branches, commands, logs and hints, and 31 internal environment variables are no longer read. Setting `USER_TYPE=ant` no longer changes anything.
+- **The GrowthBook flag client and the optional flag server.** Feature flags now come only from the values built into the CLI, and `MAXIMO_SYNTAX_FLAG_OVERRIDES` can still change one for a run. `MAXIMO_SYNTAX_FLAGS_URL`, `MAXIMO_SYNTAX_GB_BASE_URL` and `MAXIMO_SYNTAX_FLAGS_CLIENT_KEY` no longer do anything. Internal event and flag names now start with `maximo_` instead of `tengu_`; overrides written with the old prefix still work.
+- Repo cleanup: the 544 source files no longer carry embedded source maps left over from the upstream code (about 12 MB), and the unused Python router files and `bin/import-specifier.mjs` are gone. The built CLI is unchanged.
+- **Claude Code's staging and local-dev sign-in settings** (Anthropic's staging servers, `CLAUDE_LOCAL_OAUTH_*`) and an unused npm cache cleanup for Anthropic's packages.
+
+### Fixed
+
+- **Trace export over OTLP gRPC works.** The gRPC trace exporter was an old version that crashed on export with the current tracing packages; it now matches them.
+- **Trace export over OTLP/HTTP JSON works.** It needed a package the CLI doesn't ship and failed at startup; a built-in exporter now sends the same format.
+- **Dead model streams no longer hang the session.** A stream that goes silent is retried after a time limit (`MAXIMO_SYNTAX_STREAM_IDLE_TIMEOUT_MS`), and `Retry-After` is respected.
+- **Plan mode no longer asks for agents that don't exist.** Its default workflow told the model to launch Explore and Plan agents even though they weren't available; it now reads the code directly unless they're turned on.
+- **A sub-agent can no longer get more permissions than its parent.** An agent file asking for `bypassPermissions` or `acceptEdits` used to get it even when you were in `default` or `plan` mode; it now runs in your mode. Agents can still narrow it (for example to `plan`).
+- **A per-call agent model is accepted when the provider has no model catalog** (for example a plain OpenAI-compatible endpoint or Ollama), instead of being refused.
+- **Teammates no longer fall back to `gpt-4o` or an expired Gemini preview** on OpenAI-compatible endpoints and Gemini; they use the session's model unless you pick one in `/config`.
+- **A background agent's text can no longer break its completion notice.** Text such as `</result>` in a report used to end the notice early or fake another field; the notice's own tags are now escaped.
+- **Continuing a sub-agent works without agent teams.** Every result says to continue the agent with SendMessage, but that tool only existed with teams on. It's now available for continuing sub-agents by default (`agentContinuation`, `MAXIMO_SYNTAX_AGENT_CONTINUATION=0` to turn off; with it off, results no longer mention it). Continuing an agent right after it finished also no longer fails with "no transcript".
+- **A Code Mode script that times out no longer leaves sub-agents running.** Calls it started and didn't wait for are stopped when the script ends.
+- **Unexpected errors stop the CLI with a clear message** and save the session, instead of carrying on in an unknown state. Crash reports can be mapped back to the source with `scripts/symbolicate.mjs`.
+- README links point to `github.com/maximoai-co`, and the Bedrock, Foundry and Vertex sections explain the setup instead of linking to missing pages.
+- The npm package no longer includes an unused helper and its test.
+
+## 0.2.4
+
+### Added
+
+- **Spin guard.** When the agent keeps re-reading the same files within one turn, it gets a short reminder to move on instead of spending dozens of steps on the same reads. Editing a file resets the count, so normal edit, test and read cycles aren't affected.
+
+### Changed
+
+- **Reasoning is kept across tool calls** for interleaved-thinking models (Maximo Atlas 1.7, DeepSeek, Kimi, Qwen, GLM): their reasoning is sent back with tool-call turns inside the current request, so the model doesn't lose its train of thought and loop. Strict OpenAI models don't get the extra field. `MAXIMO_SYNTAX_ECHO_REASONING` overrides the choice.
+- **Lean Context scales with large context windows.** On models with 500K tokens or more (such as 1M models) it keeps 24 recent results and waits until 160K tokens before masking, so long research tasks stop re-reading files they just read.
+- **The CLI bundle is minified**, making the package smaller and quicker to load.
+
+### Fixed
+
+- **Images through OpenAI-compatible vision gateways.** Some gateways start an image response stream and never close it. Turns with images are now read in full and passed to the agent as usual; text-only turns still stream.
+
 ## 0.2.3
 
 ### Fixed
@@ -450,4 +526,4 @@ A faster, leaner harness that learns from use. Measured against 0.1.52 on the sa
 
 ---
 
-For a complete list of changes, see the [GitHub Releases](https://github.com/maximoai/maximo-syntax-cli/releases) page.
+For a complete list of changes, see the [GitHub Releases](https://github.com/maximoai-co/maximo-syntax-cli/releases) page.

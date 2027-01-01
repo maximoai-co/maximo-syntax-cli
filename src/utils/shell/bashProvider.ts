@@ -1,4 +1,3 @@
-import { feature } from "bun:bundle";
 import { access } from "fs/promises";
 import { tmpdir as osTmpdir } from "os";
 import { join as nativeJoin } from "path";
@@ -16,11 +15,7 @@ import { logForDebugging } from "../debug.js";
 import { getPlatform } from "../platform.js";
 import { getSessionEnvironmentScript } from "../sessionEnvironment.js";
 import { getSessionEnvVars } from "../sessionEnvVars.js";
-import {
-  ensureSocketInitialized,
-  getMaximoTmuxEnv,
-  hasTmuxToolBeenUsed,
-} from "../tmuxSocket.js";
+import { getMaximoTmuxEnv } from "../tmuxSocket.js";
 import { windowsPathToPosixPath } from "../windowsPaths.js";
 import type { ShellProvider } from "./shellProvider.js";
 
@@ -133,23 +128,6 @@ export async function createBashShellProvider(
 
       // Debug logging for heredoc/multiline commands to trace trailer handling
       // Only log when commit attribution is enabled to avoid noise
-      if (
-        feature("COMMIT_ATTRIBUTION") &&
-        (command.includes("<<") || command.includes("\n"))
-      ) {
-        logForDebugging(
-          `Shell: Command before quoting (first 500 chars):\n${command.slice(
-            0,
-            500
-          )}`
-        );
-        logForDebugging(
-          `Shell: Quoted command (first 500 chars):\n${quotedCommand.slice(
-            0,
-            500
-          )}`
-        );
-      }
 
       // Special handling for pipes: move stdin redirect after first command
       // This ensures the redirect applies to the first command, not to eval itself.
@@ -227,12 +205,6 @@ export async function createBashShellProvider(
       //
       // See tmuxSocket.ts for the full isolation architecture documentation.
       const commandUsesTmux = command.includes("tmux");
-      if (
-        process.env.USER_TYPE === "ant" &&
-        (hasTmuxToolBeenUsed() || commandUsesTmux)
-      ) {
-        await ensureSocketInitialized();
-      }
       const claudeTmuxEnv = getMaximoTmuxEnv();
       const env: Record<string, string> = {};
       // CRITICAL: Override TMUX to isolate ALL tmux commands to Maximo's socket.

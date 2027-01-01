@@ -42,7 +42,7 @@ export const fetchMaximoAIMcpConfigsIfEligible = memoize(
     try {
       if (getAPIProvider() !== "firstParty") {
         logForDebugging("[maximoai-mcp] Skipped: non-first-party provider");
-        logEvent("tengu_maximoai_mcp_eligibility", {
+        logEvent("maximo_maximoai_mcp_eligibility", {
           state:
             "non_first_party_provider" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         });
@@ -51,7 +51,7 @@ export const fetchMaximoAIMcpConfigsIfEligible = memoize(
 
       if (isEnvDefinedFalsy(process.env.ENABLE_CLAUDEAI_MCP_SERVERS)) {
         logForDebugging("[maximoai-mcp] Disabled via env var");
-        logEvent("tengu_maximoai_mcp_eligibility", {
+        logEvent("maximo_maximoai_mcp_eligibility", {
           state:
             "disabled_env_var" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         });
@@ -61,7 +61,7 @@ export const fetchMaximoAIMcpConfigsIfEligible = memoize(
       const tokens = getMaximoAIOAuthTokens();
       if (!tokens?.accessToken) {
         logForDebugging("[maximoai-mcp] No access token");
-        logEvent("tengu_maximoai_mcp_eligibility", {
+        logEvent("maximo_maximoai_mcp_eligibility", {
           state:
             "no_oauth_token" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         });
@@ -71,7 +71,7 @@ export const fetchMaximoAIMcpConfigsIfEligible = memoize(
       // Check for user:mcp_servers scope directly instead of isMaximoAISubscriber().
       // In non-interactive mode, isMaximoAISubscriber() returns false when ANTHROPIC_API_KEY
       // is set (even with valid OAuth tokens) because preferThirdPartyAuthentication() causes
-      // isAnthropicAuthEnabled() to return false. Checking the scope directly allows users
+      // isAccountAuthEnabled() to return false. Checking the scope directly allows users
       // with both API keys and OAuth tokens to access maximo.ai MCPs in print mode.
       if (!tokens.scopes?.includes("user:mcp_servers")) {
         logForDebugging(
@@ -79,7 +79,7 @@ export const fetchMaximoAIMcpConfigsIfEligible = memoize(
             tokens.scopes?.join(",") || "none"
           })`
         );
-        logEvent("tengu_maximoai_mcp_eligibility", {
+        logEvent("maximo_maximoai_mcp_eligibility", {
           state:
             "missing_scope" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         });
@@ -133,7 +133,7 @@ export const fetchMaximoAIMcpConfigsIfEligible = memoize(
       logForDebugging(
         `[maximoai-mcp] Fetched ${Object.keys(configs).length} servers`
       );
-      logEvent("tengu_maximoai_mcp_eligibility", {
+      logEvent("maximo_maximoai_mcp_eligibility", {
         state:
           "eligible" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       });

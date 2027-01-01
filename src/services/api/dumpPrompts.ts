@@ -4,7 +4,7 @@ import { promises as fs } from "fs";
 import { dirname, join } from "path";
 import { getSessionId } from "src/bootstrap/state.js";
 import { getMaximoConfigHomeDir } from "../../utils/envUtils.js";
-import { jsonParse, jsonStringify } from "../../utils/slowOperations.js";
+import { jsonParse } from "../../utils/slowOperations.js";
 
 function hashString(str: string): string {
   return createHash("sha256").update(str).digest("hex");
@@ -46,14 +46,7 @@ export function clearAllDumpState(): void {
 }
 
 export function addApiRequestToCache(requestData: unknown): void {
-  if (process.env.USER_TYPE !== "ant") return;
-  cachedApiRequests.push({
-    timestamp: new Date().toISOString(),
-    request: requestData,
-  });
-  if (cachedApiRequests.length > MAX_CACHED_REQUESTS) {
-    cachedApiRequests.shift();
-  }
+  return;
 }
 
 export function getDumpPromptsPath(agentIdOrSessionId?: string): string {
@@ -97,47 +90,7 @@ function dumpRequest(
     const req = jsonParse(body) as Record<string, unknown>;
     addApiRequestToCache(req);
 
-    if (process.env.USER_TYPE !== "ant") return;
-    const entries: string[] = [];
-    const messages = (req.messages ?? []) as Array<{ role?: string }>;
-
-    // Write init data (system, tools, metadata) on first request,
-    // and a system_update entry whenever it changes.
-    // Cheap fingerprint first: system+tools don't change between turns,
-    // so skip the 300ms stringify when the shape is unchanged.
-    const fingerprint = initFingerprint(req);
-    if (!state.initialized || fingerprint !== state.lastInitFingerprint) {
-      const { messages: _, ...initData } = req;
-      const initDataStr = jsonStringify(initData);
-      const initDataHash = hashString(initDataStr);
-      state.lastInitFingerprint = fingerprint;
-      if (!state.initialized) {
-        state.initialized = true;
-        state.lastInitDataHash = initDataHash;
-        // Reuse initDataStr rather than re-serializing initData inside a wrapper.
-        // timestamp from toISOString() contains no chars needing JSON escaping.
-        entries.push(
-          `{"type":"init","timestamp":"${ts}","data":${initDataStr}}`
-        );
-      } else if (initDataHash !== state.lastInitDataHash) {
-        state.lastInitDataHash = initDataHash;
-        entries.push(
-          `{"type":"system_update","timestamp":"${ts}","data":${initDataStr}}`
-        );
-      }
-    }
-
-    // Write only new user messages (assistant messages captured in response)
-    for (const msg of messages.slice(state.messageCountSeen)) {
-      if (msg.role === "user") {
-        entries.push(
-          jsonStringify({ type: "message", timestamp: ts, data: msg })
-        );
-      }
-    }
-    state.messageCountSeen = messages.length;
-
-    appendToFile(filePath, entries);
+    return;
   } catch {
     // Ignore parsing errors
   }
@@ -177,55 +130,6 @@ export function createDumpPromptsFetch(
     const response = await globalThis.fetch(input, init);
 
     // Save response async
-    if (timestamp && response.ok && process.env.USER_TYPE === "ant") {
-      const cloned = response.clone();
-      void (async () => {
-        try {
-          const isStreaming = cloned.headers
-            .get("content-type")
-            ?.includes("text/event-stream");
-
-          let data: unknown;
-          if (isStreaming && cloned.body) {
-            // Parse SSE stream into chunks
-            const reader = cloned.body.getReader();
-            const decoder = new TextDecoder();
-            let buffer = "";
-            try {
-              while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                buffer += decoder.decode(value, { stream: true });
-              }
-            } finally {
-              reader.releaseLock();
-            }
-            const chunks: unknown[] = [];
-            for (const event of buffer.split("\n\n")) {
-              for (const line of event.split("\n")) {
-                if (line.startsWith("data: ") && line !== "data: [DONE]") {
-                  try {
-                    chunks.push(jsonParse(line.slice(6)));
-                  } catch {
-                    // Ignore parse errors
-                  }
-                }
-              }
-            }
-            data = { stream: true, chunks };
-          } else {
-            data = await cloned.json();
-          }
-
-          await fs.appendFile(
-            filePath,
-            jsonStringify({ type: "response", timestamp, data }) + "\n"
-          );
-        } catch {
-          // Best effort
-        }
-      })();
-    }
 
     return response;
   };

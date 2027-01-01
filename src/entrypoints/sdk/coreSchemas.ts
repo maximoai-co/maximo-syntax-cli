@@ -27,6 +27,19 @@ export const ModelUsageSchema = lazySchema(() =>
   })
 );
 
+// A9: totals per agent name ("main" is the top-level conversation).
+export const AgentUsageSchema = lazySchema(() =>
+  z.object({
+    runs: z.number(),
+    inputTokens: z.number(),
+    outputTokens: z.number(),
+    cacheReadInputTokens: z.number(),
+    cacheCreationInputTokens: z.number(),
+    costUSD: z.number(),
+    toolUses: z.number(),
+  })
+);
+
 // ============================================================================
 // Output Format Types
 // ============================================================================
@@ -1439,6 +1452,7 @@ export const SDKResultSuccessSchema = lazySchema(() =>
     total_cost_usd: z.number(),
     usage: NonNullableUsagePlaceholder(),
     modelUsage: z.record(z.string(), ModelUsageSchema()),
+    agentUsage: z.record(z.string(), AgentUsageSchema()).optional(),
     permission_denials: z.array(SDKPermissionDenialSchema()),
     structured_output: z.unknown().optional(),
     fast_mode_state: FastModeStateSchema().optional(),
@@ -1464,6 +1478,7 @@ export const SDKResultErrorSchema = lazySchema(() =>
     total_cost_usd: z.number(),
     usage: NonNullableUsagePlaceholder(),
     modelUsage: z.record(z.string(), ModelUsageSchema()),
+    agentUsage: z.record(z.string(), AgentUsageSchema()).optional(),
     permission_denials: z.array(SDKPermissionDenialSchema()),
     errors: z.array(z.string()),
     fast_mode_state: FastModeStateSchema().optional(),

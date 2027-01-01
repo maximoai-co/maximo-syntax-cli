@@ -1,9 +1,7 @@
-import { feature } from 'bun:bundle'
 import { randomBytes } from 'crypto'
 import { execa } from 'execa'
 import { homedir } from 'os'
 import { basename, extname, isAbsolute, join, resolve } from 'path'
-import { getFeatureValue_CACHED_MAY_BE_STALE } from '../services/analytics/growthbook.js'
 import { getImageProcessor } from '../tools/FileReadTool/imageProcessor.js'
 import { logForDebugging } from './debug.js'
 import { execFileNoThrowWithCwd } from './execFileNoThrow.js'
@@ -14,7 +12,7 @@ import {
 } from './imageResizer.js'
 import { logError } from './log.js'
 
-// Native NSPasteboard reader. GrowthBook gate tengu_collage_kaleidoscope is
+// Native NSPasteboard reader. GrowthBook gate maximo_collage_kaleidoscope is
 // a kill switch (default on). Falls through to osascript when off.
 // The gate string is inlined at each callsite INSIDE the feature() condition
 // — module-scope helpers are NOT tree-shaken (see docs/feature-gating.md).
@@ -187,23 +185,6 @@ export async function hasImageInClipboard(): Promise<boolean> {
   if (process.platform !== 'darwin') {
     return false
   }
-  if (
-    feature('NATIVE_CLIPBOARD_IMAGE') &&
-    getFeatureValue_CACHED_MAY_BE_STALE('tengu_collage_kaleidoscope', true)
-  ) {
-    // Native NSPasteboard check (~0.03ms warm). Fall through to osascript
-    // when the module/export is missing. Catch a throw too: it would surface
-    // as an unhandled rejection in useClipboardImageHint's setTimeout.
-    try {
-      const { getNativeModule } = await import('image-processor-napi')
-      const hasImage = getNativeModule()?.hasClipboardImage
-      if (hasImage) {
-        return hasImage()
-      }
-    } catch (e) {
-      logError(e as Error)
-    }
-  }
   const result = await execFileNoThrowWithCwd('osascript', [
     '-e',
     'the clipboard as «class PNGf»',
@@ -224,41 +205,6 @@ export async function getImageFromClipboard(): Promise<ImageWithDimensions | nul
   // unavailable, in which case the catch block falls through to osascript.
   // A `null` return means the bitmap flavor was unavailable, so copied Finder
   // files still fall through to the file-URL path.
-  if (
-    feature('NATIVE_CLIPBOARD_IMAGE') &&
-    process.platform === 'darwin' &&
-    getFeatureValue_CACHED_MAY_BE_STALE('tengu_collage_kaleidoscope', true)
-  ) {
-    try {
-      const { getNativeModule } = await import('image-processor-napi')
-      const readClipboard = getNativeModule()?.readClipboardImage
-      if (!readClipboard) {
-        throw new Error('native clipboard reader unavailable')
-      }
-      // Ask the native reader for the original resolution. The CLI preserves
-      // the returned PNG bytes instead of applying its previous 2000px cap.
-      const native = readClipboard(0x7fffffff, 0x7fffffff)
-      if (native) {
-        const buffer: Buffer = native.png
-        return {
-          base64: buffer.toString('base64'),
-          mediaType: 'image/png',
-          originalSizeBytes: buffer.length,
-          dimensions: {
-            originalWidth: native.originalWidth,
-            originalHeight: native.originalHeight,
-            displayWidth: native.width,
-            displayHeight: native.height,
-          },
-        }
-      }
-      // A copied Finder file has a file URL but no bitmap payload. Fall
-      // through so the portable path can resolve and read that image file.
-    } catch (e) {
-      logError(e as Error)
-      // Fall through to osascript fallback.
-    }
-  }
 
   const { commands, screenshotPath } = getClipboardCommands()
   try {

@@ -4,7 +4,7 @@ import { getOriginalCwd, getSessionId } from "../bootstrap/state.js";
 import { createBufferedWriter } from "./bufferedWriter.js";
 import { registerCleanup } from "./cleanupRegistry.js";
 import { logForDebugging } from "./debug.js";
-import { getMaximoConfigHomeDir, isEnvTruthy } from "./envUtils.js";
+import { getMaximoConfigHomeDir } from "./envUtils.js";
 import { getFsImplementation } from "./fsOperations.js";
 import { sanitizePath } from "./path.js";
 import { jsonStringify } from "./slowOperations.js";
@@ -25,22 +25,7 @@ export function getRecordFilePath(): string | null {
   if (recordingState.filePath !== null) {
     return recordingState.filePath;
   }
-  if (process.env.USER_TYPE !== "ant") {
-    return null;
-  }
-  if (!isEnvTruthy(process.env.MAXIMO_SYNTAX_TERMINAL_RECORDING)) {
-    return null;
-  }
-  // Record alongside the transcript.
-  // Each launch gets its own file so --continue produces multiple recordings.
-  const projectsDir = join(getMaximoConfigHomeDir(), "projects");
-  const projectDir = join(projectsDir, sanitizePath(getOriginalCwd()));
-  recordingState.timestamp = Date.now();
-  recordingState.filePath = join(
-    projectDir,
-    `${getSessionId()}-${recordingState.timestamp}.cast`
-  );
-  return recordingState.filePath;
+  return null;
 }
 
 export function _resetRecordingStateForTesting(): void {

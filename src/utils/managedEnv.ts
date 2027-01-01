@@ -1,3 +1,4 @@
+import { getEnv } from "./envAliases.js";
 import { isRemoteManagedSettingsEligible } from "../services/remoteManagedSettings/syncCache.js";
 import { clearCACertsCache } from "./caCerts.js";
 import { getGlobalConfig } from "./config.js";
@@ -22,12 +23,12 @@ import {
  * `maximo ssh` remote: ANTHROPIC_UNIX_SOCKET routes auth through a -R forwarded
  * socket to a local proxy, and the launcher sets a handful of placeholder auth
  * env vars that the remote's ~/.maximo settings.env MUST NOT clobber (see
- * isAnthropicAuthEnabled). Strip them from any settings-sourced env object.
+ * isAccountAuthEnabled). Strip them from any settings-sourced env object.
  */
 function withoutSSHTunnelVars(
   env: Record<string, string> | undefined
 ): Record<string, string> {
-  if (!env || !process.env.ANTHROPIC_UNIX_SOCKET) return env || {};
+  if (!env || !getEnv("MAXIMO_SYNTAX_UNIX_SOCKET")) return env || {};
   const {
     ANTHROPIC_UNIX_SOCKET: _1,
     ANTHROPIC_BASE_URL: _2,

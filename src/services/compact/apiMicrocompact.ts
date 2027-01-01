@@ -7,7 +7,6 @@ import { NOTEBOOK_EDIT_TOOL_NAME } from 'src/tools/NotebookEditTool/constants.js
 import { WEB_FETCH_TOOL_NAME } from 'src/tools/WebFetchTool/prompt.js'
 import { WEB_SEARCH_TOOL_NAME } from 'src/tools/WebSearchTool/prompt.js'
 import { SHELL_TOOL_NAMES } from 'src/utils/shell/shellToolUtils.js'
-import { isEnvTruthy } from '../../utils/envUtils.js'
 
 // docs: https://docs.google.com/document/d/1oCT4evvWTh3P6z-kcfNQwWTCxAhkoFndSaNS9Gm40uw/edit?tab=t.0
 
@@ -87,67 +86,5 @@ export function getAPIContextManagement(options?: {
   }
 
   // Tool clearing strategies are ant-only
-  if (process.env.USER_TYPE !== 'ant') {
-    return strategies.length > 0 ? { edits: strategies } : undefined
-  }
-
-  const useClearToolResults = isEnvTruthy(
-    process.env.USE_API_CLEAR_TOOL_RESULTS,
-  )
-  const useClearToolUses = isEnvTruthy(process.env.USE_API_CLEAR_TOOL_USES)
-
-  // If no tool clearing strategy is enabled, return early
-  if (!useClearToolResults && !useClearToolUses) {
-    return strategies.length > 0 ? { edits: strategies } : undefined
-  }
-
-  if (useClearToolResults) {
-    const triggerThreshold = process.env.API_MAX_INPUT_TOKENS
-      ? parseInt(process.env.API_MAX_INPUT_TOKENS)
-      : DEFAULT_MAX_INPUT_TOKENS
-    const keepTarget = process.env.API_TARGET_INPUT_TOKENS
-      ? parseInt(process.env.API_TARGET_INPUT_TOKENS)
-      : DEFAULT_TARGET_INPUT_TOKENS
-
-    const strategy: ContextEditStrategy = {
-      type: 'clear_tool_uses_20250919',
-      trigger: {
-        type: 'input_tokens',
-        value: triggerThreshold,
-      },
-      clear_at_least: {
-        type: 'input_tokens',
-        value: triggerThreshold - keepTarget,
-      },
-      clear_tool_inputs: TOOLS_CLEARABLE_RESULTS,
-    }
-
-    strategies.push(strategy)
-  }
-
-  if (useClearToolUses) {
-    const triggerThreshold = process.env.API_MAX_INPUT_TOKENS
-      ? parseInt(process.env.API_MAX_INPUT_TOKENS)
-      : DEFAULT_MAX_INPUT_TOKENS
-    const keepTarget = process.env.API_TARGET_INPUT_TOKENS
-      ? parseInt(process.env.API_TARGET_INPUT_TOKENS)
-      : DEFAULT_TARGET_INPUT_TOKENS
-
-    const strategy: ContextEditStrategy = {
-      type: 'clear_tool_uses_20250919',
-      trigger: {
-        type: 'input_tokens',
-        value: triggerThreshold,
-      },
-      clear_at_least: {
-        type: 'input_tokens',
-        value: triggerThreshold - keepTarget,
-      },
-      exclude_tools: TOOLS_CLEARABLE_USES,
-    }
-
-    strategies.push(strategy)
-  }
-
   return strategies.length > 0 ? { edits: strategies } : undefined
 }

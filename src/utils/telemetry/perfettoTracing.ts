@@ -22,18 +22,10 @@
  * 5. Open in ui.perfetto.dev to visualize
  */
 
-import { feature } from "bun:bundle";
-import { mkdirSync, writeFileSync } from "fs";
 import { mkdir, writeFile } from "fs/promises";
-import { dirname, join } from "path";
+import { dirname } from "path";
 import { getSessionId } from "../../bootstrap/state.js";
-import { registerCleanup } from "../cleanupRegistry.js";
 import { logForDebugging } from "../debug.js";
-import {
-  getMaximoConfigHomeDir,
-  isEnvDefinedFalsy,
-  isEnvTruthy,
-} from "../envUtils.js";
 import { errorMessage } from "../errors.js";
 import { djb2Hash } from "../hash.js";
 import { jsonStringify } from "../slowOperations.js";
@@ -257,81 +249,6 @@ export function initializePerfettoTracing(): void {
   );
 
   // Wrap in feature() for dead code elimination - entire block removed from external builds
-  if (feature("PERFETTO_TRACING")) {
-    if (!envValue || isEnvDefinedFalsy(envValue)) {
-      logForDebugging(
-        "[Perfetto] Tracing disabled (env var not set or disabled)"
-      );
-      return;
-    }
-
-    isEnabled = true;
-    startTimeMs = Date.now();
-
-    // Determine trace file path
-    if (isEnvTruthy(envValue)) {
-      const tracesDir = join(getMaximoConfigHomeDir(), "traces");
-      tracePath = join(tracesDir, `trace-${getSessionId()}.json`);
-    } else {
-      // Use the provided path
-      tracePath = envValue;
-    }
-
-    logForDebugging(
-      `[Perfetto] Tracing enabled, will write to: ${tracePath}, isEnabled=${isEnabled}`
-    );
-
-    // Start periodic full-trace write if MAXIMO_SYNTAX_PERFETTO_WRITE_INTERVAL_S is a positive integer
-    const intervalSec = parseInt(
-      process.env.MAXIMO_SYNTAX_PERFETTO_WRITE_INTERVAL_S ?? "",
-      10
-    );
-    if (intervalSec > 0) {
-      writeIntervalId = setInterval(() => {
-        void periodicWrite();
-      }, intervalSec * 1000);
-      // Don't let the interval keep the process alive on its own
-      if (writeIntervalId.unref) writeIntervalId.unref();
-      logForDebugging(
-        `[Perfetto] Periodic write enabled, interval: ${intervalSec}s`
-      );
-    }
-
-    // Start stale span cleanup interval
-    staleSpanCleanupId = setInterval(() => {
-      evictStaleSpans();
-      evictOldestEvents();
-    }, STALE_SPAN_CLEANUP_INTERVAL_MS);
-    if (staleSpanCleanupId.unref) staleSpanCleanupId.unref();
-
-    // Register cleanup to write final trace on exit
-    registerCleanup(async () => {
-      logForDebugging("[Perfetto] Cleanup callback invoked");
-      await writePerfettoTrace();
-    });
-
-    // Also register a beforeExit handler as a fallback
-    // This ensures the trace is written even if cleanup registry is not called
-    process.on("beforeExit", () => {
-      logForDebugging("[Perfetto] beforeExit handler invoked");
-      void writePerfettoTrace();
-    });
-
-    // Register a synchronous exit handler as a last resort
-    // This is the final fallback to ensure trace is written before process exits
-    process.on("exit", () => {
-      if (!traceWritten) {
-        logForDebugging(
-          "[Perfetto] exit handler invoked, writing trace synchronously"
-        );
-        writePerfettoTraceSync();
-      }
-    });
-
-    // Emit process metadata events for main process
-    const mainAgent = getCurrentAgentInfo();
-    emitProcessMetadata(mainAgent);
-  }
 }
 
 /**
@@ -960,29 +877,6 @@ function stopWriteInterval(): void {
 }
 
 /**
- * Force-close any remaining open spans at session end.
- */
-function closeOpenSpans(): void {
-  for (const [spanId, pending] of pendingSpans) {
-    const endTime = getTimestamp();
-    events.push({
-      name: pending.name,
-      cat: pending.category,
-      ph: "E",
-      ts: endTime,
-      pid: pending.agentInfo.processId,
-      tid: pending.agentInfo.threadId,
-      args: {
-        ...pending.args,
-        incomplete: true,
-        duration_ms: (endTime - pending.startTime) / 1000,
-      },
-    });
-    pendingSpans.delete(spanId);
-  }
-}
-
-/**
  * Write the full trace to disk.  Errors are logged but swallowed so that a
  * transient I/O problem does not crash the session — the next periodic tick
  * (or the final exit write) will retry with a complete snapshot.
@@ -999,76 +893,6 @@ async function periodicWrite(): Promise<void> {
   } catch (error) {
     logForDebugging(
       `[Perfetto] Periodic write failed: ${errorMessage(error)}`,
-      { level: "error" }
-    );
-  }
-}
-
-/**
- * Final async write: close open spans and write the complete trace.
- * Idempotent — sets `traceWritten` on success so subsequent calls are no-ops.
- */
-async function writePerfettoTrace(): Promise<void> {
-  if (!isEnabled || !tracePath || traceWritten) {
-    logForDebugging(
-      `[Perfetto] Skipping final write: isEnabled=${isEnabled}, tracePath=${tracePath}, traceWritten=${traceWritten}`
-    );
-    return;
-  }
-
-  stopWriteInterval();
-  closeOpenSpans();
-
-  logForDebugging(
-    `[Perfetto] writePerfettoTrace called: events=${events.length}`
-  );
-
-  try {
-    await mkdir(dirname(tracePath), { recursive: true });
-    await writeFile(tracePath, buildTraceDocument());
-    traceWritten = true;
-    logForDebugging(`[Perfetto] Trace finalized at: ${tracePath}`);
-  } catch (error) {
-    logForDebugging(
-      `[Perfetto] Failed to write final trace: ${errorMessage(error)}`,
-      { level: "error" }
-    );
-  }
-}
-
-/**
- * Final synchronous write (fallback for process 'exit' handler where async is forbidden).
- */
-function writePerfettoTraceSync(): void {
-  if (!isEnabled || !tracePath || traceWritten) {
-    logForDebugging(
-      `[Perfetto] Skipping final sync write: isEnabled=${isEnabled}, tracePath=${tracePath}, traceWritten=${traceWritten}`
-    );
-    return;
-  }
-
-  stopWriteInterval();
-  closeOpenSpans();
-
-  logForDebugging(
-    `[Perfetto] writePerfettoTraceSync called: events=${events.length}`
-  );
-
-  try {
-    const dir = dirname(tracePath);
-    // eslint-disable-next-line custom-rules/no-sync-fs -- Only called from process.on('exit') handler
-    mkdirSync(dir, { recursive: true });
-    // eslint-disable-next-line custom-rules/no-sync-fs, eslint-plugin-n/no-sync -- Required for process 'exit' handler which doesn't support async
-    writeFileSync(tracePath, buildTraceDocument());
-    traceWritten = true;
-    logForDebugging(
-      `[Perfetto] Trace finalized synchronously at: ${tracePath}`
-    );
-  } catch (error) {
-    logForDebugging(
-      `[Perfetto] Failed to write final trace synchronously: ${errorMessage(
-        error
-      )}`,
       { level: "error" }
     );
   }

@@ -9,7 +9,6 @@
  * - Cleanup on completion or abort
  */
 
-import { feature } from 'bun:bundle'
 import type { ContentBlockParam } from '@anthropic-ai/sdk/resources/messages.mjs'
 import { getSystemPrompt } from '../../constants/prompts.js'
 import { TEAMMATE_MESSAGE_TAG } from '../../constants/xml.js'
@@ -46,8 +45,6 @@ import {
 } from '../../tasks/LocalAgentTask/LocalAgentTask.js'
 import type { CustomAgentDefinition } from '../../tools/AgentTool/loadAgentsDir.js'
 import { runAgent } from '../../tools/AgentTool/runAgent.js'
-import { awaitClassifierAutoApproval } from '../../tools/BashTool/bashPermissions.js'
-import { BASH_TOOL_NAME } from '../../tools/BashTool/toolName.js'
 import { SEND_MESSAGE_TOOL_NAME } from '../../tools/SendMessageTool/constants.js'
 import { TASK_CREATE_TOOL_NAME } from '../../tools/TaskCreateTool/constants.js'
 import { TASK_GET_TOOL_NAME } from '../../tools/TaskGetTool/constants.js'
@@ -156,24 +153,6 @@ function createInProcessCanUseTool(
     // For bash commands, try classifier auto-approval before showing leader dialog.
     // Agents await the classifier result (rather than racing it against user
     // interaction like the main agent).
-    if (
-      feature('BASH_CLASSIFIER') &&
-      tool.name === BASH_TOOL_NAME &&
-      result.pendingClassifierCheck
-    ) {
-      const classifierDecision = await awaitClassifierAutoApproval(
-        result.pendingClassifierCheck,
-        abortController.signal,
-        toolUseContext.options.isNonInteractiveSession,
-      )
-      if (classifierDecision) {
-        return {
-          behavior: 'allow',
-          updatedInput: input as Record<string, unknown>,
-          decisionReason: classifierDecision,
-        }
-      }
-    }
 
     // Check if aborted before showing UI
     if (abortController.signal.aborted) {
@@ -497,7 +476,7 @@ export type InProcessRunnerConfig = {
   /** Short description of the task (used as summary for the initial prompt header) */
   description?: string
   /** request_id of the API call that spawned this teammate, for lineage
-   *  tracing on tengu_api_* events. */
+   *  tracing on maximo_api_* events. */
   invokingRequestId?: string
 }
 
@@ -946,13 +925,7 @@ export async function runInProcessTeammate(
 
       // Log agent memory loaded event for in-process teammates
       if (agentDefinition.memory) {
-        logEvent('tengu_agent_memory_loaded', {
-          ...(process.env.USER_TYPE === 'ant'
-            ? {
-                agent_type:
-                  agentDefinition.agentType as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-              }
-            : {}),
+        logEvent('maximo_agent_memory_loaded', {
           scope:
             agentDefinition.memory as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
           source:
@@ -1191,6 +1164,8 @@ export async function runInProcessTeammate(
               },
             ),
             isAsync: true,
+            // The user sets a teammate's mode (Shift+Tab); A3's cap doesn't apply.
+            capPermissionModeToParent: false,
             canShowPermissionPrompts: allowPermissionPrompts ?? true,
             forkContextMessages,
             querySource: 'agent:custom',

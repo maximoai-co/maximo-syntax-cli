@@ -10,13 +10,13 @@
  * - Configure OTEL_TRACES_EXPORTER (console, otlp, etc.)
  */
 
-import { feature } from "bun:bundle";
 import { context as otelContext, type Span, trace } from "@opentelemetry/api";
 import { AsyncLocalStorage } from "async_hooks";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/growthbook.js";
 import type { AssistantMessage, UserMessage } from "../../types/message.js";
-import { isEnvDefinedFalsy, isEnvTruthy } from "../envUtils.js";
+import { isEnvTruthy } from "../envUtils.js";
 import { getTelemetryAttributes } from "../telemetryAttributes.js";
+import { getAgentContext } from "../agentContext.js";
+import { isAgentTracingEnabled } from "./agentTracing.js";
 import {
   addBetaInteractionAttributes,
   addBetaLLMRequestAttributes,
@@ -47,6 +47,7 @@ export { isBetaTracingEnabled, type LLMRequestNewContext };
 type APIMessage = UserMessage | AssistantMessage;
 
 type SpanType =
+  | "agent"
   | "interaction"
   | "llm_request"
   | "tool"
@@ -73,6 +74,9 @@ const activeSpans = new Map<string, WeakRef<SpanContext>>();
 // need a strong reference to prevent GC from collecting the SpanContext before
 // the corresponding end* function retrieves it.
 const strongSpans = new Map<string, SpanContext>();
+// A9: one span per running sub-agent, by agent id. Spans started while that
+// agent's context is active (its model requests and tool calls) nest under it.
+const agentSpans = new Map<string, SpanContext>();
 let interactionSequence = 0;
 let _cleanupIntervalStarted = false;
 
@@ -124,20 +128,9 @@ function ensureCleanupInterval(): void {
  * Priority: env var override > ant build > GrowthBook gate
  */
 export function isEnhancedTelemetryEnabled(): boolean {
-  if (feature("ENHANCED_TELEMETRY_BETA")) {
-    const env =
-      process.env.MAXIMO_SYNTAX_ENHANCED_TELEMETRY_BETA ??
-      process.env.ENABLE_ENHANCED_TELEMETRY_BETA;
-    if (isEnvTruthy(env)) {
-      return true;
-    }
-    if (isEnvDefinedFalsy(env)) {
-      return false;
-    }
-    return (
-      process.env.USER_TYPE === "ant" ||
-      getFeatureValue_CACHED_MAY_BE_STALE("enhanced_telemetry_beta", false)
-    );
+  // A9: the agent tracing opt-in turns on the session spans it builds on.
+  if (isAgentTracingEnabled()) {
+    return true;
   }
   return false;
 }
@@ -147,6 +140,20 @@ export function isEnhancedTelemetryEnabled(): boolean {
  */
 function isAnyTracingEnabled(): boolean {
   return isEnhancedTelemetryEnabled() || isBetaTracingEnabled();
+}
+
+/** The running sub-agent's span, when agent tracing is on. */
+function currentAgentSpanCtx(): SpanContext | undefined {
+  if (agentSpans.size === 0) return undefined;
+  const agentId = getAgentContext()?.agentId;
+  return agentId ? agentSpans.get(agentId) : undefined;
+}
+
+/** GenAI attribute for the agent making a call, when it is a sub-agent. */
+function currentAgentNameAttr(): Record<string, string> {
+  const agentCtx = currentAgentSpanCtx();
+  const name = agentCtx?.attributes["gen_ai.agent.name"];
+  return typeof name === "string" ? { "gen_ai.agent.name": name } : {};
 }
 
 function getTracer() {
@@ -305,12 +312,16 @@ export function startLLMRequestSpan(
   }
 
   const tracer = getTracer();
-  const parentSpanCtx = interactionContext.getStore();
+  const parentSpanCtx = currentAgentSpanCtx() ?? interactionContext.getStore();
 
   const attributes = createSpanAttributes("llm_request", {
     model: model,
     "llm_request.context": parentSpanCtx ? "interaction" : "standalone",
     speed: fastMode ? "fast" : "normal",
+    // OpenTelemetry GenAI semantic conventions
+    "gen_ai.operation.name": "chat",
+    "gen_ai.request.model": model,
+    ...currentAgentNameAttr(),
   });
 
   const ctx = parentSpanCtx
@@ -435,6 +446,10 @@ export function endLLMRequestSpan(
       endAttributes["input_tokens"] = metadata.inputTokens;
     if (metadata.outputTokens !== undefined)
       endAttributes["output_tokens"] = metadata.outputTokens;
+    if (metadata.inputTokens !== undefined)
+      endAttributes["gen_ai.usage.input_tokens"] = metadata.inputTokens;
+    if (metadata.outputTokens !== undefined)
+      endAttributes["gen_ai.usage.output_tokens"] = metadata.outputTokens;
     if (metadata.cacheReadTokens !== undefined)
       endAttributes["cache_read_tokens"] = metadata.cacheReadTokens;
     if (metadata.cacheCreationTokens !== undefined)
@@ -492,10 +507,13 @@ export function startToolSpan(
   }
 
   const tracer = getTracer();
-  const parentSpanCtx = interactionContext.getStore();
+  const parentSpanCtx = currentAgentSpanCtx() ?? interactionContext.getStore();
 
   const attributes = createSpanAttributes("tool", {
     tool_name: toolName,
+    "gen_ai.operation.name": "execute_tool",
+    "gen_ai.tool.name": toolName,
+    ...currentAgentNameAttr(),
     ...toolAttributes,
   });
 
@@ -925,4 +943,81 @@ export function endHookSpan(
   spanContext.span.end();
   activeSpans.delete(spanId);
   strongSpans.delete(spanId);
+}
+
+/**
+ * A9: start the span for one sub-agent run. Called with the agent's own
+ * context active. No-op unless tracing is on.
+ */
+export function startAgentSpan(info: {
+  agentId: string;
+  agentName: string;
+  model: string;
+  description?: string;
+}): void {
+  if (!isAnyTracingEnabled() || agentSpans.has(info.agentId)) {
+    return;
+  }
+  const tracer = getTracer();
+  // The Agent tool call that started this agent, else the interaction.
+  const parentSpanCtx = toolContext.getStore() ?? interactionContext.getStore();
+  const attributes = createSpanAttributes("agent", {
+    "gen_ai.operation.name": "invoke_agent",
+    "gen_ai.agent.name": info.agentName,
+    "gen_ai.agent.id": info.agentId,
+    "gen_ai.request.model": info.model,
+    ...(info.description
+      ? { "gen_ai.agent.description": truncateContent(info.description).content }
+      : {}),
+  });
+  const ctx = parentSpanCtx
+    ? trace.setSpan(otelContext.active(), parentSpanCtx.span)
+    : otelContext.active();
+  const span = tracer.startSpan(
+    `invoke_agent ${info.agentName}`,
+    { attributes },
+    ctx,
+  );
+  agentSpans.set(info.agentId, {
+    span,
+    startTime: Date.now(),
+    attributes,
+  });
+}
+
+/** A9: end a sub-agent's span with its totals and how it ended. */
+export function endAgentSpan(
+  agentId: string,
+  result: {
+    outcome: "completed" | "error" | "aborted";
+    inputTokens?: number;
+    outputTokens?: number;
+    costUSD?: number;
+    toolUses?: number;
+    error?: string;
+  },
+): void {
+  const spanCtx = agentSpans.get(agentId);
+  if (!spanCtx) {
+    return;
+  }
+  agentSpans.delete(agentId);
+  const endAttributes: Record<string, string | number | boolean> = {
+    duration_ms: Date.now() - spanCtx.startTime,
+    "maximo.agent.outcome": result.outcome,
+  };
+  if (result.inputTokens !== undefined)
+    endAttributes["gen_ai.usage.input_tokens"] = result.inputTokens;
+  if (result.outputTokens !== undefined)
+    endAttributes["gen_ai.usage.output_tokens"] = result.outputTokens;
+  if (result.costUSD !== undefined)
+    endAttributes["maximo.agent.cost_usd"] = result.costUSD;
+  if (result.toolUses !== undefined)
+    endAttributes["maximo.agent.tool_uses"] = result.toolUses;
+  if (result.error) endAttributes["error.type"] = result.error.slice(0, 200);
+  spanCtx.span.setAttributes(endAttributes);
+  if (result.outcome === "error") {
+    spanCtx.span.setStatus({ code: 2, message: result.error?.slice(0, 200) });
+  }
+  spanCtx.span.end();
 }

@@ -1,4 +1,3 @@
-import { feature } from 'bun:bundle'
 import { microcompactMessages } from '../../services/compact/microCompact.js'
 import type { AppState } from '../../state/AppStateStore.js'
 import type { Tools, ToolUseContext } from '../../Tool.js'
@@ -11,7 +10,6 @@ import {
 import { formatTokens } from '../../utils/format.js'
 import { getMessagesAfterCompactBoundary } from '../../utils/messages.js'
 import { getSourceDisplayName } from '../../utils/settings/constants.js'
-import { plural } from '../../utils/stringUtils.js'
 
 /**
  * Shared data-collection path for `/context` (slash command) and the SDK
@@ -47,13 +45,6 @@ export async function collectContextData(
   } = context
 
   let apiView = getMessagesAfterCompactBoundary(messages)
-  if (feature('CONTEXT_COLLAPSE')) {
-    /* eslint-disable @typescript-eslint/no-require-imports */
-    const { projectView } =
-      require('../../services/contextCollapse/operations.js') as typeof import('../../services/contextCollapse/operations.js')
-    /* eslint-enable @typescript-eslint/no-require-imports */
-    apiView = projectView(apiView)
-  }
 
   const { messages: compactedMessages } = await microcompactMessages(apiView)
   const appState = getAppState()
@@ -110,41 +101,6 @@ function formatContextAsMarkdownTable(data: ContextData): string {
   // Context-collapse status. Always show when the runtime gate is on —
   // the user needs to know which strategy is managing their context
   // even before anything has fired.
-  if (feature('CONTEXT_COLLAPSE')) {
-    /* eslint-disable @typescript-eslint/no-require-imports */
-    const { getStats, isContextCollapseEnabled } =
-      require('../../services/contextCollapse/index.js') as typeof import('../../services/contextCollapse/index.js')
-    /* eslint-enable @typescript-eslint/no-require-imports */
-    if (isContextCollapseEnabled()) {
-      const s = getStats()
-      const { health: h } = s
-
-      const parts = []
-      if (s.collapsedSpans > 0) {
-        parts.push(
-          `${s.collapsedSpans} ${plural(s.collapsedSpans, 'span')} summarized (${s.collapsedMessages} messages)`,
-        )
-      }
-      if (s.stagedSpans > 0) parts.push(`${s.stagedSpans} staged`)
-      const summary =
-        parts.length > 0
-          ? parts.join(', ')
-          : h.totalSpawns > 0
-            ? `${h.totalSpawns} ${plural(h.totalSpawns, 'spawn')}, nothing staged yet`
-            : 'waiting for first trigger'
-      output += `**Context strategy:** collapse (${summary})\n`
-
-      if (h.totalErrors > 0) {
-        output += `**Collapse errors:** ${h.totalErrors}/${h.totalSpawns} spawns failed`
-        if (h.lastError) {
-          output += ` (last: ${h.lastError.slice(0, 80)})`
-        }
-        output += '\n'
-      } else if (h.emptySpawnWarningEmitted) {
-        output += `**Collapse idle:** ${h.totalEmptySpawns} consecutive empty runs\n`
-      }
-    }
-  }
   output += '\n'
 
   // Main categories table
@@ -200,34 +156,8 @@ function formatContextAsMarkdownTable(data: ContextData): string {
   }
 
   // System tools (ant-only)
-  if (
-    systemTools &&
-    systemTools.length > 0 &&
-    process.env.USER_TYPE === 'ant'
-  ) {
-    output += `### [ANT-ONLY] System Tools\n\n`
-    output += `| Tool | Tokens |\n`
-    output += `|------|--------|\n`
-    for (const tool of systemTools) {
-      output += `| ${tool.name} | ${formatTokens(tool.tokens)} |\n`
-    }
-    output += `\n`
-  }
 
   // System prompt sections (ant-only)
-  if (
-    systemPromptSections &&
-    systemPromptSections.length > 0 &&
-    process.env.USER_TYPE === 'ant'
-  ) {
-    output += `### [ANT-ONLY] System Prompt Sections\n\n`
-    output += `| Section | Tokens |\n`
-    output += `|---------|--------|\n`
-    for (const section of systemPromptSections) {
-      output += `| ${section.name} | ${formatTokens(section.tokens)} |\n`
-    }
-    output += `\n`
-  }
 
   // Custom agents
   if (agents.length > 0) {
@@ -289,37 +219,6 @@ function formatContextAsMarkdownTable(data: ContextData): string {
   }
 
   // Message breakdown (ant-only)
-  if (messageBreakdown && process.env.USER_TYPE === 'ant') {
-    output += `### [ANT-ONLY] Message Breakdown\n\n`
-    output += `| Category | Tokens |\n`
-    output += `|----------|--------|\n`
-    output += `| Tool calls | ${formatTokens(messageBreakdown.toolCallTokens)} |\n`
-    output += `| Tool results | ${formatTokens(messageBreakdown.toolResultTokens)} |\n`
-    output += `| Attachments | ${formatTokens(messageBreakdown.attachmentTokens)} |\n`
-    output += `| Assistant messages (non-tool) | ${formatTokens(messageBreakdown.assistantMessageTokens)} |\n`
-    output += `| User messages (non-tool-result) | ${formatTokens(messageBreakdown.userMessageTokens)} |\n`
-    output += `\n`
-
-    if (messageBreakdown.toolCallsByType.length > 0) {
-      output += `#### Top Tools\n\n`
-      output += `| Tool | Call Tokens | Result Tokens |\n`
-      output += `|------|-------------|---------------|\n`
-      for (const tool of messageBreakdown.toolCallsByType) {
-        output += `| ${tool.name} | ${formatTokens(tool.callTokens)} | ${formatTokens(tool.resultTokens)} |\n`
-      }
-      output += `\n`
-    }
-
-    if (messageBreakdown.attachmentsByType.length > 0) {
-      output += `#### Top Attachments\n\n`
-      output += `| Attachment | Tokens |\n`
-      output += `|------------|--------|\n`
-      for (const attachment of messageBreakdown.attachmentsByType) {
-        output += `| ${attachment.name} | ${formatTokens(attachment.tokens)} |\n`
-      }
-      output += `\n`
-    }
-  }
 
   return output
 }

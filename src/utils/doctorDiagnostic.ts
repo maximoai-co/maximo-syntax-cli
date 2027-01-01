@@ -65,7 +65,7 @@ export type DiagnosticInfo = {
   packageManager?: string;
   ripgrepStatus: {
     working: boolean;
-    mode: "system" | "builtin" | "embedded";
+    mode: "system" | "builtin" | "package" | "embedded" | "js-fallback";
     systemPath: string | null;
   };
 };
@@ -604,6 +604,13 @@ export async function getDoctorDiagnostic(): Promise<DiagnosticInfo> {
     systemPath:
       ripgrepStatusRaw.mode === "system" ? ripgrepStatusRaw.path : null,
   };
+
+  if (ripgrepStatus.mode === "js-fallback") {
+    warnings.push({
+      issue: "ripgrep was not found, so file search uses a slower built-in fallback",
+      fix: "Reinstall maximo-syntax-cli without --no-optional (it ships ripgrep through @vscode/ripgrep), or install ripgrep (rg) on your PATH",
+    });
+  }
 
   // Get package manager info if running from package manager
   const packageManager =

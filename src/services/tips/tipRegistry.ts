@@ -8,7 +8,6 @@ import {
 } from "src/utils/settings/settings.js";
 import { shouldOfferTerminalSetup } from "../../commands/terminalSetup/terminalSetup.js";
 import { color } from "../../components/design-system/color.js";
-import { shouldShowOverageCreditUpsell } from "../../components/LogoV2/OverageCreditUpsell.js";
 import { getShortcutDisplay } from "../../keybindings/shortcutFormat.js";
 import { isKairosCronEnabled } from "../../tools/ScheduleCronTool/prompt.js";
 import { is1PApiCustomer } from "../../utils/auth.js";
@@ -42,16 +41,7 @@ import {
   getCurrentSessionAgentColor,
   isCustomTitleEnabled,
 } from "../../utils/sessionStorage.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../analytics/growthbook.js";
-import {
-  formatGrantAmount,
-  getCachedOverageCreditGrant,
-} from "../api/overageCreditGrant.js";
-import {
-  checkCachedPassesEligibility,
-  formatCreditAmount,
-  getCachedReferrerReward,
-} from "../api/referral.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "../analytics/featureFlags.js";
 import { getSessionsSinceLastShown } from "./tipHistory.js";
 import type { Tip, TipContext } from "./types.js";
 
@@ -112,7 +102,6 @@ const externalTips: Tip[] = [
       )} twice to enable.`,
     cooldownSessions: 5,
     isRelevant: async () => {
-      if (process.env.USER_TYPE === "ant") return false;
       const config = getGlobalConfig();
       // Show to users who haven't used plan mode recently (7+ days)
       const daysSinceLastUse = config.lastPlanModeUse
@@ -406,13 +395,7 @@ const externalTips: Tip[] = [
   {
     id: "shift-tab",
     content: async () =>
-      process.env.USER_TYPE === "ant"
-        ? `Hit ${getShortcutDisplay(
-            "chat:cycleMode",
-            "Chat",
-            "shift+tab"
-          )} to cycle between default mode and auto mode`
-        : `Hit ${getShortcutDisplay(
+      `Hit ${getShortcutDisplay(
             "chat:cycleMode",
             "Chat",
             "shift+tab"
@@ -468,7 +451,6 @@ const externalTips: Tip[] = [
       )} twice to activate Plan Mode and plan with Maximo Opus.`,
     cooldownSessions: 2,
     async isRelevant() {
-      if (process.env.USER_TYPE === "ant") return false;
       const config = getGlobalConfig();
       const modelSetting = getUserSpecifiedModelSetting();
       const hasOpusPlanMode = modelSetting === "opusplan";
@@ -515,7 +497,7 @@ const externalTips: Tip[] = [
       const cmd = blue("/effort high");
       const variant = getFeatureValue_CACHED_MAY_BE_STALE<
         "off" | "copy_a" | "copy_b"
-      >("tengu_tide_elm", "off");
+      >("maximo_tide_elm", "off");
       return variant === "copy_b"
         ? `Use ${cmd} for better one-shot answers. Maximo thinks it through first.`
         : `Working on something tricky? ${cmd} gives better first answers`;
@@ -532,7 +514,7 @@ const externalTips: Tip[] = [
       if (persisted === "high" || persisted === "max") return false;
       return (
         getFeatureValue_CACHED_MAY_BE_STALE<"off" | "copy_a" | "copy_b">(
-          "tengu_tide_elm",
+          "maximo_tide_elm",
           "off"
         ) !== "off"
       );
@@ -544,7 +526,7 @@ const externalTips: Tip[] = [
       const blue = color("suggestion", ctx.theme);
       const variant = getFeatureValue_CACHED_MAY_BE_STALE<
         "off" | "copy_a" | "copy_b"
-      >("tengu_tern_alloy", "off");
+      >("maximo_tern_alloy", "off");
       return variant === "copy_b"
         ? `For big tasks, tell Maximo to ${blue(
             "use subagents"
@@ -558,7 +540,7 @@ const externalTips: Tip[] = [
       if (!is1PApiCustomer()) return false;
       return (
         getFeatureValue_CACHED_MAY_BE_STALE<"off" | "copy_a" | "copy_b">(
-          "tengu_tern_alloy",
+          "maximo_tern_alloy",
           "off"
         ) !== "off"
       );
@@ -570,7 +552,7 @@ const externalTips: Tip[] = [
       const blue = color("suggestion", ctx.theme);
       const variant = getFeatureValue_CACHED_MAY_BE_STALE<
         "off" | "copy_a" | "copy_b"
-      >("tengu_timber_lark", "off");
+      >("maximo_timber_lark", "off");
       return variant === "copy_b"
         ? `Use ${blue(
             "/loop 5m check the deploy"
@@ -585,73 +567,24 @@ const externalTips: Tip[] = [
       if (!isKairosCronEnabled()) return false;
       return (
         getFeatureValue_CACHED_MAY_BE_STALE<"off" | "copy_a" | "copy_b">(
-          "tengu_timber_lark",
+          "maximo_timber_lark",
           "off"
         ) !== "off"
       );
     },
   },
   {
-    id: "guest-passes",
-    content: async (ctx) => {
-      const maximo = color("maximo", ctx.theme);
-      const reward = getCachedReferrerReward();
-      return reward
-        ? `Share Maximo Syntax and earn ${claude(
-            formatCreditAmount(reward)
-          )} of extra usage · ${claude("/passes")}`
-        : `You have free guest passes to share · ${claude("/passes")}`;
-    },
-    cooldownSessions: 3,
-    isRelevant: async () => {
-      const config = getGlobalConfig();
-      if (config.hasVisitedPasses) {
-        return false;
-      }
-      const { eligible } = checkCachedPassesEligibility();
-      return eligible;
-    },
-  },
-  {
-    id: "overage-credit",
-    content: async (ctx) => {
-      const maximo = color("maximo", ctx.theme);
-      const info = getCachedOverageCreditGrant();
-      const amount = info ? formatGrantAmount(info) : null;
-      if (!amount) return "";
-      // Copy from "OC & Bulk Overages copy" doc (#5 — CLI Rotating tip)
-      return `${claude(
-        `${amount} in extra usage, on us`
-      )} · third-party apps · ${claude("/extra-usage")}`;
-    },
-    cooldownSessions: 3,
-    isRelevant: async () => shouldShowOverageCreditUpsell(),
-  },
-  {
     id: "feedback-command",
     content: async () => "Use /feedback to help us improve!",
     cooldownSessions: 15,
     async isRelevant() {
-      if (process.env.USER_TYPE === "ant") {
-        return false;
-      }
       const config = getGlobalConfig();
       return config.numStartups > 5;
     },
   },
 ];
 const internalOnlyTips: Tip[] =
-  process.env.USER_TYPE === "ant"
-    ? [
-        {
-          id: "important-maximomd",
-          content: async () =>
-            '[ANT-ONLY] Use "IMPORTANT:" prefix for must-follow MAXIMO.md rules',
-          cooldownSessions: 30,
-          isRelevant: async () => true,
-        },
-      ]
-    : [];
+  [];
 
 function getCustomTips(): Tip[] {
   const settings = getInitialSettings();

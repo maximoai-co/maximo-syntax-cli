@@ -3,5 +3,6 @@ dist/
 *.tsbuildinfo
 .env
 .env.*
+.maximo-profile.json
 .openclaude-profile.json
 reports/

@@ -11,16 +11,13 @@ import {
 import { randomUUID } from 'crypto'
 import { isEqual } from 'lodash-es'
 import { getOrCreateUserID } from '../../utils/config.js'
-import { logForDebugging } from '../../utils/debug.js'
 import { logError } from '../../utils/log.js'
 import { getPlatform, getWslVersion } from '../../utils/platform.js'
-import { jsonStringify } from '../../utils/slowOperations.js'
 import { profileCheckpoint } from '../../utils/startupProfiler.js'
 import { getCoreUserData } from '../../utils/user.js'
 import { isAnalyticsDisabled } from './config.js'
 import { FirstPartyEventLoggingExporter } from './firstPartyEventLoggingExporter.js'
-import type { GrowthBookUserAttributes } from './growthbook.js'
-import { getDynamicConfig_CACHED_MAY_BE_STALE } from './growthbook.js'
+import { getDynamicConfig_CACHED_MAY_BE_STALE } from './featureFlags.js'
 import { getEventMetadata } from './metadata.js'
 import { isSinkKilled } from './sinkKillswitch.js'
 
@@ -35,7 +32,7 @@ export type EventSamplingConfig = {
   }
 }
 
-const EVENT_SAMPLING_CONFIG_NAME = 'tengu_event_sampling_config'
+const EVENT_SAMPLING_CONFIG_NAME = 'maximo_event_sampling_config'
 /**
  * Get the event sampling configuration from GrowthBook.
  * Uses cached value if available, updates cache in background.
@@ -84,7 +81,7 @@ export function shouldSampleEvent(eventName: string): number | null {
   return Math.random() < sampleRate ? sampleRate : 0
 }
 
-const BATCH_CONFIG_NAME = 'tengu_1p_event_batch_config'
+const BATCH_CONFIG_NAME = 'maximo_1p_event_batch_config'
 type BatchConfig = {
   scheduledDelayMillis?: number
   maxExportBatchSize?: number
@@ -119,9 +116,6 @@ export async function shutdown1PEventLogging(): Promise<void> {
   }
   try {
     await firstPartyEventLoggerProvider.shutdown()
-    if (process.env.USER_TYPE === 'ant') {
-      logForDebugging('1P event logging: final shutdown complete')
-    }
   } catch {
     // Ignore shutdown errors
   }
@@ -150,7 +144,7 @@ export function is1PEventLoggingEnabled(): boolean {
  * This enriches the event with core metadata (model, session, env context, etc.)
  * at log time, similar to logEventToStatsig.
  *
- * @param eventName - Name of the event (e.g., 'tengu_api_query')
+ * @param eventName - Name of the event (e.g., 'maximo_api_query')
  * @param metadata - Additional metadata for the event (intentionally no strings, to avoid accidentally logging code/filepaths)
  */
 async function logEventTo1PAsync(
@@ -184,11 +178,6 @@ async function logEventTo1PAsync(
     }
 
     // Debug logging when debug mode is enabled
-    if (process.env.USER_TYPE === 'ant') {
-      logForDebugging(
-        `[ANT-ONLY] 1P event: ${eventName} ${jsonStringify(metadata, null, 0)}`,
-      )
-    }
 
     // Emit log record
     firstPartyEventLogger.emit({
@@ -199,9 +188,6 @@ async function logEventTo1PAsync(
     if (process.env.NODE_ENV === 'development') {
       throw e
     }
-    if (process.env.USER_TYPE === 'ant') {
-      logError(e as Error)
-    }
     // swallow
   }
 }
@@ -210,7 +196,7 @@ async function logEventTo1PAsync(
  * Log a 1st-party event for internal analytics.
  * Events are batched and exported to /api/event_logging/batch
  *
- * @param eventName - Name of the event (e.g., 'tengu_api_query')
+ * @param eventName - Name of the event (e.g., 'maximo_api_query')
  * @param metadata - Additional metadata for the event (intentionally no strings, to avoid accidentally logging code/filepaths)
  */
 export function logEventTo1P(
@@ -227,74 +213,6 @@ export function logEventTo1P(
 
   // Fire and forget - don't block on metadata enrichment
   void logEventTo1PAsync(firstPartyEventLogger, eventName, metadata)
-}
-
-/**
- * GrowthBook experiment event data for logging
- */
-export type GrowthBookExperimentData = {
-  experimentId: string
-  variationId: number
-  userAttributes?: GrowthBookUserAttributes
-  experimentMetadata?: Record<string, unknown>
-}
-
-// api.anthropic.com only serves the "production" GrowthBook environment
-// (see starling/starling/cli/cli.py DEFAULT_ENVIRONMENTS). Staging and
-// development environments are not exported to the prod API.
-function getEnvironmentForGrowthBook(): string {
-  return 'production'
-}
-
-/**
- * Log a GrowthBook experiment assignment event to 1P.
- * Events are batched and exported to /api/event_logging/batch
- *
- * @param data - GrowthBook experiment assignment data
- */
-export function logGrowthBookExperimentTo1P(
-  data: GrowthBookExperimentData,
-): void {
-  if (!is1PEventLoggingEnabled()) {
-    return
-  }
-
-  if (!firstPartyEventLogger || isSinkKilled('firstParty')) {
-    return
-  }
-
-  const userId = getOrCreateUserID()
-  const { accountUuid, organizationUuid } = getCoreUserData(true)
-
-  // Build attributes for GrowthbookExperimentEvent
-  const attributes = {
-    event_type: 'GrowthbookExperimentEvent',
-    event_id: randomUUID(),
-    experiment_id: data.experimentId,
-    variation_id: data.variationId,
-    ...(userId && { device_id: userId }),
-    ...(accountUuid && { account_uuid: accountUuid }),
-    ...(organizationUuid && { organization_uuid: organizationUuid }),
-    ...(data.userAttributes && {
-      session_id: data.userAttributes.sessionId,
-      user_attributes: jsonStringify(data.userAttributes),
-    }),
-    ...(data.experimentMetadata && {
-      experiment_metadata: jsonStringify(data.experimentMetadata),
-    }),
-    environment: getEnvironmentForGrowthBook(),
-  }
-
-  if (process.env.USER_TYPE === 'ant') {
-    logForDebugging(
-      `[ANT-ONLY] 1P GrowthBook experiment: ${data.experimentId} variation=${data.variationId}`,
-    )
-  }
-
-  firstPartyEventLogger.emit({
-    body: 'growthbook_experiment',
-    attributes,
-  })
 }
 
 const DEFAULT_LOGS_EXPORT_INTERVAL_MS = 10000
@@ -314,9 +232,6 @@ export function initialize1PEventLogging(): void {
   const enabled = is1PEventLoggingEnabled()
 
   if (!enabled) {
-    if (process.env.USER_TYPE === 'ant') {
-      logForDebugging('1P event logging not enabled')
-    }
     return
   }
 
@@ -324,7 +239,7 @@ export function initialize1PEventLogging(): void {
   // Uses cached value if available, refreshes in background
   const batchConfig = getBatchConfig()
   lastBatchConfig = batchConfig
-  profileCheckpoint('1p_event_after_growthbook_config')
+  profileCheckpoint('1p_event_after_flag_config')
 
   const scheduledDelayMillis =
     batchConfig.scheduledDelayMillis ||
@@ -415,11 +330,6 @@ export async function reinitialize1PEventLoggingIfConfigChanged(): Promise<void>
     return
   }
 
-  if (process.env.USER_TYPE === 'ant') {
-    logForDebugging(
-      `1P event logging: ${BATCH_CONFIG_NAME} changed, reinitializing`,
-    )
-  }
 
   const oldProvider = firstPartyEventLoggerProvider
   const oldLogger = firstPartyEventLogger

@@ -1,29 +1,37 @@
+import { getEnv } from "../../utils/envAliases.js";
 import { feature } from 'bun:bundle'
 import { getIsNonInteractiveSession } from '../../bootstrap/state.js'
-import { getFeatureValue_CACHED_MAY_BE_STALE } from '../../services/analytics/growthbook.js'
-import { isEnvTruthy } from '../../utils/envUtils.js'
+import { isEnvDefinedFalsy, isEnvTruthy } from '../../utils/envUtils.js'
+import { getInitialSettings } from '../../utils/settings/settings.js'
 import { MAXIMO_SYNTAX_GUIDE_AGENT } from './built-in/claudeCodeGuideAgent.js'
 import { EXPLORE_AGENT } from './built-in/exploreAgent.js'
 import { GENERAL_PURPOSE_AGENT } from './built-in/generalPurposeAgent.js'
 import { PLAN_AGENT } from './built-in/planAgent.js'
 import { STATUSLINE_SETUP_AGENT } from './built-in/statuslineSetup.js'
-import { VERIFICATION_AGENT } from './built-in/verificationAgent.js'
 import type { AgentDefinition } from './loadAgentsDir.js'
 
+/**
+ * A4: the read-only Explore (code search) and Plan (design) agents.
+ * Off by default while they're compared on Maximo's own models; turn them on
+ * with the explorePlanAgents setting or MAXIMO_SYNTAX_EXPLORE_PLAN_AGENTS=1
+ * (the variable wins).
+ */
 export function areExplorePlanAgentsEnabled(): boolean {
-  if (feature('BUILTIN_EXPLORE_PLAN_AGENTS')) {
-    // 3P default: true — Bedrock/Vertex keep agents enabled (matches pre-experiment
-    // external behavior). A/B test treatment sets false to measure impact of removal.
-    return getFeatureValue_CACHED_MAY_BE_STALE('tengu_amber_stoat', true)
+  const env = process.env.MAXIMO_SYNTAX_EXPLORE_PLAN_AGENTS
+  if (isEnvTruthy(env)) return true
+  if (isEnvDefinedFalsy(env)) return false
+  try {
+    return (getInitialSettings() as { explorePlanAgents?: boolean }).explorePlanAgents === true
+  } catch {
+    return false
   }
-  return false
 }
 
 export function getBuiltInAgents(): AgentDefinition[] {
   // Allow disabling all built-in agents via env var (useful for SDK users who want a blank slate)
   // Only applies in noninteractive mode (SDK/API usage)
   if (
-    isEnvTruthy(process.env.CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS) &&
+    isEnvTruthy(getEnv("MAXIMO_SYNTAX_AGENT_SDK_DISABLE_BUILTIN_AGENTS")) &&
     getIsNonInteractiveSession()
   ) {
     return []
@@ -61,12 +69,6 @@ export function getBuiltInAgents(): AgentDefinition[] {
     agents.push(MAXIMO_SYNTAX_GUIDE_AGENT)
   }
 
-  if (
-    feature('VERIFICATION_AGENT') &&
-    getFeatureValue_CACHED_MAY_BE_STALE('tengu_hive_evidence', false)
-  ) {
-    agents.push(VERIFICATION_AGENT)
-  }
 
   return agents
 }

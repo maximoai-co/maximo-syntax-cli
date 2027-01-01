@@ -1,16 +1,9 @@
-import { feature } from "bun:bundle";
 import { join } from "path";
 import { getFsImplementation } from "../utils/fsOperations.js";
 import { getAutoMemPath, isAutoMemoryEnabled } from "./paths.js";
 
-/* eslint-disable @typescript-eslint/no-require-imports */
-const teamMemPaths = feature("TEAMMEM")
-  ? (require("./teamMemPaths.js") as typeof import("./teamMemPaths.js"))
-  : null;
-
-import { getKairosActive, getOriginalCwd } from "../bootstrap/state.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../services/analytics/growthbook.js";
-/* eslint-enable @typescript-eslint/no-require-imports */
+import { getOriginalCwd } from "../bootstrap/state.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "../services/analytics/featureFlags.js";
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
@@ -104,12 +97,6 @@ export function truncateEntrypointContent(raw: string): EntrypointTruncation {
   };
 }
 
-/* eslint-disable @typescript-eslint/no-require-imports */
-const teamMemPrompts = feature("TEAMMEM")
-  ? (require("./teamMemPrompts.js") as typeof import("./teamMemPrompts.js"))
-  : null;
-/* eslint-enable @typescript-eslint/no-require-imports */
-
 /**
  * Shared guidance text appended to each memory directory prompt line.
  * Shipped because Maximo was burning turns on `ls`/`mkdir -p` before writing.
@@ -173,7 +160,7 @@ function logMemoryDirCounts(
           subdirCount++;
         }
       }
-      logEvent("tengu_memdir_loaded", {
+      logEvent("maximo_memdir_loaded", {
         ...baseMetadata,
         total_file_count: fileCount,
         total_subdir_count: subdirCount,
@@ -181,7 +168,7 @@ function logMemoryDirCounts(
     },
     () => {
       // Directory unreadable — log without counts
-      logEvent("tengu_memdir_loaded", baseMetadata);
+      logEvent("maximo_memdir_loaded", baseMetadata);
     }
   );
 }
@@ -367,64 +354,10 @@ export function buildMemoryPrompt(params: {
 }
 
 /**
- * Assistant-mode daily-log prompt. Gated behind feature('KAIROS').
- *
- * Assistant sessions are effectively perpetual, so the agent writes memories
- * append-only to a date-named log file rather than maintaining MEMORY.md as
- * a live index. A separate nightly /dream skill distills logs into topic
- * files + MEMORY.md. MEMORY.md is still loaded into context (via maximomd.ts)
- * as the distilled index — this prompt only changes where NEW memories go.
- */
-function buildAssistantDailyLogPrompt(skipIndex = false): string {
-  const memoryDir = getAutoMemPath();
-  // Describe the path as a pattern rather than inlining today's literal path:
-  // this prompt is cached by systemPromptSection('memory', ...) and NOT
-  // invalidated on date change. The model derives the current date from the
-  // date_change attachment (appended at the tail on midnight rollover) rather
-  // than the user-context message — the latter is intentionally left stale to
-  // preserve the prompt cache prefix across midnight.
-  const logPathPattern = join(memoryDir, "logs", "YYYY", "MM", "YYYY-MM-DD.md");
-
-  const lines: string[] = [
-    "# auto memory",
-    "",
-    `You have a persistent, file-based memory system found at: \`${memoryDir}\``,
-    "",
-    "This session is long-lived. As you work, record anything worth remembering by **appending** to today's daily log file:",
-    "",
-    `\`${logPathPattern}\``,
-    "",
-    "Substitute today's date (from `currentDate` in your context) for `YYYY-MM-DD`. When the date rolls over mid-session, start appending to the new day's file.",
-    "",
-    "Write each entry as a short timestamped bullet. Create the file (and parent directories) on first write if it does not exist. Do not rewrite or reorganize the log — it is append-only. A separate nightly process distills these logs into `MEMORY.md` and topic files.",
-    "",
-    "## What to log",
-    '- User corrections and preferences ("use bun, not npm"; "stop summarizing diffs")',
-    "- Facts about the user, their role, or their goals",
-    "- Project context that is not derivable from the code (deadlines, incidents, decisions and their rationale)",
-    "- Pointers to external systems (dashboards, Linear projects, Slack channels)",
-    "- Anything the user explicitly asks you to remember",
-    "",
-    ...WHAT_NOT_TO_SAVE_SECTION,
-    "",
-    ...(skipIndex
-      ? []
-      : [
-          `## ${ENTRYPOINT_NAME}`,
-          `\`${ENTRYPOINT_NAME}\` is the distilled index (maintained nightly from your logs) and is loaded into your context automatically. Read it for orientation, but do not edit it directly — record new information in today's log instead.`,
-          "",
-        ]),
-    ...buildSearchingPastContextSection(memoryDir),
-  ];
-
-  return lines.join("\n");
-}
-
-/**
  * Build the "Searching past context" section if the feature gate is enabled.
  */
 export function buildSearchingPastContextSection(autoMemDir: string): string[] {
-  if (!getFeatureValue_CACHED_MAY_BE_STALE("tengu_coral_fern", false)) {
+  if (!getFeatureValue_CACHED_MAY_BE_STALE("maximo_coral_fern", false)) {
     return [];
   }
   const projectDir = getProjectDir(getOriginalCwd());
@@ -471,22 +404,15 @@ export async function loadMemoryPrompt(): Promise<string | null> {
   const autoEnabled = isAutoMemoryEnabled();
 
   const skipIndex = getFeatureValue_CACHED_MAY_BE_STALE(
-    "tengu_moth_copse",
+    "maximo_moth_copse",
     false
   );
 
   // KAIROS daily-log mode takes precedence over TEAMMEM: the append-only
   // log paradigm does not compose with team sync (which expects a shared
   // MEMORY.md that both sides read + write). Gating on `autoEnabled` here
-  // means the !autoEnabled case falls through to the tengu_memdir_disabled
+  // means the !autoEnabled case falls through to the maximo_memdir_disabled
   // telemetry block below, matching the non-KAIROS path.
-  if (feature("KAIROS") && autoEnabled && getKairosActive()) {
-    logMemoryDirCounts(getAutoMemPath(), {
-      memory_type:
-        "auto" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-    });
-    return buildAssistantDailyLogPrompt(skipIndex);
-  }
 
   // Cowork injects memory-policy text via env var; thread into all builders.
   const coworkExtraGuidelines =
@@ -496,32 +422,6 @@ export async function loadMemoryPrompt(): Promise<string | null> {
       ? [coworkExtraGuidelines]
       : undefined;
 
-  if (feature("TEAMMEM")) {
-    if (teamMemPaths!.isTeamMemoryEnabled()) {
-      const autoDir = getAutoMemPath();
-      const teamDir = teamMemPaths!.getTeamMemPath();
-      // Harness guarantees these directories exist so the model can write
-      // without checking. The prompt text reflects this ("already exists").
-      // Only creating teamDir is sufficient: getTeamMemPath() is defined as
-      // join(getAutoMemPath(), 'team'), so recursive mkdir of the team dir
-      // creates the auto dir as a side effect. If the team dir ever moves
-      // out from under the auto dir, add a second ensureMemoryDirExists call
-      // for autoDir here.
-      await ensureMemoryDirExists(teamDir);
-      logMemoryDirCounts(autoDir, {
-        memory_type:
-          "auto" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      });
-      logMemoryDirCounts(teamDir, {
-        memory_type:
-          "team" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      });
-      return teamMemPrompts!.buildCombinedMemoryPrompt(
-        extraGuidelines,
-        skipIndex
-      );
-    }
-  }
 
   if (autoEnabled) {
     const autoDir = getAutoMemPath();
@@ -540,7 +440,7 @@ export async function loadMemoryPrompt(): Promise<string | null> {
     ).join("\n");
   }
 
-  logEvent("tengu_memdir_disabled", {
+  logEvent("maximo_memdir_disabled", {
     disabled_by_env_var: isEnvTruthy(
       process.env.MAXIMO_SYNTAX_DISABLE_AUTO_MEMORY
     ),
@@ -551,8 +451,8 @@ export async function loadMemoryPrompt(): Promise<string | null> {
   // Gate on the GB flag directly, not isTeamMemoryEnabled() — that function
   // checks isAutoMemoryEnabled() first, which is definitionally false in this
   // branch. We want "was this user in the team-memory cohort at all."
-  if (getFeatureValue_CACHED_MAY_BE_STALE("tengu_herring_clock", false)) {
-    logEvent("tengu_team_memdir_disabled", {});
+  if (getFeatureValue_CACHED_MAY_BE_STALE("maximo_herring_clock", false)) {
+    logEvent("maximo_team_memdir_disabled", {});
   }
   return null;
 }

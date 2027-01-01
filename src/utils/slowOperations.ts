@@ -1,4 +1,3 @@
-import { feature } from 'bun:bundle'
 import type { WriteFileOptions } from 'fs'
 import {
   closeSync,
@@ -36,9 +35,6 @@ const SLOW_OPERATION_THRESHOLD_MS = (() => {
   }
   if (process.env.NODE_ENV === 'development') {
     return 20
-  }
-  if (process.env.USER_TYPE === 'ant') {
-    return 300
   }
   return Infinity
 })()
@@ -126,15 +122,6 @@ class AntSlowLogger {
 
 const NOOP_LOGGER: Disposable = { [Symbol.dispose]() {} }
 
-// Must be regular functions (not arrows) to access `arguments`
-function slowLoggingAnt(
-  _strings: TemplateStringsArray,
-  ..._values: unknown[]
-): AntSlowLogger {
-  // eslint-disable-next-line prefer-rest-params
-  return new AntSlowLogger(arguments)
-}
-
 function slowLoggingExternal(): Disposable {
   return NOOP_LOGGER
 }
@@ -154,7 +141,7 @@ function slowLoggingExternal(): Disposable {
  */
 export const slowLogging: {
   (strings: TemplateStringsArray, ...values: unknown[]): Disposable
-} = feature('SLOW_OPERATION_LOGGING') ? slowLoggingAnt : slowLoggingExternal
+} = slowLoggingExternal
 
 // --- Wrapped operations ---
 

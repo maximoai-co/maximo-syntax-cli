@@ -1,4 +1,4 @@
-import { getFeatureValue_CACHED_MAY_BE_STALE } from '../../services/analytics/growthbook.js'
+import { getFeatureValue_CACHED_MAY_BE_STALE } from '../../services/analytics/featureFlags.js'
 import { isLeanPromptEnabled } from '../../utils/leanPrompt.js'
 import { getSubscriptionType } from '../../utils/auth.js'
 import { hasEmbeddedSearchTools } from '../../utils/embeddedTools.js'
@@ -10,6 +10,7 @@ import { FILE_READ_TOOL_NAME } from '../FileReadTool/prompt.js'
 import { FILE_WRITE_TOOL_NAME } from '../FileWriteTool/prompt.js'
 import { GLOB_TOOL_NAME } from '../GlobTool/prompt.js'
 import { SEND_MESSAGE_TOOL_NAME } from '../SendMessageTool/constants.js'
+import { canContinueAgents } from './agentContinuation.js'
 import { AGENT_TOOL_NAME } from './constants.js'
 import {
   formatSubagentDelegationCatalog,
@@ -68,7 +69,7 @@ export function shouldInjectAgentListInMessages(): boolean {
   if (isEnvTruthy(process.env.MAXIMO_SYNTAX_AGENT_LIST_IN_MESSAGES)) return true
   if (isEnvDefinedFalsy(process.env.MAXIMO_SYNTAX_AGENT_LIST_IN_MESSAGES))
     return false
-  return getFeatureValue_CACHED_MAY_BE_STALE('tengu_agent_list_attach', false)
+  return getFeatureValue_CACHED_MAY_BE_STALE('maximo_agent_list_attach', false)
 }
 
 export async function getPrompt(
@@ -351,7 +352,7 @@ ${catalogText}
 
 Usage notes:${concurrencyNote}
 - The agent returns one message that the user does not see; summarise what matters for them.${bg}
-- To continue an agent, use ${SEND_MESSAGE_TOOL_NAME} with its ID or name as \`to\`; it keeps its context. ${forkEnabled ? 'A fresh agent (with subagent_type) starts without context: give it the whole task.' : 'Each new Agent call starts fresh: give it the whole task.'}
+- ${canContinueAgents() ? `To continue an agent, use ${SEND_MESSAGE_TOOL_NAME} with its ID or name as \`to\`; it keeps its context. ` : ''}${forkEnabled ? 'A fresh agent (with subagent_type) starts without context: give it the whole task.' : 'Each new Agent call starts fresh: give it the whole task.'}
 - Say whether you want code written or research only. Use agents whose description says "proactively" without being asked; "in parallel" means one message with several ${AGENT_TOOL_NAME} calls.
 - isolation: "worktree" gives the agent its own git worktree.${teammateNote}${whenToForkSection}
 ${leanModels}
@@ -375,16 +376,14 @@ Usage notes:
 - **Foreground vs background**: Use foreground (default) when you need the agent's results before you can proceed — e.g., research agents whose findings inform your next steps. Use background when you have genuinely independent work to do in parallel.`
       : ''
   }
-- To continue a previously spawned agent, use ${SEND_MESSAGE_TOOL_NAME} with the agent's ID or name as the \`to\` field. The agent resumes with its full context preserved. ${forkEnabled ? 'Each fresh Agent invocation with a subagent_type starts without context — provide a complete task description.' : 'Each Agent invocation starts fresh — provide a complete task description.'}
+- ${canContinueAgents() ? `To continue a previously spawned agent, use ${SEND_MESSAGE_TOOL_NAME} with the agent's ID or name as the \`to\` field. The agent resumes with its full context preserved. ` : ''}${forkEnabled ? 'Each fresh Agent invocation with a subagent_type starts without context — provide a complete task description.' : 'Each Agent invocation starts fresh — provide a complete task description.'}
 - The agent's outputs should generally be trusted
 - Clearly tell the agent whether you expect it to write code or just to do research (search, file reads, web fetches, etc.)${forkEnabled ? '' : ", since it is not aware of the user's intent"}
 - If the agent description mentions that it should be used proactively, then you should try your best to use it without the user having to ask for it first. Use your judgement.
 - If the user specifies that they want you to run agents "in parallel", you MUST send a single message with multiple ${AGENT_TOOL_NAME} tool use content blocks. For example, if you need to launch both a build-validator agent and a test-runner agent in parallel, send a single message with both tool calls.
 - You can optionally set \`model\` to a slug from the live catalog (or \`inherit\`) and \`effort\` to a level listed for that model. Omit both to inherit the parent conversation's model and effort.
 - You can optionally set \`isolation: "none"\` (default, shared workspace) or \`isolation: "worktree"\` to run the agent in a temporary git worktree, giving it an isolated copy of the repository. The worktree is automatically cleaned up if the agent makes no changes; if changes are made, the worktree path and branch are returned in the result. Do not pass any isolation value other than \`"none"\` or \`"worktree"\`.${
-    process.env.USER_TYPE === 'ant'
-      ? `\n- You can set \`isolation: "remote"\` to run the agent in a remote CCR environment. This is always a background task; you'll be notified when it completes. Use for long-running tasks that need a fresh sandbox.`
-      : ''
+    ''
   }${
     isInProcessTeammate()
       ? `

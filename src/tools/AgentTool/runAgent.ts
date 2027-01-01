@@ -1,4 +1,23 @@
-import { feature } from "bun:bundle";
+import { getAgentRunUsage, recordAgentStart } from "../../utils/agentUsage.js";
+import {
+  endAgentSpan,
+  startAgentSpan,
+} from "../../utils/telemetry/sessionTracing.js";
+import { markMaxTurnsReached } from "./agentOutcome.js";
+import {
+  effectiveAgentPermissionMode,
+  isPermissionModeCapped,
+  uncappedAgentPermissionMode,
+} from "./agentPermissions.js";
+import {
+  agentSlots,
+  BudgetTracker,
+  describeBudgetStop,
+  getAgentLimits,
+  markBudgetStop,
+  resolveBudget,
+  resolveMaxTurns,
+} from "./agentLimits.js";
 import type { UUID } from "crypto";
 import { randomUUID } from "crypto";
 import uniqBy from "lodash-es/uniqBy.js";
@@ -17,9 +36,7 @@ import type { QuerySource } from "../../constants/querySource.js";
 import { getSystemContext, getUserContext } from "../../context.js";
 import type { CanUseToolFn } from "../../hooks/useCanUseTool.js";
 import { query } from "../../query.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/growthbook.js";
-import { getDumpPromptsPath } from "../../services/api/dumpPrompts.js";
-import { cleanupAgentTracking } from "../../services/api/promptCacheBreakDetection.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/featureFlags.js";
 import {
   connectToServer,
   fetchToolsForClient,
@@ -46,7 +63,6 @@ import type {
 } from "../../types/message.js";
 import { createAttachmentMessage } from "../../utils/attachments.js";
 import { AbortError } from "../../utils/errors.js";
-import { getDisplayPath } from "../../utils/file.js";
 import {
   cloneFileStateCache,
   createFileStateCacheWithSizeLimit,
@@ -62,6 +78,8 @@ import { executeSubagentStartHooks } from "../../utils/hooks.js";
 import { createUserMessage } from "../../utils/messages.js";
 import { getAgentModel } from "../../utils/model/agent.js";
 import { resolveAppliedEffort, type EffortValue } from "../../utils/effort.js";
+import { resolveAgentThinkingConfig } from "./agentThinking.js";
+import { canStartAgentsAtDepth, getCurrentAgentDepth } from "./agentNesting.js";
 import {
   clearAgentTranscriptSubdir,
   recordSidechainTranscript,
@@ -270,8 +288,12 @@ export async function* runAgent({
   worktreePath,
   description,
   effort,
+  thinking: callThinking,
   transcriptSubdir,
   onQueryProgress,
+  onStreamEvent,
+  applyAgentLimits,
+  capPermissionModeToParent = true,
 }: {
   agentDefinition: AgentDefinition;
   promptMessages: Message[];
@@ -294,6 +316,9 @@ export async function* runAgent({
   /** Optional reasoning effort override from the Agent tool call. Takes
    * precedence over the agent definition and the parent session effort. */
   effort?: EffortValue;
+  /** A12: turn thinking on or off for this call (default: the agent's
+   * `thinking` setting, otherwise off). */
+  thinking?: boolean;
   maxTurns?: number;
   /** Preserve toolUseResult on messages for subagents with viewable transcripts */
   preserveToolUseResults?: boolean;
@@ -334,6 +359,17 @@ export async function* runAgent({
    * during long single-block streams (e.g. thinking) where no assistant
    * message is yielded for >60s. */
   onQueryProgress?: () => void;
+  /** A9: receives the agent's raw stream events (text deltas and the
+   * events around them) when its text is streamed to the parent. */
+  onStreamEvent?: (event: unknown) => void;
+  /** A2: apply the sub-agent limits (overall cap, default turn limit,
+   * budgets). Set by the Agent tool and resume; other callers (skills,
+   * teammates, background helpers) keep their own behaviour. */
+  applyAgentLimits?: boolean;
+  /** A3: keep the agent's permissionMode at or below its parent's. On by
+   * default; in-process teammates turn it off because the user sets their
+   * mode directly. */
+  capPermissionModeToParent?: boolean;
 }): AsyncGenerator<Message, void> {
   // Track subagent usage for feature discovery
 
@@ -367,13 +403,6 @@ export async function* runAgent({
   }
 
   // Log API calls path for subagents (ant-only)
-  if (process.env.USER_TYPE === "ant") {
-    logForDebugging(
-      `[Subagent ${agentDefinition.agentType}] API calls: ${getDisplayPath(
-        getDumpPromptsPath(agentId)
-      )}`
-    );
-  }
 
   // Handle message forking for context sharing
   // Filter out incomplete tool calls from parent messages to avoid API errors
@@ -396,11 +425,11 @@ export async function* runAgent({
   // MAXIMO.md — the main agent has full context and interprets their output.
   // Dropping claudeMd here saves ~5-15 Gtok/week across 34M+ Explore spawns.
   // Explicit override.userContext from callers is preserved untouched.
-  // Kill-switch defaults true; flip tengu_slim_subagent_maximomd=false to revert.
+  // Kill-switch defaults true; flip maximo_slim_subagent_maximomd=false to revert.
   const shouldOmitMaximoMd =
     agentDefinition.omitMaximoMd &&
     !override?.userContext &&
-    getFeatureValue_CACHED_MAY_BE_STALE("tengu_slim_subagent_maximomd", true);
+    getFeatureValue_CACHED_MAY_BE_STALE("maximo_slim_subagent_maximomd", true);
   const { claudeMd: _omittedMaximoMd, ...userContextNoMaximoMd } =
     baseUserContext;
   const resolvedUserContext = shouldOmitMaximoMd
@@ -419,27 +448,38 @@ export async function* runAgent({
       ? systemContextNoGit
       : baseSystemContext;
 
-  // Override permission mode if agent defines one
-  // However, don't override if parent is in bypassPermissions or acceptEdits mode - those should always take precedence
+  // Override permission mode if agent defines one.
+  // A parent in bypassPermissions, acceptEdits or auto keeps its mode. Under
+  // any other parent mode the agent may narrow it but never widen it (A3):
+  // an agent asking for bypassPermissions under a default-mode parent runs in
+  // default mode.
   // For async agents, also set shouldAvoidPermissionPrompts since they can't show UI
   const agentPermissionMode = agentDefinition.permissionMode;
+  if (
+    capPermissionModeToParent &&
+    isPermissionModeCapped(permissionMode, agentPermissionMode)
+  ) {
+    logForDebugging(
+      `[Agent: ${agentDefinition.agentType}] asked for permissionMode '${agentPermissionMode}', above its parent's '${permissionMode}'; running in '${permissionMode}'`
+    );
+  }
   const agentGetAppState = () => {
     const state = toolUseContext.getAppState();
     let toolPermissionContext = state.toolPermissionContext;
 
-    // Override permission mode if agent defines one (unless parent is bypassPermissions, acceptEdits, or auto)
-    if (
-      agentPermissionMode &&
-      state.toolPermissionContext.mode !== "bypassPermissions" &&
-      state.toolPermissionContext.mode !== "acceptEdits" &&
-      !(
-        feature("TRANSCRIPT_CLASSIFIER") &&
-        state.toolPermissionContext.mode === "auto"
-      )
-    ) {
+    const mode = capPermissionModeToParent
+      ? effectiveAgentPermissionMode(
+          state.toolPermissionContext.mode,
+          agentPermissionMode
+        )
+      : uncappedAgentPermissionMode(
+          state.toolPermissionContext.mode,
+          agentPermissionMode
+        );
+    if (mode !== state.toolPermissionContext.mode) {
       toolPermissionContext = {
         ...toolPermissionContext,
-        mode: agentPermissionMode,
+        mode,
       };
     }
 
@@ -511,9 +551,21 @@ export async function* runAgent({
     };
   };
 
-  const resolvedTools = useExactTools
-    ? availableTools
-    : resolveAgentTools(agentDefinition, availableTools, isAsync).resolvedTools;
+  // A13: an agent may start agents of its own only while it is shallower
+  // than maxAgentDepth (default 1: only the main conversation does).
+  const allowAgentTool = canStartAgentsAtDepth(getCurrentAgentDepth());
+  const resolvedAgentTools = useExactTools
+    ? undefined
+    : resolveAgentTools(
+        agentDefinition,
+        availableTools,
+        isAsync,
+        false,
+        allowAgentTool
+      );
+  const resolvedTools = resolvedAgentTools
+    ? resolvedAgentTools.resolvedTools
+    : availableTools;
 
   const additionalWorkingDirectories = Array.from(
     appState.toolPermissionContext.additionalWorkingDirectories.keys()
@@ -692,13 +744,28 @@ export async function* runAgent({
     mainLoopModel: resolvedAgentModel,
     // For fork children (useExactTools), inherit thinking config to match the
     // parent's API request prefix for prompt cache hits. For regular
-    // sub-agents, disable thinking to control output token costs.
+    // sub-agents, thinking stays off unless the call or the agent's
+    // `thinking` setting turns it on (A12).
     thinkingConfig: useExactTools
       ? toolUseContext.options.thinkingConfig
-      : { type: "disabled" as const },
+      : resolveAgentThinkingConfig({
+          callThinking,
+          definitionThinking: agentDefinition.thinking,
+          effort:
+            effort ??
+            agentDefinition.effort ??
+            toolUseContext.getAppState().effortValue,
+        }),
     mcpClients: mergedMcpClients,
     mcpResources: toolUseContext.options.mcpResources,
-    agentDefinitions: toolUseContext.options.agentDefinitions,
+    // A13: a nested agent's Agent(type-a, type-b) limits what it may start.
+    agentDefinitions:
+      allowAgentTool && resolvedAgentTools
+        ? {
+            ...toolUseContext.options.agentDefinitions,
+            allowedAgentTypes: resolvedAgentTools.allowedAgentTypes,
+          }
+        : toolUseContext.options.agentDefinitions,
     // Fork children (useExactTools path) need querySource on context.options
     // for the recursive-fork guard at AgentTool.tsx call() — it checks
     // options.querySource === 'agent:builtin:fork'. This survives autocompact
@@ -760,7 +827,48 @@ export async function* runAgent({
   // Track the last recorded message UUID for parent chain continuity
   let lastRecordedUuid: UUID | null = initialMessages.at(-1)?.uuid ?? null;
 
+  // A2: limits. A sub-agent started by another sub-agent doesn't take a slot,
+  // so a parent waiting on its child can't deadlock the cap.
+  const limits = applyAgentLimits ? getAgentLimits() : undefined;
+  const effectiveMaxTurns = limits
+    ? resolveMaxTurns(maxTurns, agentDefinition.maxTurns, limits.defaultMaxTurns)
+    : maxTurns ?? agentDefinition.maxTurns;
+  const budget = limits
+    ? new BudgetTracker(
+        resolveBudget(agentDefinition, limits),
+        resolvedAgentModel
+      )
+    : undefined;
+  let releaseSlot: (() => void) | undefined;
+  let pendingBudgetStop: ReturnType<BudgetTracker["observe"]>;
+  const openToolCalls = new Set<string>();
+
+  // A9: per-agent usage and the optional agent span.
+  recordAgentStart(agentId, agentDefinition.agentType, resolvedAgentModel);
+  startAgentSpan({
+    agentId,
+    agentName: agentDefinition.agentType,
+    model: resolvedAgentModel,
+    description,
+  });
+  let agentFinished = false;
+  let agentError: unknown;
+
   try {
+    if (limits && !toolUseContext.agentId) {
+      if (
+        limits.maxConcurrent > 0 &&
+        agentSlots.active >= limits.maxConcurrent
+      ) {
+        logForDebugging(
+          `[Agent: ${agentDefinition.agentType}] waiting for a free slot (${agentSlots.active} of ${limits.maxConcurrent} sub-agents running)`
+        );
+      }
+      releaseSlot = await agentSlots.acquire(
+        limits.maxConcurrent,
+        agentAbortController.signal
+      );
+    }
     for await (const message of query({
       messages: initialMessages,
       systemPrompt: agentSystemPrompt,
@@ -769,9 +877,12 @@ export async function* runAgent({
       canUseTool,
       toolUseContext: agentToolUseContext,
       querySource,
-      maxTurns: maxTurns ?? agentDefinition.maxTurns,
+      maxTurns: effectiveMaxTurns,
     })) {
       onQueryProgress?.();
+      if (onStreamEvent && message.type === "stream_event") {
+        onStreamEvent(message.event);
+      }
       // Forward subagent API request starts to parent's metrics display
       // so TTFT/OTPS update during subagent execution.
       if (
@@ -787,6 +898,7 @@ export async function* runAgent({
       if (message.type === "attachment") {
         // Handle max turns reached signal from query.ts
         if (message.attachment.type === "max_turns_reached") {
+          markMaxTurnsReached(agentId, message.attachment.maxTurns);
           logForDebugging(
             `[Agent
 : $
@@ -819,6 +931,25 @@ export async function* runAgent({
         }
         yield message;
       }
+
+      // A2: stop at the first budget crossed; the work so far is returned
+      // as a partial result, the same way as the turn limit.
+      // A step that asked for tools finishes first (its results arrive as the
+      // next message), so the transcript never ends on an unanswered call.
+      if (budget?.enabled) {
+        pendingBudgetStop ??= budget.observe(
+          message as Parameters<BudgetTracker["observe"]>[0]
+        );
+        const stop = pendingBudgetStop;
+        trackOpenToolCalls(message, openToolCalls);
+        if (stop && openToolCalls.size === 0) {
+          markBudgetStop(agentId, stop);
+          logForDebugging(
+            `[Agent: ${agentDefinition.agentType}] stopped at ${describeBudgetStop(stop)}`
+          );
+          break;
+        }
+      }
     }
 
     if (agentAbortController.signal.aborted) {
@@ -829,7 +960,34 @@ export async function* runAgent({
     if (isBuiltInAgent(agentDefinition) && agentDefinition.callback) {
       agentDefinition.callback();
     }
+    agentFinished = true;
+  } catch (error) {
+    agentError = error;
+    throw error;
   } finally {
+    {
+      const usage = getAgentRunUsage(agentId);
+      const aborted =
+        agentAbortController.signal.aborted || agentError instanceof AbortError;
+      endAgentSpan(agentId, {
+        outcome: agentFinished
+          ? "completed"
+          : agentError && !aborted
+            ? "error"
+            : "aborted",
+        inputTokens: usage?.inputTokens,
+        outputTokens: usage?.outputTokens,
+        costUSD: usage?.costUSD,
+        toolUses: usage?.toolUses,
+        error:
+          agentError && !aborted
+            ? agentError instanceof Error
+              ? agentError.name
+              : "error"
+            : undefined,
+      });
+    }
+    releaseSlot?.();
     // Clean up agent-specific MCP servers (runs on normal completion, abort, or error)
     await mcpCleanup();
     // Clean up agent's session hooks
@@ -837,9 +995,6 @@ export async function* runAgent({
       clearSessionHooks(rootSetAppState, agentId);
     }
     // Clean up prompt cache tracking state for this agent
-    if (feature("PROMPT_CACHE_BREAK_DETECTION")) {
-      cleanupAgentTracking(agentId);
-    }
     // Release cloned file state cache memory
     agentToolUseContext.readFileState.clear();
     // Release the cloned fork context messages
@@ -865,17 +1020,31 @@ export async function* runAgent({
       toolUseContext.getAppState,
       rootSetAppState
     );
-    /* eslint-disable @typescript-eslint/no-require-imports */
-    if (feature("MONITOR_TOOL")) {
-      const mcpMod =
-        require("../../tasks/MonitorMcpTask/MonitorMcpTask.js") as typeof import("../../tasks/MonitorMcpTask/MonitorMcpTask.js");
-      mcpMod.killMonitorMcpTasksForAgent(
-        agentId,
-        toolUseContext.getAppState,
-        rootSetAppState
-      );
+  }
+}
+
+/**
+ * A2: keeps the ids of tool calls that have no result yet, so a budget stop
+ * waits for the step's results instead of leaving calls unanswered.
+ */
+export function trackOpenToolCalls(message: Message, open: Set<string>): void {
+  const content = (message as { message?: { content?: unknown } }).message
+    ?.content;
+  if (!Array.isArray(content)) return;
+  for (const block of content as Array<{
+    type?: string;
+    id?: string;
+    tool_use_id?: string;
+  }>) {
+    if (message.type === "assistant" && block.type === "tool_use" && block.id) {
+      open.add(block.id);
+    } else if (
+      message.type === "user" &&
+      block.type === "tool_result" &&
+      block.tool_use_id
+    ) {
+      open.delete(block.tool_use_id);
     }
-    /* eslint-enable @typescript-eslint/no-require-imports */
   }
 }
 

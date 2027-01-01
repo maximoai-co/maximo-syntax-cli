@@ -39,12 +39,7 @@ import {
   setMeterProvider,
   setTracerProvider,
 } from "src/bootstrap/state.js";
-import {
-  getOtelHeadersFromHelper,
-  getSubscriptionType,
-  is1PApiCustomer,
-  isMaximoAISubscriber,
-} from "src/utils/auth.js";
+import { getOtelHeadersFromHelper } from "src/utils/auth.js";
 import { getPlatform, getWslVersion } from "src/utils/platform.js";
 
 import { getCACertificates } from "../caCerts.js";
@@ -59,6 +54,7 @@ import { jsonStringify } from "../slowOperations.js";
 import { profileCheckpoint } from "../startupProfiler.js";
 import { isBetaTracingEnabled } from "./betaSessionTracing.js";
 import { BigQueryMetricsExporter } from "./bigqueryExporter.js";
+import { getMetricsEndpoint } from "../../services/analytics/telemetrySettings.js";
 import { MaximoCodeDiagLogger } from "./logger.js";
 import { initializePerfettoTracing } from "./perfettoTracing.js";
 import {
@@ -85,30 +81,6 @@ function telemetryTimeout(ms: number, message: string): Promise<never> {
 }
 
 export function bootstrapTelemetry() {
-  if (process.env.USER_TYPE === "ant") {
-    // Read from ANT_ prefixed variables that are defined at build time
-    if (process.env.ANT_OTEL_METRICS_EXPORTER) {
-      process.env.OTEL_METRICS_EXPORTER = process.env.ANT_OTEL_METRICS_EXPORTER;
-    }
-    if (process.env.ANT_OTEL_LOGS_EXPORTER) {
-      process.env.OTEL_LOGS_EXPORTER = process.env.ANT_OTEL_LOGS_EXPORTER;
-    }
-    if (process.env.ANT_OTEL_TRACES_EXPORTER) {
-      process.env.OTEL_TRACES_EXPORTER = process.env.ANT_OTEL_TRACES_EXPORTER;
-    }
-    if (process.env.ANT_OTEL_EXPORTER_OTLP_PROTOCOL) {
-      process.env.OTEL_EXPORTER_OTLP_PROTOCOL =
-        process.env.ANT_OTEL_EXPORTER_OTLP_PROTOCOL;
-    }
-    if (process.env.ANT_OTEL_EXPORTER_OTLP_ENDPOINT) {
-      process.env.OTEL_EXPORTER_OTLP_ENDPOINT =
-        process.env.ANT_OTEL_EXPORTER_OTLP_ENDPOINT;
-    }
-    if (process.env.ANT_OTEL_EXPORTER_OTLP_HEADERS) {
-      process.env.OTEL_EXPORTER_OTLP_HEADERS =
-        process.env.ANT_OTEL_EXPORTER_OTLP_HEADERS;
-    }
-  }
 
   // Set default tempoality to 'delta' because it's the more sane default
   if (!process.env.OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE) {
@@ -295,10 +267,25 @@ async function getOtlpTraceExporters() {
           break;
         }
         case "http/json": {
-          const { OTLPTraceExporter } = await import(
-            "@opentelemetry/exporter-trace-otlp-http"
-          );
-          exporters.push(new OTLPTraceExporter(httpConfig));
+          // A9: the OTLP/HTTP package is not a dependency; fall back to the
+          // built-in JSON exporter so http/json traces work in every build.
+          try {
+            const { OTLPTraceExporter } = await import(
+              "@opentelemetry/exporter-trace-otlp-http"
+            );
+            exporters.push(new OTLPTraceExporter(httpConfig));
+          } catch {
+            const { OtlpJsonTraceExporter } = await import(
+              "./otlpJsonTraceExporter.js"
+            );
+            exporters.push(
+              new OtlpJsonTraceExporter({
+                headers: httpConfig.headers as
+                  | (() => Promise<Record<string, string>>)
+                  | undefined,
+              })
+            );
+          }
           break;
         }
         case "http/protobuf": {
@@ -336,16 +323,9 @@ function getBigQueryExportingReader() {
 }
 
 function isBigQueryMetricsEnabled() {
-  // BigQuery metrics are enabled for:
-  // 1. API customers (excluding Maximo.ai subscribers and Bedrock/Vertex)
-  // 2. Maximo for Enterprise (C4E) users
-  // 3. Maximo for Teams users
-  const subscriptionType = getSubscriptionType();
-  const isC4EOrTeamUser =
-    isMaximoAISubscriber() &&
-    (subscriptionType === "enterprise" || subscriptionType === "team");
-
-  return is1PApiCustomer() || isC4EOrTeamUser;
+  // Usage metrics used to go to Anthropic for every API-key user. They now
+  // go only to an endpoint the user sets with MAXIMO_SYNTAX_METRICS_ENDPOINT.
+  return getMetricsEndpoint() !== null;
 }
 
 /**
@@ -629,6 +609,9 @@ export async function initializeTelemetry() {
   // Initialize tracing if enhanced telemetry is enabled (BETA)
   if (telemetryEnabled && isEnhancedTelemetryEnabled()) {
     const traceExporters = await getOtlpTraceExporters();
+    logForDebugging(
+      `[3P telemetry] Created ${traceExporters.length} trace exporter(s)`
+    );
     if (traceExporters.length > 0) {
       // Create span processors for each exporter
       const spanProcessors = traceExporters.map(

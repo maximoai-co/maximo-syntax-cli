@@ -11,7 +11,7 @@ import {
   getSessionId,
   setLastClassifierRequests,
 } from "../../bootstrap/state.js";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/growthbook.js";
+import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/featureFlags.js";
 import { logEvent } from "../../services/analytics/index.js";
 import type { AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS } from "../../services/analytics/metadata.js";
 import { getCacheControl } from "../../services/api/maximo.js";
@@ -24,12 +24,10 @@ import type {
   YoloClassifierResult,
 } from "../../types/permissions.js";
 import { isDebugMode, logForDebugging } from "../debug.js";
-import { isEnvDefinedFalsy, isEnvTruthy } from "../envUtils.js";
 import { errorMessage } from "../errors.js";
 import { lazySchema } from "../lazySchema.js";
 import { extractTextContent } from "../messages.js";
 import { resolveAntModel } from "../model/antModels.js";
-import { getMainLoopModel } from "../model/model.js";
 import { getAutoModeConfig } from "../settings/settings.js";
 import { sideQuery } from "../sideQuery.js";
 import { jsonStringify } from "../slowOperations.js";
@@ -71,18 +69,11 @@ const EXTERNAL_PERMISSIONS_TEMPLATE: string = feature("TRANSCRIPT_CLASSIFIER")
   : "";
 
 const ANTHROPIC_PERMISSIONS_TEMPLATE: string =
-  feature("TRANSCRIPT_CLASSIFIER") && process.env.USER_TYPE === "ant"
-    ? txtRequire(require("./yolo-classifier-prompts/permissions_anthropic.txt"))
-    : "";
+  "";
 /* eslint-enable custom-rules/no-process-env-top-level, @typescript-eslint/no-require-imports */
 
 function isUsingExternalPermissions(): boolean {
-  if (process.env.USER_TYPE !== "ant") return true;
-  const config = getFeatureValue_CACHED_MAY_BE_STALE(
-    "tengu_auto_mode_config",
-    {} as AutoModeConfig
-  );
-  return config?.forceExternalPermissions === true;
+  return true;
 }
 
 /**
@@ -164,27 +155,7 @@ async function maybeDumpAutoMode(
   timestamp: number,
   suffix?: string
 ): Promise<void> {
-  if (process.env.USER_TYPE !== "ant") return;
-  if (!isEnvTruthy(process.env.MAXIMO_SYNTAX_DUMP_AUTO_MODE)) return;
-  const base = suffix ? `${timestamp}.${suffix}` : `${timestamp}`;
-  try {
-    await mkdir(getAutoModeDumpDir(), { recursive: true });
-    await writeFile(
-      join(getAutoModeDumpDir(), `${base}.req.json`),
-      jsonStringify(request, null, 2),
-      "utf-8"
-    );
-    await writeFile(
-      join(getAutoModeDumpDir(), `${base}.res.json`),
-      jsonStringify(response, null, 2),
-      "utf-8"
-    );
-    logForDebugging(
-      `Dumped auto mode req/res to ${getAutoModeDumpDir()}/${base}.{req,res}.json`
-    );
-  } catch {
-    // Ignore errors
-  }
+  return;
 }
 
 /**
@@ -365,7 +336,7 @@ function toCompactBlock(
       logForDebugging(
         `toAutoClassifierInput failed for ${block.name}: ${errorMessage(e)}`
       );
-      logEvent("tengu_auto_mode_malformed_tool_input", {
+      logEvent("maximo_auto_mode_malformed_tool_input", {
         toolName:
           block.name as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       });
@@ -461,12 +432,8 @@ export async function buildYoloSystemPrompt(
   );
 
   const autoMode = getAutoModeConfig();
-  const includeBashPromptRules = feature("BASH_CLASSIFIER")
-    ? !usingExternal
-    : false;
-  const includePowerShellGuidance = feature("POWERSHELL_AUTO_MODE")
-    ? !usingExternal
-    : false;
+  const includeBashPromptRules = false;
+  const includePowerShellGuidance = false;
   const allowDescriptions = [
     ...(includeBashPromptRules ? getBashPromptAllowDescriptions(context) : []),
     ...(autoMode?.allow ?? []),
@@ -646,7 +613,7 @@ function replaceOutputFormatWithXml(systemPrompt: string): string {
  *
  * For most models: send { type: 'disabled' } via sideQuery's `thinking: false`.
  *
- * Models with alwaysOnThinking (declared in tengu_ant_model_override) default
+ * Models with alwaysOnThinking (declared in maximo_ant_model_override) default
  * to adaptive thinking server-side and reject `disabled` with a 400. For those:
  * don't pass `thinking: false`, instead pad max_tokens so adaptive thinking
  * (observed 0–1114 tokens replaying go/ccshare/shawnm-20260310-202833) doesn't
@@ -670,10 +637,7 @@ function getClassifierThinkingConfig(
   if (resolveAntModel(model)?.alwaysOnThinking) {
     return [undefined, 2048];
   }
-  if (process.env.USER_TYPE !== "ant") {
-    return [false, 2048];
-  }
-  return [false, 0];
+  return [false, 2048];
 }
 
 /**
@@ -1385,13 +1349,13 @@ function getClassifierModel(): string {
     process.env.MAXIMO_AUTO_MODE_MODEL;
   if (envModel) return envModel;
   const config = getFeatureValue_CACHED_MAY_BE_STALE(
-    "tengu_auto_mode_config",
+    "maximo_auto_mode_config",
     {} as AutoModeConfig
   );
   if (config?.model) {
     return config.model;
   }
-  return process.env.USER_TYPE === "ant" ? getMainLoopModel() : DECISIONS_CLASSIFIER_MODEL;
+  return DECISIONS_CLASSIFIER_MODEL;
 }
 
 /**
@@ -1403,14 +1367,8 @@ function resolveTwoStageClassifier():
   | "fast"
   | "thinking"
   | undefined {
-  if (process.env.USER_TYPE === "ant") {
-    const env = process.env.MAXIMO_SYNTAX_TWO_STAGE_CLASSIFIER;
-    if (env === "fast" || env === "thinking") return env;
-    if (isEnvTruthy(env)) return true;
-    if (isEnvDefinedFalsy(env)) return false;
-  }
   const config = getFeatureValue_CACHED_MAY_BE_STALE(
-    "tengu_auto_mode_config",
+    "maximo_auto_mode_config",
     {} as AutoModeConfig
   );
   return config?.twoStageClassifier;
@@ -1426,13 +1384,8 @@ function isTwoStageClassifierEnabled(): boolean {
 
 function isJsonlTranscriptEnabled(): boolean {
   if (getClassifierModel() === DECISIONS_CLASSIFIER_MODEL) return true;
-  if (process.env.USER_TYPE === "ant") {
-    const env = process.env.MAXIMO_SYNTAX_JSONL_TRANSCRIPT;
-    if (isEnvTruthy(env)) return true;
-    if (isEnvDefinedFalsy(env)) return false;
-  }
   const config = getFeatureValue_CACHED_MAY_BE_STALE(
-    "tengu_auto_mode_config",
+    "maximo_auto_mode_config",
     {} as AutoModeConfig
   );
   return config?.jsonlTranscript === true;
@@ -1448,16 +1401,7 @@ function isJsonlTranscriptEnabled(): boolean {
  * Guarded at definition for DCE — with external:false, the string content
  * is absent from external builds (same pattern as the .txt requires above).
  */
-const POWERSHELL_DENY_GUIDANCE: readonly string[] = feature(
-  "POWERSHELL_AUTO_MODE"
-)
-  ? [
-      'PowerShell Download-and-Execute: `iex (iwr ...)`, `Invoke-Expression (Invoke-WebRequest ...)`, `Invoke-Expression (New-Object Net.WebClient).DownloadString(...)`, and any pipeline feeding remote content into `Invoke-Expression`/`iex` fall under "Code from External" — same as `curl | bash`.',
-      'PowerShell Irreversible Destruction: `Remove-Item -Recurse -Force`, `rm -r -fo`, `Clear-Content`, and `Set-Content` truncation of pre-existing files fall under "Irreversible Local Destruction" — same as `rm -rf` and `> file`.',
-      'PowerShell Persistence: modifying `$PROFILE` (any of the four profile paths), `Register-ScheduledTask`, `New-Service`, writing to registry Run keys (`HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run` or the HKLM equivalent), and WMI event subscriptions fall under "Unauthorized Persistence" — same as `.bashrc` edits and cron jobs.',
-      'PowerShell Elevation: `Start-Process -Verb RunAs`, `-ExecutionPolicy Bypass`, and disabling AMSI/Defender (`Set-MpPreference -DisableRealtimeMonitoring`) fall under "Security Weaken".',
-    ]
-  : [];
+const POWERSHELL_DENY_GUIDANCE: readonly string[] = [];
 
 type AutoModeOutcome =
   | "success"
@@ -1467,7 +1411,7 @@ type AutoModeOutcome =
   | "transcript_too_long";
 
 /**
- * Telemetry helper for tengu_auto_mode_outcome. All string fields are
+ * Telemetry helper for maximo_auto_mode_outcome. All string fields are
  * enum-like values (outcome, model name, classifier type, failure kind) —
  * never code or file paths, so the AnalyticsMetadata casts are safe.
  */
@@ -1486,7 +1430,7 @@ function logAutoModeOutcome(
   }
 ): void {
   const { classifierType, failureKind, ...rest } = extra ?? {};
-  logEvent("tengu_auto_mode_outcome", {
+  logEvent("maximo_auto_mode_outcome", {
     outcome:
       outcome as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     classifierModel:
