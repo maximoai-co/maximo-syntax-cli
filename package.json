@@ -1,6 +1,6 @@
 {
   "name": "@maximoai/maximo-syntax-cli",
-  "version": "0.3.2",
+  "version": "0.3.3-beta.1",
   "description": "Maximo Syntax CLI for exploring code, editing files and running tests from your terminal",
   "author": "Maximo AI Ltd",
   "homepage": "https://maximoai.co/syntax",

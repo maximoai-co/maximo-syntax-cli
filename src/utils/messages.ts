@@ -2003,7 +2003,12 @@ export function normalizeMessagesForAPI(
     }
   }
 
+  // Read once: it comes from the environment, which is slow to ask per message.
+  const toolSearchOn = isToolSearchEnabledOptimistic();
   const result: (UserMessage | AssistantMessage)[] = [];
+  // Where the assistant messages are that a later one may still belong to.
+  const assistantAt = new Map<string, number>();
+  let seen = 0;
   reorderedMessages
     .filter(
       (
@@ -2051,7 +2056,7 @@ export function normalizeMessagesForAPI(
           // When tool search IS enabled, strip only tool_reference blocks for
           // tools that no longer exist (e.g., MCP server was disconnected).
           let normalizedMessage = message;
-          if (!isToolSearchEnabledOptimistic()) {
+          if (!toolSearchOn) {
             normalizedMessage =
               stripToolReferenceBlocksFromUserMessage(message);
           } else {
@@ -2154,7 +2159,7 @@ export function normalizeMessagesForAPI(
           // When tool search is NOT enabled, we must strip tool_search-specific fields
           // like 'caller' from tool_use blocks, as these are only valid with the
           // tool search beta header
-          const toolSearchEnabled = isToolSearchEnabledOptimistic();
+          const toolSearchEnabled = toolSearchOn;
           const normalizedMessage: AssistantMessage = {
             ...message,
             message: {
@@ -2197,23 +2202,26 @@ export function normalizeMessagesForAPI(
           };
 
           // Find a previous assistant message with the same message ID and merge.
-          // Walk backwards, skipping tool results and different-ID assistants,
-          // since concurrent agents (teammates) can interleave streaming content
+          // Only look back over tool results and different-ID assistants, since
+          // concurrent agents (teammates) can interleave streaming content
           // blocks from multiple API responses with different message IDs.
-          for (let i = result.length - 1; i >= 0; i--) {
-            const msg = result[i]!;
-
-            if (msg.type !== "assistant" && !isToolResultMessage(msg)) {
-              break;
-            }
-
+          // The IDs are kept as we go: walking back for every message took
+          // longer and longer in a long run of tool calls.
+          for (; seen < result.length; seen++) {
+            const msg = result[seen]!;
             if (msg.type === "assistant") {
-              if (msg.message.id === normalizedMessage.message.id) {
-                result[i] = mergeAssistantMessages(msg, normalizedMessage);
-                return;
-              }
-              continue;
+              assistantAt.set(msg.message.id, seen);
+            } else if (!isToolResultMessage(msg)) {
+              assistantAt.clear();
             }
+          }
+          const sameAnswer = assistantAt.get(normalizedMessage.message.id);
+          if (sameAnswer !== undefined) {
+            result[sameAnswer] = mergeAssistantMessages(
+              result[sameAnswer] as AssistantMessage,
+              normalizedMessage
+            );
+            return;
           }
 
           result.push(normalizedMessage);
@@ -2821,7 +2829,6 @@ export function getContentText(
 export type StreamingToolUse = {
   index: number;
   contentBlock: BetaToolUseBlock;
-  unparsedToolInput: string;
 };
 
 export type StreamingThinking = {
@@ -2851,7 +2858,8 @@ export function handleMessageFromStream(
     f: (current: StreamingThinking | null) => StreamingThinking | null
   ) => void,
   onApiMetrics?: (metrics: { ttftMs: number }) => void,
-  onStreamingText?: (f: (current: string | null) => string | null) => void
+  /** A piece of the answer being written, or null when it is over. */
+  onStreamingText?: (piece: string | null) => void
 ): void {
   if (
     message.type !== "stream_event" &&
@@ -2882,7 +2890,7 @@ export function handleMessageFromStream(
     // Clear streaming text NOW so the render can switch displayedMessages
     // from deferredMessages to messages in the same batch, making the
     // transition from streaming text → final message atomic (no gap, no duplication).
-    onStreamingText?.(() => null);
+    onStreamingText?.(null);
     onMessage(message);
     return;
   }
@@ -2906,7 +2914,7 @@ export function handleMessageFromStream(
 
   switch (message.event.type) {
     case "content_block_start":
-      onStreamingText?.(() => null);
+      onStreamingText?.(null);
       switch (message.event.content_block.type) {
         case "thinking":
         case "redacted_thinking":
@@ -2924,7 +2932,6 @@ export function handleMessageFromStream(
             {
               index,
               contentBlock,
-              unparsedToolInput: "",
             },
           ]);
           return;
@@ -2949,26 +2956,14 @@ export function handleMessageFromStream(
         case "text_delta": {
           const deltaText = message.event.delta.text;
           onUpdateLength(deltaText);
-          onStreamingText?.((text) => (text ?? "") + deltaText);
+          onStreamingText?.(deltaText);
           return;
         }
         case "input_json_delta": {
-          const delta = message.event.delta.partial_json;
-          const index = message.event.index;
-          onUpdateLength(delta);
-          onStreamingToolUses((_) => {
-            const element = _.find((_) => _.index === index);
-            if (!element) {
-              return _;
-            }
-            return [
-              ..._.filter((_) => _ !== element),
-              {
-                ...element,
-                unparsedToolInput: element.unparsedToolInput + delta,
-              },
-            ];
-          });
+          // The half-written input isn't shown anywhere, so it only counts
+          // towards the length. Putting it in state redrew the whole app for
+          // every piece of a file being written.
+          onUpdateLength(message.event.delta.partial_json);
           return;
         }
         case "thinking_delta":

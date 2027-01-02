@@ -1,4 +1,4 @@
-import wrapAnsiNpm from 'wrap-ansi'
+import { fastWrap } from './fastWrap.js'
 
 type WrapAnsiOptions = {
   hard?: boolean
@@ -15,6 +15,6 @@ const wrapAnsi: (
   input: string,
   columns: number,
   options?: WrapAnsiOptions,
-) => string = wrapAnsiBun ?? wrapAnsiNpm
+) => string = wrapAnsiBun ?? fastWrap
 
 export { wrapAnsi }

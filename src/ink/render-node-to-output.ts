@@ -389,6 +389,21 @@ function isRenderableElementNode(node: unknown): node is DOMElement {
   )
 }
 
+/**
+ * The styled, wrapped rows of each text node as last drawn. Scrolling and
+ * streaming move every row on screen, and a text that is not dirty has the
+ * same rows in its new place.
+ */
+const textRows = new WeakMap<
+  DOMElement,
+  {
+    width: number
+    background: Color | undefined
+    text: string
+    softWrap: boolean[] | undefined
+  }
+>()
+
 // After nodes are laid out, render each to output object, which later gets rendered to terminal
 function renderNodeToOutput(
   node: DOMElement,
@@ -553,83 +568,106 @@ function renderNodeToOutput(
         output.write(x, y, text)
       }
     } else if (node.nodeName === 'ink-text') {
-      const segments = squashTextNodesToSegments(
-        node,
-        inheritedBackgroundColor
-          ? { backgroundColor: inheritedBackgroundColor }
-          : undefined,
-      )
+      // A text that only moved is drawn from the rows worked out last time.
+      const rowsWidth = Math.min(getMaxWidth(yogaNode), output.width - x)
+      const known = node.dirty ? undefined : textRows.get(node)
+      if (
+        known !== undefined &&
+        known.width === rowsWidth &&
+        known.background === inheritedBackgroundColor
+      ) {
+        output.write(x, y, known.text, known.softWrap)
+      } else {
+        const segments = squashTextNodesToSegments(
+          node,
+          inheritedBackgroundColor
+            ? { backgroundColor: inheritedBackgroundColor }
+            : undefined,
+        )
 
-      // First, get plain text to check if wrapping is needed
-      const plainText = segments.map(s => s.text).join('')
+        // First, get plain text to check if wrapping is needed
+        const plainText = segments.map(s => s.text).join('')
 
-      if (plainText.length > 0) {
-        // Upstream Ink uses getMaxWidth(yogaNode) unclamped here. That
-        // width comes from Yoga's AtMost pass and can exceed the actual
-        // screen space (see getMaxWidth docstring). Yoga's height for this
-        // node already reflects the constrained Exactly pass, so clamping
-        // the wrap width here keeps line count consistent with layout.
-        // Without this, characters past the screen edge are dropped by
-        // setCellAt's bounds check.
-        const maxWidth = Math.min(getMaxWidth(yogaNode), output.width - x)
-        const textWrap = node.style.textWrap ?? 'wrap'
+        if (plainText.length > 0) {
+          // Upstream Ink uses getMaxWidth(yogaNode) unclamped here. That
+          // width comes from Yoga's AtMost pass and can exceed the actual
+          // screen space (see getMaxWidth docstring). Yoga's height for this
+          // node already reflects the constrained Exactly pass, so clamping
+          // the wrap width here keeps line count consistent with layout.
+          // Without this, characters past the screen edge are dropped by
+          // setCellAt's bounds check.
+          const maxWidth = rowsWidth
+          const textWrap = node.style.textWrap ?? 'wrap'
 
-        // Check if wrapping is needed
-        const needsWrapping = widestLine(plainText) > maxWidth
+          // Check if wrapping is needed
+          const needsWrapping = widestLine(plainText) > maxWidth
 
-        let text: string
-        let softWrap: boolean[] | undefined
-        if (needsWrapping && segments.length === 1) {
-          // Single segment: wrap plain text first, then apply styles to each line
-          const segment = segments[0]!
-          const w = wrapWithSoftWrap(plainText, maxWidth, textWrap)
-          softWrap = w.softWrap
-          text = w.wrapped
-            .split('\n')
-            .map(line => {
-              let styled = applyTextStyles(line, segment.styles)
-              // Apply OSC 8 hyperlink per-line so each line is independently
-              // clickable. output.ts splits on newlines and tokenizes each
-              // line separately, so a single wrapper around the whole block
-              // would only apply the hyperlink to the first line.
-              if (segment.hyperlink) {
-                styled = wrapWithOsc8Link(styled, segment.hyperlink)
-              }
-              return styled
+          let text: string
+          let softWrap: boolean[] | undefined
+          if (needsWrapping && segments.length === 1) {
+            // Single segment: wrap plain text first, then apply styles to each line
+            const segment = segments[0]!
+            const w = wrapWithSoftWrap(plainText, maxWidth, textWrap)
+            softWrap = w.softWrap
+            text = w.wrapped
+              .split('\n')
+              .map(line => {
+                let styled = applyTextStyles(line, segment.styles)
+                // Apply OSC 8 hyperlink per-line so each line is independently
+                // clickable. output.ts splits on newlines and tokenizes each
+                // line separately, so a single wrapper around the whole block
+                // would only apply the hyperlink to the first line.
+                if (segment.hyperlink) {
+                  styled = wrapWithOsc8Link(styled, segment.hyperlink)
+                }
+                return styled
+              })
+              .join('\n')
+          } else if (needsWrapping) {
+            // Multiple segments with wrapping: wrap plain text first, then re-apply
+            // each segment's styles based on character positions. This preserves
+            // per-segment styles even when text wraps across lines.
+            const w = wrapWithSoftWrap(plainText, maxWidth, textWrap)
+            softWrap = w.softWrap
+            const charToSegment = buildCharToSegmentMap(segments)
+            text = applyStylesToWrappedText(
+              w.wrapped,
+              segments,
+              charToSegment,
+              plainText,
+              textWrap === 'wrap-trim',
+            )
+            // Hyperlinks are handled per-run in applyStylesToWrappedText via
+            // wrapWithOsc8Link, similar to how styles are applied per-run.
+          } else {
+            // No wrapping needed: apply styles directly
+            text = segments
+              .map(segment => {
+                let styledText = applyTextStyles(segment.text, segment.styles)
+                if (segment.hyperlink) {
+                  styledText = wrapWithOsc8Link(styledText, segment.hyperlink)
+                }
+                return styledText
+              })
+              .join('')
+          }
+
+          text = applyPaddingToText(node, text, softWrap)
+
+          output.write(x, y, text, softWrap)
+          // Padding comes from a child's own layout, which can change alone.
+          if (node.childNodes[0]?.yogaNode) textRows.delete(node)
+          else {
+            textRows.set(node, {
+              width: rowsWidth,
+              background: inheritedBackgroundColor,
+              text,
+              softWrap,
             })
-            .join('\n')
-        } else if (needsWrapping) {
-          // Multiple segments with wrapping: wrap plain text first, then re-apply
-          // each segment's styles based on character positions. This preserves
-          // per-segment styles even when text wraps across lines.
-          const w = wrapWithSoftWrap(plainText, maxWidth, textWrap)
-          softWrap = w.softWrap
-          const charToSegment = buildCharToSegmentMap(segments)
-          text = applyStylesToWrappedText(
-            w.wrapped,
-            segments,
-            charToSegment,
-            plainText,
-            textWrap === 'wrap-trim',
-          )
-          // Hyperlinks are handled per-run in applyStylesToWrappedText via
-          // wrapWithOsc8Link, similar to how styles are applied per-run.
+          }
         } else {
-          // No wrapping needed: apply styles directly
-          text = segments
-            .map(segment => {
-              let styledText = applyTextStyles(segment.text, segment.styles)
-              if (segment.hyperlink) {
-                styledText = wrapWithOsc8Link(styledText, segment.hyperlink)
-              }
-              return styledText
-            })
-            .join('')
+          textRows.delete(node)
         }
-
-        text = applyPaddingToText(node, text, softWrap)
-
-        output.write(x, y, text, softWrap)
       }
     } else if (node.nodeName === 'ink-box') {
       const boxBackgroundColor =

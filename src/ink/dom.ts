@@ -43,6 +43,12 @@ export type DOMElement = {
 
   // When true, this node needs re-rendering
   dirty: boolean
+  /** Sizes measured since the text last changed (see measureTextNode). */
+  measuredSizes?: {
+    width: number
+    widthMode: LayoutMeasureMode
+    result: { width: number; height: number }
+  }[]
   // Set by the reconciler's hideInstance/unhideInstance; survives style updates.
   isHidden?: boolean
   // Event handlers set by the reconciler for the capture/bubble dispatcher.
@@ -332,7 +338,29 @@ export const createTextNode = (text: string): TextNode => {
   return node
 }
 
+// Layout asks for a text's size several times per frame, in two or three
+// different widths, for every text near one that changed. The answers hold
+// until the text changes, and every change goes through markDirty.
+const MAX_MEASURED_SIZES = 8
+
 const measureTextNode = function (
+  node: DOMElement,
+  width: number,
+  widthMode: LayoutMeasureMode,
+): { width: number; height: number } {
+  const sizes = (node.measuredSizes ??= [])
+  for (const size of sizes) {
+    if (Object.is(size.width, width) && size.widthMode === widthMode) {
+      return size.result
+    }
+  }
+  const result = measureTextAt(node, width, widthMode)
+  if (sizes.length >= MAX_MEASURED_SIZES) sizes.shift()
+  sizes.push({ width, widthMode, result })
+  return result
+}
+
+const measureTextAt = function (
   node: DOMNode,
   width: number,
   widthMode: LayoutMeasureMode,
@@ -400,6 +428,7 @@ export const markDirty = (node?: DOMNode): void => {
   while (current) {
     if (current.nodeName !== '#text') {
       ;(current as DOMElement).dirty = true
+      ;(current as DOMElement).measuredSizes = undefined
       // Only mark yoga dirty on leaf nodes that have measure functions
       if (
         !markedYoga &&

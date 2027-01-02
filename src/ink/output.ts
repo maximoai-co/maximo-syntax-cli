@@ -22,6 +22,7 @@ import {
   setCellAt,
   shiftRows,
 } from './screen.js'
+import { plainWidth } from './fastWrap.js'
 import { stringWidth } from './stringWidth.js'
 import { widestLine } from './widest-line.js'
 
@@ -165,6 +166,25 @@ type ClearOperation = {
 type NoSelectOperation = {
   type: 'noSelect'
   region: Rectangle
+}
+
+/** The part of a line drawn at column `x` that lies between two columns. */
+function clipLine(line: string, x: number, x1: number, x2: number): string {
+  // Most lines are plain text that already fits: nothing to cut.
+  if (x >= x1) {
+    const plain = plainWidth(line)
+    if (plain > 0 && x + plain <= x2) return line
+  }
+  const from = x < x1 ? x1 - x : 0
+  const width = stringWidth(line)
+  const to = x + width > x2 ? x2 - x : width
+  const sliced = sliceAnsi(line, from, to)
+  // Wide chars (CJK, emoji) occupy 2 cells. When `to` lands on the first
+  // cell of a wide char, sliceAnsi includes the entire glyph and the result
+  // overflows clip.x2 by one cell, writing a SpacerTail into the adjacent
+  // sibling. Re-slice one cell earlier; wide chars are exactly 2 cells, so a
+  // single retry always fits.
+  return stringWidth(sliced) > to - from ? sliceAnsi(line, from, to - 1) : sliced
 }
 
 export default class Output {
@@ -428,29 +448,10 @@ export default class Output {
               }
             }
 
-            if (clipHorizontally) {
-              lines = lines.map(line => {
-                const from = x < clip.x1! ? clip.x1! - x : 0
-                const width = stringWidth(line)
-                const to = x + width > clip.x2! ? clip.x2! - x : width
-                let sliced = sliceAnsi(line, from, to)
-                // Wide chars (CJK, emoji) occupy 2 cells. When `to` lands
-                // on the first cell of a wide char, sliceAnsi includes the
-                // entire glyph and the result overflows clip.x2 by one cell,
-                // writing a SpacerTail into the adjacent sibling. Re-slice
-                // one cell earlier; wide chars are exactly 2 cells, so a
-                // single retry always fits.
-                if (stringWidth(sliced) > to - from) {
-                  sliced = sliceAnsi(line, from, to - 1)
-                }
-                return sliced
-              })
-
-              if (x < clip.x1!) {
-                x = clip.x1!
-              }
-            }
-
+            // Rows that are scrolled out of view are dropped first. A long
+            // answer is one text node, and measuring and slicing all of it
+            // to draw the few rows on screen was most of a frame's work.
+            let above: string | undefined
             if (clipVertically) {
               const from = y < clip.y1! ? clip.y1! - y : 0
               const height = lines.length
@@ -461,7 +462,7 @@ export default class Output {
               // screen.softWrap[lineY] correctly records the join point
               // even though that line's cells were never written.
               if (softWrap && from > 0 && softWrap[from] === true) {
-                prevContentEnd = x + stringWidth(lines[from - 1]!)
+                above = lines[from - 1]!
               }
 
               lines = lines.slice(from, to)
@@ -471,6 +472,20 @@ export default class Output {
                 y = clip.y1!
               }
             }
+
+            if (clipHorizontally) {
+              const left = x
+              const fit = (line: string) =>
+                clipLine(line, left, clip.x1!, clip.x2!)
+              lines = lines.map(fit)
+              if (above !== undefined) above = fit(above)
+
+              if (x < clip.x1!) {
+                x = clip.x1!
+              }
+            }
+
+            if (above !== undefined) prevContentEnd = x + stringWidth(above)
           }
 
           const swBits = screen.softWrap

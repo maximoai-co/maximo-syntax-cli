@@ -4,6 +4,17 @@ All notable changes to Maximo Syntax CLI will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 0.3.3-beta.1
+
+A faster interface. Measured on an M4 Max against 0.3.2, with an answer arriving at a steady pace.
+
+- **Typing stays instant while an answer is being written.** In a 6,000-word answer a key took 232 ms to show (923 ms at worst). Now it takes 2 ms (17 ms at worst).
+- **The last words show as they arrive.** At the end of a 9,000-word answer the screen was 1.4 seconds behind. Now it is 28 ms behind.
+- **About five times less work for the computer.** The same 9,000-word answer took 19.2 seconds of processor time and now takes 3.5. Finished paragraphs and lines of code are drawn once and left alone, so a longer answer no longer costs more per word.
+- **Long chats stay quick.** In a chat with 900 steps, the late steps took 38 ms longer than the early ones. Now it is 12 ms.
+- An answer that opens with a long plain paragraph now has its later headings, lists and code formatted too.
+- The screen follows an answer line by line, and a tool call being written no longer redraws the screen for every piece.
+
 ## 0.3.2
 
 - Maximo Syntax now uses Maximo AI sign-in routes for account roles and API key creation. Existing sessions and older CLI releases remain compatible.

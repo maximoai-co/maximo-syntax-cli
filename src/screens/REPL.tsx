@@ -214,6 +214,7 @@ import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 } from "src/services/analytics/index.js";
 import { getFeatureValue_CACHED_MAY_BE_STALE } from "src/services/analytics/featureFlags.js";
+import { StreamedText } from "../utils/streamedText.js";
 import { textForResubmit, handleMessageFromStream, type StreamingToolUse, type StreamingThinking, isCompactBoundaryMessage, getMessagesAfterCompactBoundary, getContentText, createUserMessage, createAssistantMessage, createTurnDurationMessage, createAgentsKilledMessage, createSystemMessage, createCommandInputMessage, formatCommandInputTags } from "../utils/messages.js";
 import { generateSessionTitle } from "../utils/sessionTitle.js";
 import {
@@ -1833,29 +1834,27 @@ export function REPL({
     }
   }, []);
 
-  // Streaming text display: set state directly per delta (Ink's 16ms render
-  // throttle batches rapid updates). Cleared on message arrival (messages.ts)
-  // so displayedMessages switches from deferredMessages to messages atomically.
-  const [streamingText, setStreamingText] = useState<string | null>(null);
+  // The answer being written. Only its finished lines are state, so text
+  // streams line by line and a word that changes nothing on screen doesn't
+  // render anything. Cleared on message arrival (messages.ts) so
+  // displayedMessages switches from deferredMessages to messages atomically.
+  const [streamedLines, setStreamedLines] = useState<string | null>(null);
+  const [streamedText] = useState(() => new StreamedText(setStreamedLines));
   const reducedMotion =
     useAppState((s) => s.settings.prefersReducedMotion) ?? false;
   const showStreamingText = !reducedMotion && !hasCursorUpViewportYankBug();
   const onStreamingText = useCallback(
-    (f: (current: string | null) => string | null) => {
+    (piece: string | null) => {
       if (!showStreamingText) return;
-      setStreamingText(f);
+      if (piece === null) streamedText.clear();
+      else streamedText.append(piece);
     },
-    [showStreamingText]
+    [showStreamingText, streamedText]
   );
 
-  // Hide the in-progress source line so text streams line-by-line, not
-  // char-by-char. lastIndexOf returns -1 when no newline, giving '' → null.
   // Guard on showStreamingText so toggling reducedMotion mid-stream
   // immediately hides the streaming preview.
-  const visibleStreamingText =
-    streamingText && showStreamingText
-      ? streamingText.substring(0, streamingText.lastIndexOf("\n") + 1) || null
-      : null;
+  const visibleStreamingText = showStreamingText ? streamedLines : null;
   const [lastQueryCompletionTime, setLastQueryCompletionTime] = useState(0);
   const [spinnerMessage, setSpinnerMessage] = useState<string | null>(null);
   const [spinnerColor, setSpinnerColor] = useState<keyof Theme | null>(null);
@@ -1988,7 +1987,7 @@ export function REPL({
     setUserInputOnProcessing(undefined);
     responseLengthRef.current = 0;
     apiMetricsRef.current = [];
-    setStreamingText(null);
+    streamedText.clear();
     setStreamingToolUses([]);
     setSpinnerMessage(null);
     setSpinnerColor(null);
@@ -2582,13 +2581,14 @@ export function REPL({
 
     // Preserve partially-streamed text so the user can read what was
     // generated before pressing Esc. Pushed before resetLoadingState clears
-    // streamingText, and before query.ts yields the async interrupt marker,
+    // the streamed text, and before query.ts yields the async interrupt marker,
     // giving final order [user, partial-assistant, [Request interrupted by user]].
-    if (streamingText?.trim()) {
+    const unfinishedText = streamedText.text;
+    if (unfinishedText?.trim()) {
       setMessages((prev) => [
         ...prev,
         createAssistantMessage({
-          content: streamingText,
+          content: unfinishedText,
         }),
       ]);
     }
@@ -3511,7 +3511,7 @@ export function REPL({
         responseLengthRef.current = 0;
         apiMetricsRef.current = [];
         setStreamingToolUses([]);
-        setStreamingText(null);
+        streamedText.clear();
 
         // messagesRef is updated synchronously by the setMessages wrapper
         // above, so it already includes newMessages from the append at the

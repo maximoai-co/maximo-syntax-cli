@@ -358,26 +358,27 @@ export function VirtualMessageList({
   scanElement,
   setPositions,
 }: Props): React.ReactNode {
-  // Incremental key array. Streaming appends one message at a time; rebuilding
-  // the full string array on every commit allocates O(n) per message (~1MB
-  // churn at 27k messages). Append-only delta push when the prefix matches;
-  // fall back to full rebuild on compaction, /clear, or itemKey change.
+  // Incremental key array. The hooks below index every key again whenever the
+  // array is a new one, so keep the same array while messages are only added
+  // and make a new one when any earlier key changes (compaction, /clear, a
+  // group that took in another message).
   const keysRef = useRef<string[]>([]);
-  const prevMessagesRef = useRef<typeof messages>(messages);
-  const prevItemKeyRef = useRef(itemKey);
-  if (
-    prevItemKeyRef.current !== itemKey ||
-    messages.length < keysRef.current.length ||
-    messages[0] !== prevMessagesRef.current[0]
-  ) {
+  let sameKeys = 0;
+  if (messages.length >= keysRef.current.length) {
+    while (
+      sameKeys < keysRef.current.length &&
+      keysRef.current[sameKeys] === itemKey(messages[sameKeys]!)
+    ) {
+      sameKeys++;
+    }
+  }
+  if (sameKeys < keysRef.current.length) {
     keysRef.current = messages.map((m) => itemKey(m));
   } else {
-    for (let i = keysRef.current.length; i < messages.length; i++) {
+    for (let i = sameKeys; i < messages.length; i++) {
       keysRef.current.push(itemKey(messages[i]!));
     }
   }
-  prevMessagesRef.current = messages;
-  prevItemKeyRef.current = itemKey;
   const keys = keysRef.current;
   const {
     range,

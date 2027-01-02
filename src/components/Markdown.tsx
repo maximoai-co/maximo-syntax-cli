@@ -7,6 +7,8 @@ import { type CliHighlight, getCliHighlightPromise } from '../utils/cliHighlight
 import { hashContent } from '../utils/hash.js';
 import { configureMarked, formatToken } from '../utils/markdown.js';
 import { stripPromptXMLTags } from '../utils/messages.js';
+import { GrowingCode } from '../utils/growingCode.js';
+import { SettledMarkdown } from '../utils/settledMarkdown.js';
 import { MarkdownTable } from './MarkdownTable.js';
 type Props = {
   children: string;
@@ -30,9 +32,9 @@ const tokenCache = new Map<string, Token[]>();
 // One pass instead of 10× includes scans.
 const MD_SYNTAX_RE = /[#*`|[>\-_~]|\n\n|^\d+\. |\n\d+\. /;
 function hasMarkdownSyntax(s: string): boolean {
-  // Sample first 500 chars — if markdown exists it's usually early (headers,
-  // code fence, list). Long tool outputs are mostly plain text tails.
-  return MD_SYNTAX_RE.test(s.length > 500 ? s.slice(0, 500) : s);
+  // The whole text: an answer that opens with a long plain paragraph can
+  // still have headings and lists further down.
+  return MD_SYNTAX_RE.test(s);
 }
 function cachedLexer(content: string): Token[] {
   // Fast path: plain text with no markdown syntax → single paragraph token.
@@ -175,8 +177,8 @@ type StreamingProps = {
 
 /**
  * Renders markdown during streaming by splitting at the last top-level block
- * boundary: everything before is stable (memoized, never re-parsed), only the
- * final block is re-parsed per delta. marked.lexer() correctly handles
+ * boundary: everything before is settled (formatted once, block by block), only
+ * the final block is re-parsed per delta. marked.lexer() correctly handles
  * unclosed code fences as a single token, so block boundaries are always safe.
  *
  * The stable boundary only advances (monotonic), so ref mutation during render
@@ -186,7 +188,7 @@ type StreamingProps = {
 export function StreamingMarkdown({
   children
 }: StreamingProps): React.ReactNode {
-  // React Compiler: this component reads and writes stablePrefixRef.current
+  // React Compiler: this component reads and writes settledRef.current
   // during render by design. The boundary only advances (monotonic), so
   // the ref mutation is idempotent under StrictMode double-render — but the
   // compiler can't prove that, and memoizing around the ref reads would
@@ -200,15 +202,20 @@ export function StreamingMarkdown({
   // of stripped(N), but the startsWith reset below handles that with a
   // one-time re-lex on the smaller stripped string.
   const stripped = stripPromptXMLTags(children);
-  const stablePrefixRef = useRef('');
+  const settledRef = useRef<{ prefix: string; blocks: SettledMarkdown; code: GrowingCode } | null>(null);
 
-  // Reset if text was replaced (defensive; normally unmount handles this)
-  if (!stripped.startsWith(stablePrefixRef.current)) {
-    stablePrefixRef.current = '';
+  // Start again if text was replaced (defensive; normally unmount handles this)
+  if (settledRef.current === null || !stripped.startsWith(settledRef.current.prefix)) {
+    settledRef.current = {
+      prefix: '',
+      blocks: new SettledMarkdown(),
+      code: new GrowingCode()
+    };
   }
+  const settled = settledRef.current;
 
   // Lex only from current boundary — O(unstable length), not O(full text)
-  const boundary = stablePrefixRef.current.length;
+  const boundary = settled.prefix.length;
   const tokens = marked.lexer(stripped.substring(boundary));
 
   // Last non-space token is the growing block; everything before is final
@@ -221,15 +228,84 @@ export function StreamingMarkdown({
     advance += tokens[i]!.raw.length;
   }
   if (advance > 0) {
-    stablePrefixRef.current = stripped.substring(0, boundary + advance);
+    settled.blocks.add(tokens.slice(0, lastContentIdx));
+    settled.prefix = stripped.substring(0, boundary + advance);
+    settled.code = new GrowingCode();
   }
-  const stablePrefix = stablePrefixRef.current;
-  const unstableSuffix = stripped.substring(stablePrefix.length);
-
-  // stablePrefix is memoized inside <Markdown> via useMemo([children, ...])
-  // so it never re-parses as the unstable suffix grows
+  const growing = tokens[lastContentIdx];
+  const unstableSuffix = stripped.substring(settled.prefix.length);
   return <Box flexDirection="column" gap={1}>
-      {stablePrefix && <Markdown>{stablePrefix}</Markdown>}
-      {unstableSuffix && <Markdown>{unstableSuffix}</Markdown>}
+      {settled.prefix && <SettledBlocks blocks={settled.blocks} size={settled.blocks.size} />}
+      {growing?.type === 'code' ? <GrowingCodeBlock token={growing as Tokens.Code} code={settled.code} /> : unstableSuffix && <Markdown>{unstableSuffix}</Markdown>}
+    </Box>;
+}
+type GrowingCodeProps = {
+  token: Tokens.Code;
+  code: GrowingCode;
+};
+function GrowingCodeBlock(props: GrowingCodeProps): React.ReactNode {
+  const settings = useSettings();
+  if (settings.syntaxHighlightingDisabled) {
+    return <GrowingCodeBody {...props} highlight={null} />;
+  }
+  return <Suspense fallback={<GrowingCodeBody {...props} highlight={null} />}><GrowingCodeWithHighlight {...props} /></Suspense>;
+}
+function GrowingCodeWithHighlight(props: GrowingCodeProps): React.ReactNode {
+  return <GrowingCodeBody {...props} highlight={use(getCliHighlightPromise())} />;
+}
+function GrowingCodeBody({
+  token,
+  code,
+  highlight
+}: GrowingCodeProps & {
+  highlight: CliHighlight | null;
+}): React.ReactNode {
+  // Like StreamingMarkdown: the older lines are kept in the object it was
+  // given, and working them out twice gives the same ones.
+  'use no memo';
+
+  const [theme] = useTheme();
+  // formatToken ends a block with a line break, which is not one of its lines.
+  const format = (text: string) => formatToken({
+    ...token,
+    text
+  }, theme, 0, null, null, highlight).slice(0, -1);
+  const last = code.update(token.text, format, [theme, highlight, token.lang]);
+  return <Box flexDirection="column">
+      {code.parts.map((part, i) => <Ansi key={i}>{i === 0 ? part.trimStart() : part}</Ansi>)}
+      <Ansi key="last">{code.parts.length === 0 ? last.trim() : last.trimEnd()}</Ansi>
+    </Box>;
+}
+type SettledProps = {
+  blocks: SettledMarkdown;
+  /** The blocks object is the same one as it grows, so its size says when to draw. */
+  size: number;
+};
+const SettledBlocks = React.memo(function SettledBlocks(props: SettledProps): React.ReactNode {
+  const settings = useSettings();
+  if (settings.syntaxHighlightingDisabled) {
+    return <SettledBody {...props} highlight={null} />;
+  }
+  return <Suspense fallback={<SettledBody {...props} highlight={null} />}><SettledWithHighlight {...props} /></Suspense>;
+});
+function SettledWithHighlight(props: SettledProps): React.ReactNode {
+  return <SettledBody {...props} highlight={use(getCliHighlightPromise())} />;
+}
+function SettledBody({
+  blocks,
+  highlight
+}: SettledProps & {
+  highlight: CliHighlight | null;
+}): React.ReactNode {
+  // Like StreamingMarkdown: formatting adds to the object it was given, once
+  // per block, so drawing twice gives the same pieces.
+  'use no memo';
+
+  const [theme] = useTheme();
+  return <Box flexDirection="column" gap={1}>
+      {blocks.format(theme, highlight).map((piece, i) => piece.type === 'table' ? <MarkdownTable key={i} token={piece.token} highlight={highlight} /> : <Box key={i} flexDirection="column">
+            {piece.parts.map((part, j) => <Ansi key={j}>{part}</Ansi>)}
+            <Ansi key="last">{piece.last.trimEnd()}</Ansi>
+          </Box>)}
     </Box>;
 }
