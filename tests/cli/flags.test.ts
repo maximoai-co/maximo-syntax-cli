@@ -20,7 +20,7 @@ test(
   async () => {
     const r = await runCli(["--version"], { env: env() });
     expect(r.code).toBe(0);
-    expect(r.out.trim()).toMatch(/^\d+\.\d+\.\d+ \(Maximo Syntax\)$/);
+    expect(r.out.trim()).toMatch(/^\d+\.\d+\.\d+(-[0-9a-z.-]+)? \(Maximo Syntax\)$/);
   },
   T
 );

@@ -18,6 +18,9 @@ const PIECES = [
 ]
 const ODD = ['漢字', '👍', '👨‍👩‍👧', '⚠️', '⚠', '\t', '\u200d', 'e\u0301', '\x1b]8;;https://maximoai.co\x07link\x1b]8;;\x07', '\x1b[2K', '\x1b', '\u00a0', '\u00ad', '‼', '\r']
 
+// FAST_WRAP_LINES=60000 checks more of them. wrap-ansi itself is the slow part.
+const LINES = Number(process.env.FAST_WRAP_LINES) || 15_000
+
 const show = (s: string) => JSON.stringify(s)
 
 describe('fastWrap', () => {
@@ -34,7 +37,7 @@ describe('fastWrap', () => {
 
   test('plain lines wrap exactly as wrap-ansi wraps them', () => {
     const next = random(33)
-    for (let i = 0; i < 60_000; i++) {
+    for (let i = 0; i < LINES; i++) {
       let line = ''
       for (let n = Math.floor(next() * 24); n > 0; n--) line += PIECES[Math.floor(next() * PIECES.length)]
       const columns = 1 + Math.floor(next() * (next() < 0.5 ? 12 : 90))
@@ -43,12 +46,12 @@ describe('fastWrap', () => {
       const want = wrapAnsiNpm(line, columns, options)
       if (got !== want) throw new Error(`columns ${columns}\nline ${show(line)}\ngot  ${show(got)}\nwant ${show(want)}`)
     }
-  })
+  }, 60_000)
 
   test('lines with wide, joined or unusual characters do too, in every mode', () => {
     const next = random(7)
     const modes = [{ trim: false, hard: true }, { trim: true, hard: true }, { hard: true }, { trim: false }, { trim: false, hard: true, wordWrap: false }, {}]
-    for (let i = 0; i < 20_000; i++) {
+    for (let i = 0; i < LINES / 3; i++) {
       let text = ''
       for (let n = Math.floor(next() * 16); n > 0; n--) {
         const from = next() < 0.2 ? ODD : PIECES
@@ -61,7 +64,7 @@ describe('fastWrap', () => {
       const want = wrapAnsiNpm(text, columns, options)
       if (got !== want) throw new Error(`columns ${columns} ${JSON.stringify(options)}\ntext ${show(text)}\ngot  ${show(got)}\nwant ${show(want)}`)
     }
-  })
+  }, 60_000)
 
   test('every style code is closed and opened again at a line break', () => {
     for (let code = 0; code <= 110; code++) {
