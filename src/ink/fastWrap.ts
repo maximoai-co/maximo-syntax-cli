@@ -1,3 +1,4 @@
+import { eastAsianWidth } from 'get-east-asian-width'
 import wrapAnsiNpm from 'wrap-ansi'
 
 type WrapAnsiOptions = {
@@ -15,6 +16,9 @@ type WrapAnsiOptions = {
 // The output is the same as wrap-ansi's, character for character
 // (fastWrap.test.ts compares the two). Anything this file is not sure about
 // goes to wrap-ansi itself.
+//
+// One difference is on purpose: wrap-ansi counts symbols such as ✔ ✖ ⚠ as two
+// columns. Terminals draw them in one, and stringWidth counts one.
 
 const ESC = 0x1b
 const LOWER_M = 0x6d
@@ -25,7 +29,8 @@ export function isPlainChar(code: number): boolean {
   return (
     (code >= 0xc0 && code <= 0x24f) || // accented Latin letters
     (code >= 0x2010 && code <= 0x2027) || // dashes, curly quotes, bullet, ellipsis
-    (code >= 0x2500 && code <= 0x259f) // box drawing and blocks
+    (code >= 0x2500 && code <= 0x259f) || // box drawing and blocks
+    (code >= 0x2600 && code <= 0x27bf && eastAsianWidth(code) === 1) // ✓ ✔ ✖ ⚠ ❯, not ✅
   )
 }
 

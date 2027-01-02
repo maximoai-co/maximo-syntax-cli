@@ -14,6 +14,7 @@ A faster interface. Measured on an M4 Max against 0.3.2, with an answer arriving
 - **Long chats stay quick.** In a chat with 900 steps, the late steps took 38 ms longer than the early ones. Now it is 12 ms.
 - An answer that opens with a long plain paragraph now has its later headings, lists and code formatted too.
 - The screen follows an answer line by line, and a tool call being written no longer redraws the screen for every piece.
+- Letters of an earlier screen no longer stay behind after a question closes, and lines with ✔, ✖ or ⚠ line up. Node counted these symbols as two columns, while terminals draw them in one.
 
 ## 0.3.2
 

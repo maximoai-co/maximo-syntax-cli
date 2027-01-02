@@ -17,7 +17,7 @@ const EMOJI_REGEX = emojiRegex()
  * which correctly treats ambiguous-width characters as narrow (width 1) as
  * recommended by the Unicode standard for Western contexts.
  */
-function stringWidthJavaScript(str: string): number {
+export function stringWidthJavaScript(str: string): number {
   if (typeof str !== 'string' || str.length === 0) {
     return 0
   }
@@ -94,7 +94,6 @@ function needsSegmentation(str: string): boolean {
     const cp = char.codePointAt(0)!
     // Emoji ranges
     if (cp >= 0x1f300 && cp <= 0x1faff) return true
-    if (cp >= 0x2600 && cp <= 0x27bf) return true
     if (cp >= 0x1f1e6 && cp <= 0x1f1ff) return true
     // Variation selectors, ZWJ
     if (cp >= 0xfe00 && cp <= 0xfe0f) return true
@@ -121,6 +120,15 @@ function getEmojiWidth(grapheme: string): number {
     ) {
       return 1
     }
+  }
+
+  // A symbol on its own. Terminals draw ✔ ✖ ✳ ⚠ in one column and ✅ in two;
+  // only an emoji variation selector (VS16) makes the first kind wide. Counting
+  // them as two put everything after them one column off, and left letters of
+  // the previous frame behind.
+  const size = first > 0xffff ? 2 : 1
+  if (grapheme.length === size || (grapheme.length === size + 1 && grapheme.charCodeAt(size) === 0xfe0e)) {
+    return eastAsianWidth(first, { ambiguousAsWide: false })
   }
 
   return 2

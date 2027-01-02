@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import wrapAnsiNpm from 'wrap-ansi'
 import { fastWrap, isPlainChar } from './fastWrap.js'
+import { stringWidthJavaScript } from './stringWidth.js'
 
 // A small seeded generator, so a failure can be repeated.
 function random(seed: number): () => number {
@@ -16,7 +17,7 @@ const PIECES = [
   'x'.repeat(31), '-', '- ', '…', '“quoted”', 'é', 'naïve', '│', '└─', '█',
   '\x1b[1m', '\x1b[22m', '\x1b[31m', '\x1b[39m', '\x1b[38;2;34;211;238m', '\x1b[48;5;12m', '\x1b[49m', '\x1b[0m', '\x1b[m', '\x1b[2m',
 ]
-const ODD = ['漢字', '👍', '👨‍👩‍👧', '⚠️', '⚠', '\t', '\u200d', 'e\u0301', '\x1b]8;;https://maximoai.co\x07link\x1b]8;;\x07', '\x1b[2K', '\x1b', '\u00a0', '\u00ad', '‼', '\r']
+const ODD = ['漢字', '👍', '👨‍👩‍👧', '⚠️', '✓', '❯', '✅', '\t', '\u200d', 'e\u0301', '\x1b]8;;https://maximoai.co\x07link\x1b]8;;\x07', '\x1b[2K', '\x1b', '\u00a0', '\u00ad', '‼', '\r']
 
 // FAST_WRAP_LINES=60000 checks more of them. wrap-ansi itself is the slow part.
 const LINES = Number(process.env.FAST_WRAP_LINES) || 15_000
@@ -29,6 +30,13 @@ describe('fastWrap', () => {
       if (!isPlainChar(code)) continue
       const char = String.fromCharCode(code)
       if (char === ' ') continue
+      // ✔ and the like: wrap-ansi says two, terminals and stringWidth say one.
+      if (/\p{Emoji}/u.test(char) && code > 0x7f) {
+        expect(stringWidthJavaScript(char)).toBe(1)
+        expect(fastWrap(char + char, 1, { trim: false, hard: true })).toBe(`${char}\n${char}`)
+        expect(fastWrap(char + char, 2, { trim: false, hard: true })).toBe(char + char)
+        continue
+      }
       if (wrapAnsiNpm(char + char, 1, { trim: false, hard: true }) !== `${char}\n${char}` || wrapAnsiNpm(char + char, 2, { trim: false, hard: true }) !== char + char) {
         throw new Error(`U+${code.toString(16)} is not one plain column`)
       }
